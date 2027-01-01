@@ -1,6 +1,11 @@
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Testing.Notifications;
 using MediaFileClassifier.Testing.Settings;
+using MediaFileClassifier.Testing.Timing;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.DeleteLibrary;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,11 +23,15 @@ public sealed class DeleteLibraryTests : IDisposable
     private readonly FakeLibrarySession session = new();
     private readonly FakeSettingsService settings = new();
     private readonly FakeLibraryDeleter deleter = new();
+    private readonly InMemoryNotificationHistoryStore historyStore = new();
+    private readonly NotificationHistory history;
     private readonly ServiceProvider services;
 
     public DeleteLibraryTests()
     {
+        history = new NotificationHistory(historyStore, session, new ManualClock());
         services = new ServiceCollection()
+            .AddSingleton<INotificationHistory>(history)
             .AddSingleton(typeof(Microsoft.Extensions.Logging.ILogger<>), typeof(Microsoft.Extensions.Logging.Abstractions.NullLogger<>))
             .AddUseCases()
             .AddSingleton<ILibrarySession>(session)
@@ -41,6 +50,12 @@ public sealed class DeleteLibraryTests : IDisposable
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private ISender Sender => services.GetRequiredService<ISender>();
+
+    private async Task KeepNotificationAsync(Id<Library> library, string directory)
+    {
+        history.Add(new Notification("Import failed", NotificationSeverity.Error) { Library = new NotificationLibrary(library, directory) });
+        await history.FlushAsync();
+    }
 
     [Fact]
     public async Task Delete_TheOpenLibrary_ClosesItBeforeDeleting()
@@ -78,6 +93,32 @@ public sealed class DeleteLibraryTests : IDisposable
         Assert.Equal(new DeleteLibraryResult(null, false, ["notes.txt"]).KeptEntries, result.KeptEntries);
         Assert.Equal("Work", Assert.Single(settings.Current.RecentLibraries!).Name);
         Assert.Null(settings.Current.LastLibraryPath);
+    }
+
+    [Fact]
+    public async Task Delete_DeletesTheNotificationHistoryOfThatLibraryOnly()
+    {
+        var family = new Id<Library>(Guid.CreateVersion7());
+        var work = new Id<Library>(Guid.CreateVersion7());
+        await KeepNotificationAsync(family, Family);
+        await KeepNotificationAsync(work, @"D:\Work.mfc");
+        deleter.Result = new LibraryDeletionResult(FolderRemoved: true, KeptEntries: []) { LibraryId = family };
+
+        await Sender.Send(new DeleteLibraryCommand(Family), Token);
+
+        Assert.Equal([work], await historyStore.ListLibrariesAsync(Token));
+    }
+
+    [Fact]
+    public async Task Delete_LibraryInUse_KeepsItsNotificationHistory()
+    {
+        var family = new Id<Library>(Guid.CreateVersion7());
+        await KeepNotificationAsync(family, Family);
+        deleter.Failure = LibraryOpenError.InUse;
+
+        await Sender.Send(new DeleteLibraryCommand(Family), Token);
+
+        Assert.Equal([family], await historyStore.ListLibrariesAsync(Token));
     }
 
     [Fact]

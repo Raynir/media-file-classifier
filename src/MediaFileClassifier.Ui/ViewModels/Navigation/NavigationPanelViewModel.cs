@@ -140,14 +140,22 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposabl
     public NavigationEntry? SelectedEntry => selected;
 
     /// <summary>
-    /// Starts following the open library: selects All media and refreshes the sections. The shell calls it when a
-    /// library opens.
+    /// Starts following the open library: selects All media, unless the dashboard shows and stays (D1360), and refreshes
+    /// the sections. The shell calls it when a library opens.
     /// </summary>
     /// <returns>A task that completes when the sections are refreshed.</returns>
     public async Task ActivateAsync()
     {
         Watch();
-        Select(FirstSelectable());
+        if (pages?.IsDashboardShown == true)
+        {
+            HighlightEntry(LibraryNavigation.SectionKey, LibraryNavigation.DashboardKey);
+        }
+        else
+        {
+            Select(FirstSelectable());
+        }
+
         await RefreshAsync();
 
         // Opening a library checks its folders after this runs; refresh once more for their Online/Offline state.
@@ -206,6 +214,18 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposabl
         var entry = Sections.FirstOrDefault(section => section.Key == sectionKey)?.Entries
             .Select(candidate => candidate.Find(found => found.Key == entryKey))
             .FirstOrDefault(found => found is not null);
+        return Highlight(entry);
+    }
+
+    /// <summary>
+    /// Highlights the entry of a scope the browser shows, without opening it. Nothing changes when the panel
+    /// has no entry for it.
+    /// </summary>
+    /// <param name="scope">The scope.</param>
+    public void HighlightScope(BrowseScope scope) => Highlight(Find(entry => entry.Scope is not null && entry.Scope == scope));
+
+    private NavigationEntry? Highlight(NavigationEntry? entry)
+    {
         if (entry is not { IsSelectable: true } || ReferenceEquals(entry, selected))
         {
             return entry;
@@ -267,7 +287,7 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposabl
         // A comparison with choices not applied, or a running bulk action, asks first: the entry is selected once the
         // user leaves, and Stay keeps the current one. The open queue's own entry reloads it instead (E08-S06-T04).
         var reopens = entry.Open is not null && ReferenceEquals(entry, selected);
-        if (!reopens && pages is not null && !pages.LeaveRunComparison(() => Select(entry)))
+        if (!reopens && pages is not null && !pages.TryLeave(() => Select(entry)))
         {
             restoring = true;
             try
@@ -314,7 +334,7 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposabl
     // entry can be picked once more. A page such as Review that came back keeps its entry.
     private void OnRunComparisonClosed()
     {
-        if (selected?.Open is null || pages is null || pages.IsReviewShown || pages.IsDuplicatesShown || pages.IsTagsShown || pages.IsRunComparisonShown)
+        if (selected?.Open is null || pages is null || pages.IsPageWithEntryShown)
         {
             return;
         }
@@ -389,7 +409,12 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposabl
         return null;
     }
 
-    private NavigationEntry? FirstSelectable() => Sections.SelectMany(section => section.Entries).FirstOrDefault(entry => entry.IsSelectable);
+    // The first entry the browser shows, All media: an entry before it that opens a page, the dashboard, isn't the start (D1360).
+    private NavigationEntry? FirstSelectable()
+    {
+        var selectable = Sections.SelectMany(section => section.Entries).Where(entry => entry.IsSelectable).ToList();
+        return selectable.Find(entry => entry.Scope is not null) ?? selectable.FirstOrDefault();
+    }
 
     private NavigationEntry? Find(Func<NavigationEntry, bool> match) =>
         Sections.SelectMany(section => section.Entries).Select(entry => entry.Find(match)).FirstOrDefault(found => found is not null);

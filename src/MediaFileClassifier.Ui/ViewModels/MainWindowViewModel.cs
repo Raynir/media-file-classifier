@@ -1,3 +1,4 @@
+using MediaFileClassifier.Ui.Commands.Palette;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Shortcuts;
@@ -35,9 +36,11 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// <param name="crashReport">The "didn't close properly" card (E19-S08), or <c>null</c> for none.</param>
     /// <param name="update">The update card (E19-S05), or <c>null</c> for none.</param>
     /// <param name="switcher">The library switcher, or <see langword="null"/> where there's none.</param>
+    /// <param name="notificationPanel">The notification panel, or <see langword="null"/> for none.</param>
     /// <param name="shortcuts">The shortcut reference. Taking it also builds the keymap, which gives the
     /// commands their shortcuts.</param>
     /// <param name="about">The About overlay (MFC-1023).</param>
+    /// <param name="palette">The command palette (E13-S09).</param>
     public MainWindowViewModel(
         ShellLayout layout,
         ShellRegions regions,
@@ -51,8 +54,19 @@ public sealed class MainWindowViewModel : ViewModelBase
         Libraries.DropImportViewModel? drops = null,
         Diagnostics.CrashReportViewModel? crashReport = null,
         Updates.UpdateViewModel? update = null,
-        Libraries.LibrarySwitcherViewModel? switcher = null)
+        Libraries.LibrarySwitcherViewModel? switcher = null,
+        Notifications.NotificationPanelViewModel? notificationPanel = null,
+        CommandPaletteViewModel? palette = null)
     {
+        Palette = palette;
+        if (palette is not null)
+        {
+            // Not over a card or the full-screen viewer (D1354 design, E14-S08).
+            palette.CanOpen = () => Regions!.Viewer is null && CrashReport?.IsOpen != true && Update?.IsOpen != true
+                && !About!.State.IsOpen && !Shortcuts!.State.IsOpen;
+        }
+
+        NotificationPanel = notificationPanel;
         Switcher = switcher;
         if (switcher is not null)
         {
@@ -135,9 +149,19 @@ public sealed class MainWindowViewModel : ViewModelBase
     public Notifications.ToastHostViewModel Toasts { get; }
 
     /// <summary>
+    /// Gets the notification panel, or <see langword="null"/> without one.
+    /// </summary>
+    public Notifications.NotificationPanelViewModel? NotificationPanel { get; }
+
+    /// <summary>
     /// Gets the shortcut reference overlay.
     /// </summary>
     public ShortcutReferenceViewModel Shortcuts { get; }
+
+    /// <summary>
+    /// Gets the command palette (E13-S09), or <see langword="null"/>.
+    /// </summary>
+    public CommandPaletteViewModel? Palette { get; }
 
     /// <summary>
     /// Gets the About overlay (MFC-1023).

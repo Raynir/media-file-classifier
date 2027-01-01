@@ -155,6 +155,19 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
     /// <inheritdoc />
     public event EventHandler? Changed;
 
+    /// <inheritdoc />
+    public object ResultsKey
+    {
+        get
+        {
+            // The turn is replaced exactly when the results are new ones, not when items change.
+            lock (syncRoot)
+            {
+                return turn;
+            }
+        }
+    }
+
     /// <summary>
     /// Raised, on any thread, when <see cref="Summary"/> changes.
     /// </summary>
@@ -291,6 +304,29 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
     /// Leaves the "find similar" search and goes back to browsing; does nothing when it isn't one.
     /// </summary>
     public void ClearSimilar() => Replace(old => old.Similar is null ? null : Create(string.Empty, showLessRelevant: false, ScopeFilter(), filters: old.Filters));
+
+    /// <summary>
+    /// Gets a value indicating whether the filters change because a library's stored ones come back, not because the user
+    /// set them. Read it while <see cref="Changed"/> is raised.
+    /// </summary>
+    public bool IsRestoringFilters { get; private set; }
+
+    /// <summary>
+    /// Sets the filters stored with the library, as <see cref="SetFilters"/> does.
+    /// </summary>
+    /// <param name="filters">The filters.</param>
+    public void RestoreFilters(FilterState filters)
+    {
+        IsRestoringFilters = true;
+        try
+        {
+            SetFilters(filters);
+        }
+        finally
+        {
+            IsRestoringFilters = false;
+        }
+    }
 
     /// <summary>
     /// Sets the active filters (E10-S01-T03) and runs the current search, or browsing, again with them. The text,
@@ -713,6 +749,18 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
         if (!search.IsSearch)
         {
             return newest;
+        }
+
+        // The scope is read as of now, so Recently imported can be empty while an earlier search still shows its hits.
+        if (newest is null)
+        {
+            foreach (var id in await AllIdsAsync(search, cancellationToken).ConfigureAwait(false))
+            {
+                if (newest is not { } latest || !ItemSelection.IsUpTo(id, latest))
+                {
+                    newest = id;
+                }
+            }
         }
 
         // Every result is in the browse scope, whose newest item is first in the item list; the pinned source of a

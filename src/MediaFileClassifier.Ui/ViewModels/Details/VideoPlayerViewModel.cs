@@ -1,3 +1,4 @@
+using Avalonia;
 using System.ComponentModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -98,6 +99,12 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
             capabilities.Changed += OnCapabilitiesChanged;
         }
     }
+
+    /// <summary>
+    /// Gets the size frames are scaled down to, asked when the player is created. The preview's size unless a larger
+    /// surface says otherwise (the full-screen viewer, E14-S08).
+    /// </summary>
+    internal Func<PixelSize> FrameLimit { get; init; } = () => new PixelSize(MaxFrameWidth, MaxFrameHeight);
 
     /// <summary>
     /// Gets the frames the view draws.
@@ -499,7 +506,8 @@ public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 
         try
         {
-            player = factory!.Create(Frames, MaxFrameWidth, MaxFrameHeight);
+            var limit = FrameLimit();
+            player = factory!.Create(Frames, limit.Width, limit.Height);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

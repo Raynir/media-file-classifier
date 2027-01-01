@@ -38,7 +38,7 @@ public sealed class HeldAnalysisNotifier(
 
         var message = new LimitText(localizer, limits.Clock).Toast(limits.State, count);
         var runNow = new NotificationAction(localizer.Get("Limit_RunNow"), () => RunNowAsync(scheduler, jobId));
-        notifications.Notify(new Notification(message, NotificationSeverity.Info, runNow, AlwaysShow: true));
+        notifications.Notify(new Notification(message, NotificationSeverity.Info, runNow, AlwaysShow: true) { Kept = true });
     }
 
     // The toast can outlive the library: the job is run only while the scheduler it was queued on is still the one.

@@ -1,3 +1,10 @@
+using MediaFileClassifier.Ui.Views.Browser;
+using MediaFileClassifier.Ui.ViewModels.Browser;
+using Avalonia.Threading;
+using Avalonia.Input;
+using Avalonia.Headless;
+using Avalonia.Controls;
+using Avalonia;
 #pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 using MediaFileClassifier.Domain.Collections;
 using MediaFileClassifier.Domain.Identity;
@@ -194,6 +201,36 @@ public sealed class CollectionCoversTests : IAsyncDisposable
         Assert.False(covers.IsPicking);
         Assert.Equal(ids[2], (await Sender.Send(new GetCollectionCoversQuery(), Token))[id].ItemId);
     }
+
+    [Fact]
+    public Task PickingAnItem_ADragFromEmptySpaceDrawsNoRectangle() => TestApp.RunAsync(async () =>
+    {
+        await OpenPanelAsync();
+        var id = await CreateAsync("Wedding", ids);
+        var header = app.Services.GetRequiredService<CollectionHeaderViewModel>();
+        await header.RefreshAsync();
+        app.Services.GetRequiredService<CollectionCovers>().StartPick(id);
+        Assert.True(header.IsPicking);
+        var source = new FakeResultSource(3);
+        var loader = new ThumbnailLoader(new FakeBrowserSession(), new FakeThumbnailCache(), new ThumbnailBitmapCache());
+        var grid = new ThumbnailGridViewModel(source, loader, new FakeItemOpener(), new FakeJobSystem(), new FakeTileSizeSender(), new SelectionModel(() => source), header: header);
+        await grid.ActivateAsync();
+        var view = new ThumbnailGridView { DataContext = grid };
+        var window = new Window { Width = 1200, Height = 800, Content = view };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var scroller = view.FindControl<ScrollViewer>("Scroller")!;
+        Point At(double x, double y) => scroller.TranslatePoint(new Point(x, y), window)!.Value;
+
+        window.MouseDown(At(600, 500), MouseButton.Left);
+        window.MouseMove(At(100, 20), RawInputModifiers.LeftMouseButton);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.False(grid.IsRubberBandSelecting);
+        window.MouseUp(At(100, 20), MouseButton.Left);
+        window.Close();
+        grid.Deactivate();
+    });
 
     [Fact]
     public async Task PickingAnItem_CancelledOrLeft_ChangesNothing()

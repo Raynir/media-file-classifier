@@ -35,17 +35,23 @@ public sealed class CollectionCommands(CollectionManager manager, Localizer loca
 
         var command = registry.Add(new AppCommand(New, CommandGroups.ShortcutOnly, 20, "Collections_NewEllipsis", async () => await manager.CreateAsync())
         {
+            PaletteLabelKey = "Collections_NewEllipsis",
+            PaletteGroupKey = "Palette_Collections",
             IconKey = "Icon.Add",
             InContextMenu = false,
             WhyDisabled = () => session.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
         });
         registry.Add(new AppCommand(Rename, CommandGroups.ShortcutOnly, 21, "Collections_Rename", RenameSelectedAsync)
         {
+            PaletteLabelKey = "Palette_RenameCollection",
+            PaletteGroupKey = "Palette_Collections",
             InContextMenu = false,
             AppliesTo = () => Selected() is not null,
         });
         registry.Add(new AppCommand(Delete, CommandGroups.ShortcutOnly, 22, "Collections_Delete", DeleteSelectedAsync)
         {
+            PaletteLabelKey = "Palette_DeleteCollection",
+            PaletteGroupKey = "Palette_Collections",
             InContextMenu = false,
             AppliesTo = () => Selected() is not null,
         });

@@ -79,6 +79,20 @@ public sealed partial class SidecarSynchronizer(
     }
 
     /// <summary>
+    /// Gets a value indicating whether it works on the open library now, or is about to.
+    /// </summary>
+    public bool IsRunning
+    {
+        get
+        {
+            lock (gate)
+            {
+                return attached?.Running is not null;
+            }
+        }
+    }
+
+    /// <summary>
     /// Waits until nothing is running or waiting to run, for tests.
     /// </summary>
     /// <returns>A task that ends when it's idle.</returns>

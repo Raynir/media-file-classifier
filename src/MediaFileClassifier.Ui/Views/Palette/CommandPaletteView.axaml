@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:p="using:MediaFileClassifier.Ui.Commands.Palette"
+             xmlns:v="using:MediaFileClassifier.Ui.Views.Palette"
+             x:Class="MediaFileClassifier.Ui.Views.Palette.CommandPaletteView"
+             x:DataType="p:CommandPaletteViewModel">
+  <!-- The command palette (E13-S09): over the window, without dimming it. A press outside the card closes it. -->
+  <UserControl.Styles>
+    <Style Selector="ListBox#Rows ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="ListBox#Rows Border.Row">
+      <Setter Property="BorderThickness" Value="3,0,0,0" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox#Rows ListBoxItem:selected Border.Row">
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
+    </Style>
+    <Style Selector="ListBox#Rows Border.Unavailable TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+    </Style>
+  </UserControl.Styles>
+  <Panel x:Name="Backdrop" Background="Transparent">
+    <Border x:Name="Card"
+            Margin="{DynamicResource Margin.Palette}"
+            MaxWidth="{DynamicResource Size.Palette.Width}"
+            VerticalAlignment="Top"
+            Background="{DynamicResource Brush.Surface.Panel}"
+            BorderBrush="{DynamicResource Brush.Border.Control}"
+            BorderThickness="1"
+            CornerRadius="{DynamicResource Radius.Control}"
+            BoxShadow="{DynamicResource Shadow.Flyout}">
+      <StackPanel>
+        <DockPanel Margin="{DynamicResource Margin.PaletteBox}">
+          <Button x:Name="BackButton"
+                  DockPanel.Dock="Left"
+                  Classes="Subtle"
+                  Margin="{DynamicResource Margin.PaletteBack}"
+                  Focusable="False"
+                  IsVisible="{Binding IsSecondStep}"
+                  AutomationProperties.Name="{l:Loc Palette_Back}">
+            <TextBlock Text="{Binding StepTitle, StringFormat='‹ {0}'}" />
+          </Button>
+          <TextBox x:Name="SearchBox"
+                   Text="{Binding Query}"
+                   PlaceholderText="{Binding Placeholder}"
+                   AutomationProperties.Name="{l:Loc Palette_Title}"
+                   AutomationProperties.ControlTypeOverride="ComboBox" />
+        </DockPanel>
+        <ListBox x:Name="Rows"
+                 MaxHeight="{DynamicResource Size.Palette.List}"
+                 Background="Transparent"
+                 Focusable="False"
+                 ItemsSource="{Binding Rows}"
+                 SelectedIndex="{Binding Highlighted}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.Name="{l:Loc Palette_List}">
+          <ListBox.DataTemplates>
+            <DataTemplate DataType="p:PaletteHeading">
+              <TextBlock Classes="Secondary" Text="{Binding Title}" Margin="{DynamicResource Margin.PaletteHeading}" AutomationProperties.HeadingLevel="2" />
+            </DataTemplate>
+            <DataTemplate DataType="p:PaletteEntry">
+              <Border Classes="Row" Classes.Unavailable="{Binding !IsAvailable}" Background="Transparent" AutomationProperties.Name="{Binding AccessibleName}">
+                <Grid ColumnDefinitions="20,*,Auto" RowDefinitions="Auto,Auto" Margin="{DynamicResource Margin.PaletteRow}">
+                  <TextBlock Text="✓" IsVisible="{Binding IsChecked}" />
+                  <v:MatchedTextBlock Grid.Column="1" Source="{Binding Label}" Matched="{Binding Matched}" TextWrapping="Wrap" />
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" Margin="{DynamicResource Margin.PaletteGesture}">
+                    <TextBlock Classes="Secondary" Text="{Binding Gesture}" IsVisible="{Binding Gesture, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <TextBlock Text="›" IsVisible="{Binding HasSubmenu}" />
+                  </StackPanel>
+                  <TextBlock Grid.Row="1"
+                             Grid.Column="1"
+                             Grid.ColumnSpan="2"
+                             Classes="Secondary"
+                             Text="{Binding Reason}"
+                             IsVisible="{Binding !IsAvailable}"
+                             TextWrapping="Wrap" />
+                </Grid>
+              </Border>
+            </DataTemplate>
+          </ListBox.DataTemplates>
+        </ListBox>
+        <StackPanel Margin="{DynamicResource Margin.PaletteMessage}" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" />
+          <TextBlock Classes="Secondary" Text="{Binding Hint}" TextWrapping="Wrap" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <Button x:Name="RetryButton" Focusable="False" Content="{l:Loc Palette_Retry}" IsVisible="{Binding CanRetry}" />
+        </StackPanel>
+        <!-- Read out only: the focus stays in the box, so the highlighted row and the count are announced from here. -->
+        <TextBlock x:Name="RowAnnouncer" Height="0" Text="{Binding Announced}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock x:Name="CountAnnouncer" Height="0" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+    </Border>
+  </Panel>
+</UserControl>

@@ -40,6 +40,7 @@ public sealed partial class UndoImportViewModel : ViewModelBase
     private readonly Localizer localizer;
     private readonly IFolderLauncher? folders;
     private readonly INotificationService? notifications;
+    private readonly TimeProvider clock;
     private readonly ILogger log;
     private Guid importId;
     private string backupsDirectory = string.Empty;
@@ -51,19 +52,22 @@ public sealed partial class UndoImportViewModel : ViewModelBase
     /// <param name="folders">Opens the backups folder.</param>
     /// <param name="notifications">Says that the import was undone.</param>
     /// <param name="logger">Logger.</param>
+    /// <param name="clock">Times the work, or <see langword="null"/> for the system clock.</param>
     public UndoImportViewModel(
         ILibrarySession session,
         ISender sender,
         Localizer localizer,
         IFolderLauncher? folders = null,
         INotificationService? notifications = null,
-        ILogger<UndoImportViewModel>? logger = null)
+        ILogger<UndoImportViewModel>? logger = null,
+        TimeProvider? clock = null)
     {
         this.session = session;
         this.sender = sender;
         this.localizer = localizer;
         this.folders = folders;
         this.notifications = notifications;
+        this.clock = clock ?? TimeProvider.System;
         log = logger ?? NullLogger<UndoImportViewModel>.Instance;
     }
 
@@ -172,6 +176,7 @@ public sealed partial class UndoImportViewModel : ViewModelBase
             return;
         }
 
+        var startedAt = clock.GetTimestamp();
         State = UndoDialogState.Restoring;
         UndoPackageImportResult result;
         try
@@ -192,7 +197,7 @@ public sealed partial class UndoImportViewModel : ViewModelBase
         switch (result.Outcome)
         {
             case UndoImportOutcome.Done:
-                notifications?.Notify(new Notification(localizer["Undo_Done"], NotificationSeverity.Success));
+                notifications?.Notify(new Notification(localizer["Undo_Done"], NotificationSeverity.Success) { Kept = true, Duration = clock.GetElapsedTime(startedAt) });
                 State = UndoDialogState.Loading;
                 CloseRequested?.Invoke(this, EventArgs.Empty);
                 break;

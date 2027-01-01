@@ -1,0 +1,57 @@
+# Pages that take the browser's place, and a saved search that brings the browser back (MFC-1242). Run from the
+# repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/browser-pages.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+# The setup wizard would stay in the browser's place.
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
+wait-for hidden SetupWizardView
+library sample
+seed-duplicates
+
+# A search saved with the star.
+focus SearchBox
+type jpeg
+wait 1500ms
+focus StarButton
+key Space
+wait 600ms
+popup-key Tab
+popup-key Tab
+popup-key Space
+wait 2s
+nav favorites
+wait 500ms
+
+# Each page takes the place of the one before.
+nav duplicates
+wait-for visible DuplicatesView
+nav tags
+wait-for visible TagsView
+wait-for hidden DuplicatesView
+nav pending-review
+wait-for visible ReviewPageView
+wait-for hidden TagsView
+nav tags
+wait-for visible TagsView
+wait-for hidden ReviewPageView
+shot 01-tags
+
+# The saved search leaves the page for the whole library with its text.
+nav jpeg
+wait-for hidden TagsView
+wait 1500ms
+shot 02-saved-search
+wait-for visible ThumbnailGridView 10s
+
+# The comparison queue opens over a page and is left for a scope.
+nav duplicates
+nav new-suggestions
+wait-for visible RunComparisonView
+nav all
+wait-for hidden RunComparisonView
+wait-for visible ThumbnailGridView 10s
+shot 03-all-media

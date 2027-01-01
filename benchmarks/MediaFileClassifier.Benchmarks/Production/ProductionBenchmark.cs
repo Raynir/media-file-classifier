@@ -408,7 +408,7 @@ internal static class ProductionBenchmark
 
     private static string SampleItem(IOpenLibrary library, Random random)
     {
-        sampleIds ??= [.. library.Items.GetIdsAsync(0, 5000).GetAwaiter().GetResult().Select(id => id.ToString())];
+        sampleIds ??= [.. library.Items.GetIdsAsync(MediaItemFilter.All, 0, 5000).GetAwaiter().GetResult().Select(id => id.ToString())];
         return sampleIds[random.Next(sampleIds.Length)];
     }
 
@@ -444,7 +444,7 @@ internal static class ProductionBenchmark
         var ids = new List<Id<MediaItem>>();
         for (var offset = 0; ; offset += 10_000)
         {
-            var page = await library.Items.GetIdsAsync(offset, 10_000);
+            var page = await library.Items.GetIdsAsync(MediaItemFilter.All, offset, 10_000);
             ids.AddRange(page);
             if (page.Count < 10_000)
             {

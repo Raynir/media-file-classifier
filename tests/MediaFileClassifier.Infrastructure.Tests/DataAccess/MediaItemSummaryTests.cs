@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.DataAccess.Database;
 
@@ -120,8 +121,8 @@ public sealed class MediaItemSummaryTests : IAsyncLifetime
         await bed.Library.Items.AddRangeAsync(items, Token);
         var order = items.Select(item => item.Id.ToString()).Order(StringComparer.Ordinal).Reverse().ToList();
 
-        var page = await bed.Library.Items.GetIdsAsync(10, 5, cancellationToken: Token);
-        var upTo = await bed.Library.Items.GetIdsAsync(2, 100, Domain.Identity.Id<MediaItem>.Parse(order[20]), Token);
+        var page = await bed.Library.Items.GetIdsAsync(MediaItemFilter.All, 10, 5, cancellationToken: Token);
+        var upTo = await bed.Library.Items.GetIdsAsync(MediaItemFilter.All, 2, 100, Domain.Identity.Id<MediaItem>.Parse(order[20]), Token);
 
         Assert.Equal(order.Skip(10).Take(5), page.Select(id => id.ToString()));
         Assert.Equal(order.Skip(22), upTo.Select(id => id.ToString()));

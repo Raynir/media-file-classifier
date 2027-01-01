@@ -45,7 +45,7 @@ public sealed class NewSuggestionsNavigationTests : IAsyncDisposable
             var panel = await OpenPanelAsync();
             var queue = await OpenQueueAsync(panel);
             Assert.Single(queue.ChangedRows).Choose(FieldResolution.AcceptNew);
-            var allMedia = panel.Sections[0].Entries[0];
+            var allMedia = panel.Sections[0].Entries[1];
             var scope = app.Services.GetRequiredService<LibraryItemsSource>().Scope;
 
             Guard.Ask = _ => Task.FromResult(UnsavedChangesChoice.Stay);
@@ -75,7 +75,7 @@ public sealed class NewSuggestionsNavigationTests : IAsyncDisposable
 
             await queue.CloseCommand.ExecuteAsync(null);
 
-            Assert.Same(panel.Sections[0].Entries[0], panel.SelectedEntry);
+            Assert.Same(panel.Sections[0].Entries[1], panel.SelectedEntry);
             Assert.False(NewSuggestions(panel).IsSelected);
             panel.SelectedItem = NewSuggestions(panel);
             Assert.IsType<RunComparisonViewModel>(Regions.Browser);
@@ -103,6 +103,33 @@ public sealed class NewSuggestionsNavigationTests : IAsyncDisposable
             Assert.IsType<ThumbnailGridViewModel>(Regions.Browser);
             Assert.Equal(0, asked);
             Assert.False(Guard.HasUnsavedChanges);
+        });
+    }
+
+    [Fact]
+    public async Task ShowTags_OverTheQueueWithChoices_RunsWhatFollowsOnlyOnceTheQueueIsLeft()
+    {
+        await TestApp.RunAsync(async () =>
+        {
+            var panel = await OpenPanelAsync();
+            var queue = await OpenQueueAsync(panel);
+            Assert.Single(queue.ChangedRows).Choose(FieldResolution.AcceptNew);
+            var pages = app.Services.GetRequiredService<BrowserPages>();
+            var shown = 0;
+
+            Guard.Ask = _ => Task.FromResult(UnsavedChangesChoice.Stay);
+            pages.ShowTags(() => shown++);
+
+            Assert.Same(queue, Regions.Browser);
+            Assert.Equal(0, shown);
+
+            Guard.Ask = _ => Task.FromResult(UnsavedChangesChoice.Discard);
+            pages.ShowTags(() => shown++);
+
+            await TestWait.UntilAsync(() => shown == 1, () => "the Tags page");
+            Assert.True(pages.IsTagsShown);
+            pages.ShowBrowser();
+            Assert.IsType<ThumbnailGridViewModel>(Regions.Browser);
         });
     }
 

@@ -1,8 +1,14 @@
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Domain.Transcripts;
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.Abstractions.Search;
+using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
+using MediaFileClassifier.Infrastructure.DataAccess.Search.Filters;
+using MediaFileClassifier.UseCases.Search.Filters;
 using Microsoft.Data.Sqlite;
 
 namespace MediaFileClassifier.Infrastructure.Tests.DataAccess;
@@ -261,6 +267,12 @@ public sealed class TranscriptRepositoryTests : IAsyncLifetime
         Assert.DoesNotContain(pending.Id, outdated.ItemIds);
         Assert.DoesNotContain(missing.Id, outdated.ItemIds);
         Assert.DoesNotContain(image.Id, outdated.ItemIds);
+
+        // The browser's filter finds the same items, so the dashboard counts what Analyze queues.
+        var registry = new FilterRegistry([new OutdatedAnalysisFilter(new Provenance(new AnalyzerProvenance(AnalyzerKeys.Transcript, "native:whisper", "whisper-small", "1.0", null)))]);
+        var filter = FilterState.Empty.Set(OutdatedAnalysisFilter.FilterId, new BooleanValue(true)).ApplyTo(new SearchFilter(), registry);
+        var found = await bed.Library.Search.ListAsync(filter, SortMode.Name, false, 0, 10, cancellationToken: Token);
+        Assert.Equivalent(new[] { otherModel.Id, never.Id }, found.Documents.Select(document => document.ItemId), strict: true);
     }
 
     [Fact]
@@ -394,5 +406,10 @@ public sealed class TranscriptRepositoryTests : IAsyncLifetime
         await using var command = connection.CreateCommand();
         command.CommandText = sql;
         await command.ExecuteNonQueryAsync(Token);
+    }
+
+    private sealed class Provenance(params AnalyzerProvenance[] current) : IAnalysisProvenanceSource
+    {
+        public IReadOnlyList<AnalyzerProvenance> GetCurrent() => current;
     }
 }

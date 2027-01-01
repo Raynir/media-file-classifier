@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.UseCases.Settings.SetSettingValue;
 using MediatR;
@@ -12,6 +13,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Settings;
 public abstract partial class SettingItemViewModel : SettingsEntryViewModel
 {
     private readonly ISender sender;
+    private readonly ISettingStatus? status;
     private bool isLoading;
 
     private protected SettingItemViewModel(SettingDefinition definition, SettingItemServices services)
@@ -20,6 +22,11 @@ public abstract partial class SettingItemViewModel : SettingsEntryViewModel
         Definition = definition;
         Store = services.Store;
         sender = services.Sender;
+        status = services.Statuses?.FirstOrDefault(one => one.Setting == definition);
+        if (status is not null)
+        {
+            status.Changed += (_, _) => Refresh();
+        }
     }
 
     /// <summary>
@@ -64,6 +71,18 @@ public abstract partial class SettingItemViewModel : SettingsEntryViewModel
     public partial bool IsEditable { get; private set; }
 
     /// <summary>
+    /// Gets what keeps the setting from having an effect, or <c>null</c>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? StatusText { get; private set; }
+
+    /// <summary>
+    /// Gets the label of the link next to <see cref="StatusText"/>, or <c>null</c> for none.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? StatusLink { get; private set; }
+
+    /// <summary>
     /// Gets why the last change was rejected, or <c>null</c>.
     /// </summary>
     [ObservableProperty]
@@ -82,7 +101,9 @@ public abstract partial class SettingItemViewModel : SettingsEntryViewModel
         isLoading = true;
         try
         {
-            IsEditable = Store.IsAvailable(Definition.Scope);
+            IsEditable = Store.IsAvailable(Definition.Scope) && status is not { CanChange: false };
+            StatusText = status?.Text;
+            StatusLink = status?.LinkLabel;
             Error = null;
             Load();
         }
@@ -91,6 +112,9 @@ public abstract partial class SettingItemViewModel : SettingsEntryViewModel
             isLoading = false;
         }
     }
+
+    [RelayCommand]
+    private Task OpenStatusLinkAsync() => status?.OpenLinkAsync() ?? Task.CompletedTask;
 
     /// <summary>
     /// Copies the stored value into the control's properties.

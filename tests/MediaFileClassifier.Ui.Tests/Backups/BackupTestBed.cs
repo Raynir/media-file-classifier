@@ -152,6 +152,8 @@ internal sealed class BackupPlatform : IPlatformServices
     }
 
     public Task OpenWithDefaultAppAsync(FileLocation location, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    public IDisposable KeepScreenOn() => new MemoryStream();
 }
 
 internal sealed class RecordingBackupDialogs : IBackupDialogs

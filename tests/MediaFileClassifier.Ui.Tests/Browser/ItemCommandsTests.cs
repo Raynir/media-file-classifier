@@ -342,6 +342,8 @@ public sealed class ItemCommandsTests
             Opened.Add(location.RelativePath);
             return Task.CompletedTask;
         }
+
+        public IDisposable KeepScreenOn() => new MemoryStream();
     }
 
     private sealed class RecordingClipboard : ITextClipboard

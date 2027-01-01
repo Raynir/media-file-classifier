@@ -15,11 +15,11 @@ namespace MediaFileClassifier.Infrastructure.Tests.Search;
 /// </summary>
 public sealed class DateFilterTests(DateFilterTests.Library library) : IClassFixture<DateFilterTests.Library>
 {
-    private static readonly TimeZoneInfo Plus3 = TimeZoneInfo.CreateCustomTimeZone("Test+3", TimeSpan.FromHours(3), "Test+3", "Test+3");
+    internal static readonly TimeZoneInfo Plus3 = TimeZoneInfo.CreateCustomTimeZone("Test+3", TimeSpan.FromHours(3), "Test+3", "Test+3");
 
     // UTC+1, with daylight saving time (+2) from 00:00 on the last Sunday of March to 00:00 (DST) on the last Sunday
     // of October, so midnight is skipped in spring and repeated in autumn.
-    private static readonly TimeZoneInfo MidnightDst = TimeZoneInfo.CreateCustomTimeZone(
+    internal static readonly TimeZoneInfo MidnightDst = TimeZoneInfo.CreateCustomTimeZone(
         "Test DST",
         TimeSpan.FromHours(1),
         "Test DST",

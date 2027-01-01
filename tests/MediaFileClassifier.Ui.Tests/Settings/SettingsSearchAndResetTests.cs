@@ -24,6 +24,7 @@ public sealed class SettingsSearchAndResetTests : IDisposable
             .AddSingleton<Infrastructure.Abstractions.Jobs.IJobProgress>(new FakeJobProgress())
             .AddUseCases()
             .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Settings.ISettingsService>(new MediaFileClassifier.Ui.Tests.Shell.FakeSettingsService())
+            .AddSingleton<Infrastructure.Abstractions.Notifications.INotificationHistoryStore>(new MediaFileClassifier.Testing.Notifications.InMemoryNotificationHistoryStore())
             .AddUi()
             .BuildServiceProvider();
         viewModel = services.GetRequiredService<SettingsViewModel>();

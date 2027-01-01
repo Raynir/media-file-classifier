@@ -19,6 +19,7 @@ using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Playback;
 using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels.Browser;
@@ -43,7 +44,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Details;
 /// details region only then. Enter or a double-click in the grid shows the panel and moves keyboard focus to the
 /// preview, where the arrow keys move through the results.
 /// </summary>
-public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, IDisposable
+public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
 {
     /// <summary>
     /// How long the focused item must stay before its original is decoded, so holding an arrow key doesn't decode
@@ -53,6 +54,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
     private readonly SelectionModel selection;
     private readonly IResultAnnotations? annotations;
+    private readonly VideoPlayerLauncher? player;
     private readonly IMediaResultSource? resultSource;
     private Id<MediaItem>? matchOpenedFor;
     private bool cardRefreshPending;
@@ -68,6 +70,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     private CancellationTokenSource? previewLoading;
     private bool disposed;
     private ItemDetails? previewFor;
+    private bool isSuspended;
     private PreviewImage? preview;
     private bool loadingFullResolution;
     private int loads;
@@ -112,6 +115,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// <see langword="null"/> for no match bar.</param>
     /// <param name="history">The History tab (E07-S07), or <see langword="null"/> for none.</param>
     /// <param name="settings">Remembers whether the "My fields" section is open.</param>
+    /// <param name="player">"Open in player" (E14-S10), or <see langword="null"/>.</param>
+    /// <param name="settingsStore">Says when the chosen player changes, or <see langword="null"/>.</param>
     /// <param name="transcript">The Transcript tab of videos (E06-S09-T06), or <see langword="null"/> for none.</param>
     public DetailsPanelViewModel(
         SelectionModel selection,
@@ -136,8 +141,17 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         TranscriptTabViewModel? transcript = null,
         PairedFilesViewModel? pairedFiles = null,
         HistoryTabViewModel? history = null,
-        ISettingsService? settings = null)
+        ISettingsService? settings = null,
+        VideoPlayerLauncher? player = null,
+        ISettingsStore? settingsStore = null)
     {
+        this.player = player;
+        if (settingsStore is not null)
+        {
+            settingsStore.Changed += OnPlayerSettingChanged;
+        }
+
+        localizer.Changed += (_, _) => RefreshPlayerButtons();
         History = history;
         PairedFiles = pairedFiles;
         Transcript = transcript;
@@ -177,6 +191,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         {
             strip.Chosen += OnKeyframeChosen;
             strip.OpenPlayer = OpenInPlayer;
+            strip.OpenExternal = OpenStripInExternalPlayerAsync;
+            strip.MomentToOpen = () => Item is { MediaType: MediaType.Video } ? CurrentMoment : null;
         }
 
         WhyCard = new WhyItMatchedCardViewModel(localizer)
@@ -245,6 +261,37 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     /// Gets the Transcript tab, or <see langword="null"/> when the panel has none.
     /// </summary>
     public TranscriptTabViewModel? Transcript { get; }
+
+    /// <summary>
+    /// Lets the video and animation of the preview go while the full-screen viewer shows items itself (only one player
+    /// runs, E14-S08). Nothing loads here until <see cref="Resume"/>.
+    /// </summary>
+    internal void Suspend()
+    {
+        isSuspended = true;
+        CancelPreview();
+        ++previewLoads;
+        SetAnimation(null);
+        Video?.Release();
+        UpdateFallback();
+    }
+
+    /// <summary>
+    /// Prepares the preview again after <see cref="Suspend"/>.
+    /// </summary>
+    internal void Resume()
+    {
+        if (!isSuspended)
+        {
+            return;
+        }
+
+        isSuspended = false;
+        if (!disposed && previewFor is { } item)
+        {
+            Loading = LoadPreviewAsync(item);
+        }
+    }
 
     /// <summary>
     /// Gets a value indicating whether the Transcript tab shows: for every video, also one with no transcript, so the
@@ -785,6 +832,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         {
             MatchBar.CanSeek = Video is { IsReady: true };
         }
+
+        if (e.PropertyName is nameof(VideoPlayerViewModel.State) or nameof(VideoPlayerViewModel.Position))
+        {
+            OnPropertyChanged(nameof(PlayerButtonName));
+        }
     }
 
     // D026: a video that can't play in the app, or an animation too large to, shows its frame and the strip, and the
@@ -826,6 +878,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         {
             Strip.HasMatchBar = MatchBar.IsVisible && MatchBar.Action == MatchBarAction.OpenInPlayer;
         }
+
+        RefreshPlayerButtons();
     }
 
     // Back to start and Go to match seek paused (D886): the user starts playback.
@@ -885,6 +939,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
         MatchBar.Show(match?.BestMoment, item.MediaType == MediaType.AnimatedImage);
         Video?.ShowMatch(Video is { IsActive: true, FailureText: null } ? match?.BestMoment?.Time : null);
         Strip?.ShowBest(match?.KeyframeMoment?.Time);
+        OnPropertyChanged(nameof(PlayerButtonName));
         ShowTranscriptMatch(match);
         if (match?.BestMoment is null)
         {
@@ -940,6 +995,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
     private void OnKeyframeChosen(object? sender, TimeSpan time)
     {
+        OnPropertyChanged(nameof(PlayerButtonName));
         if (Animation is { } animation)
         {
             animation.JumpTo(time);
@@ -1106,6 +1162,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
 
         IsPinned = false;
         IsBulk = count > 1;
+        OnPropertyChanged(nameof(ShowsPlayerBarButton));
         if (IsBulk)
         {
             _ = BulkEditor.LoadAsync(selectedIds);
@@ -1154,6 +1211,12 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IItemOpener, 
     private async Task LoadPreviewAsync(ItemDetails item)
     {
         CancelPreview();
+        if (isSuspended)
+        {
+            previewFor = item;
+            return;
+        }
+
         ListenForEject(item);
         var match = MatchOf(item);
         Video?.Show(item);

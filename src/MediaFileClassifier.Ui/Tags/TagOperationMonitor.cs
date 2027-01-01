@@ -30,6 +30,7 @@ public sealed partial class TagOperationMonitor : IDisposable
     private readonly ITagDialogs dialogs;
     private readonly ILogger logger;
     private readonly ITagItemsNavigator? pages;
+    private readonly TimeProvider clock;
     private readonly HashSet<Id<MetadataOperation>> followed = [];
     private readonly HashSet<(Id<MetadataOperation> Id, DateTimeOffset ChangedAt)> told = [];
     private IOpenLibrary? library;
@@ -48,6 +49,7 @@ public sealed partial class TagOperationMonitor : IDisposable
     /// <param name="dialogs">Asks before an undo.</param>
     /// <param name="logger">Logs requests that failed.</param>
     /// <param name="pages">Goes to the Changes tab from a toast, or <see langword="null"/>.</param>
+    /// <param name="clock">Times the work, or <see langword="null"/> for the system clock.</param>
     public TagOperationMonitor(
         ISender sender,
         ILibrarySession session,
@@ -56,7 +58,8 @@ public sealed partial class TagOperationMonitor : IDisposable
         TagOperationQueue queue,
         ITagDialogs dialogs,
         ILogger<TagOperationMonitor>? logger = null,
-        ITagItemsNavigator? pages = null)
+        ITagItemsNavigator? pages = null,
+        TimeProvider? clock = null)
     {
         ArgumentNullException.ThrowIfNull(queue);
         this.sender = sender;
@@ -66,6 +69,7 @@ public sealed partial class TagOperationMonitor : IDisposable
         this.queue = queue;
         this.dialogs = dialogs;
         this.pages = pages;
+        this.clock = clock ?? TimeProvider.System;
         this.logger = logger ?? (ILogger)NullLogger.Instance;
         queue.Changed += OnQueueChanged;
         session.CurrentChanged += OnLibraryChanged;
@@ -309,13 +313,14 @@ public sealed partial class TagOperationMonitor : IDisposable
     private void Tell(TagOperation operation)
     {
         var ran = library;
+        var about = NotificationLibrary.From(ran);
         Func<Task> InItsLibrary(Func<Task> action) => () => ReferenceEquals(session.Current, ran) ? action() : Task.CompletedTask;
         var undo = new NotificationAction(localizer.Get("Tags_Undo"), InItsLibrary(() => UndoAsync(operation, alwaysAsk: false)));
         if (operation.State == TagOperationState.Failed)
         {
             var message = localizer.Format("Tags_Done_Failed", Format.Number(operation.ChangedItems), Format.Number(operation.TotalItems));
             var again = new NotificationAction(localizer.Get("Tags_TryAgain"), InItsLibrary(() => StartAsync(new ContinueTagOperationCommand(operation.OperationId))));
-            notifications.Notify(new Notification(message, NotificationSeverity.Error, again) { SecondAction = undo });
+            notifications.Notify(new Notification(message, NotificationSeverity.Error, again) { SecondAction = undo, Library = about });
         }
         else if (operation.State == TagOperationState.Completed)
         {
@@ -324,7 +329,7 @@ public sealed partial class TagOperationMonitor : IDisposable
                 pages.ShowChanges();
                 return Task.CompletedTask;
             }));
-            notifications.Notify(new Notification(Describe(operation), NotificationSeverity.Info, undo) { SecondAction = show });
+            notifications.Notify(new Notification(Describe(operation), NotificationSeverity.Info, undo) { SecondAction = show, Kept = true, Library = about, Duration = clock.GetUtcNow() - operation.CreatedAt });
         }
     }
 

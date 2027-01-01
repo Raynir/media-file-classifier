@@ -93,6 +93,20 @@
                      VerticalAlignment="Center" />
           <!-- Video (E14-S06): over the thumbnail, which shows until the first frame. -->
           <v:VideoPlayerView DataContext="{Binding Video}" IsVisible="{Binding IsActive, FallbackValue=False}" />
+          <!-- The full-screen viewer (E14-S08), also from here. -->
+          <Border Classes="PreviewOverlay"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Top"
+                  Margin="{DynamicResource Padding.Compact}"
+                  IsVisible="{Binding Commands[viewer.open].IsEnabled}">
+            <Button x:Name="ViewFullScreenButton"
+                    Classes="Icon"
+                    Command="{Binding Commands[viewer.open]}"
+                    ToolTip.Tip="{Binding Commands[viewer.open].ToolTip}"
+                    AutomationProperties.Name="{Binding Commands[viewer.open].PlainLabel}">
+              <PathIcon Data="{StaticResource Icon.FullScreen}" />
+            </Button>
+          </Border>
           <!-- Zoom: the level, then Fit and 100%. Hidden while a video plays here. -->
           <Border Classes="PreviewOverlay"
                   HorizontalAlignment="Right"
@@ -141,6 +155,19 @@
             </StackPanel>
           </Border>
         </Panel>
+        <!-- "Open in player" at the moment the in-app player is at (E14-S10). -->
+        <Button x:Name="PlayerBarButton"
+                Classes="Small"
+                HorizontalAlignment="Right"
+                Margin="{DynamicResource Padding.Compact}"
+                IsVisible="{Binding ShowsPlayerBarButton}"
+                Command="{Binding OpenShownInPlayerCommand}"
+                AutomationProperties.Name="{Binding PlayerButtonName}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+            <TextBlock x:Name="PlayerBarText" Text="{Binding PlayerButtonText}" VerticalAlignment="Center" />
+            <PathIcon Classes="Small" Data="{StaticResource Icon.OpenExternal}" AutomationProperties.AccessibilityView="Raw" />
+          </StackPanel>
+        </Button>
         <Thumb x:Name="PreviewResizer"
                Height="{DynamicResource Size.Splitter}"
                Cursor="SizeNorthSouth"
@@ -180,7 +207,8 @@
                     Classes="Small"
                     IsVisible="{Binding ShowsOpenInPlayer}"
                     Command="{Binding OpenInPlayerCommand}"
-                    Content="{l:Loc Keyframes_OpenInPlayer}" />
+                    Content="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonText}"
+                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonName}" />
           </WrapPanel>
         </Border>
         <!--
@@ -200,6 +228,13 @@
               <Setter Property="BorderThickness" Value="2" />
               <Setter Property="BorderBrush" Value="Transparent" />
               <Setter Property="Background" Value="Transparent" />
+              <!-- The space between frames: the virtualizing panel has no Spacing. -->
+              <Setter Property="Margin" Value="0,0,4,0" />
+            </Style>
+            <Style Selector="TextBlock.BestFrameTag.NotBest">
+              <Setter Property="Opacity" Value="0" />
+              <!-- Not read out on a frame that isn't the best match. -->
+              <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
             </Style>
             <Style Selector="Button.KeyframeButton.Selected">
               <Setter Property="BorderBrush" Value="{DynamicResource Brush.State.Focus}" />
@@ -213,10 +248,11 @@
                         VerticalScrollBarVisibility="Disabled"
                         IsVisible="{Binding HasKeyframes}"
                         AutomationProperties.Name="{l:Loc Keyframes_Strip}">
-            <ItemsControl ItemsSource="{Binding Keyframes}">
+            <!-- One Tab stop: the arrow keys, Home and End move between the frames (a long video has over a thousand). -->
+            <ItemsControl x:Name="KeyframeItems" ItemsSource="{Binding Keyframes}" KeyboardNavigation.TabNavigation="Once">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" />
+                  <VirtualizingStackPanel Orientation="Horizontal" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
@@ -232,9 +268,10 @@
                         <Image Source="{Binding Picture}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
                       </Border>
                       <TextBlock Classes="Small" Text="{Binding TimeText}" HorizontalAlignment="Center" />
-                      <TextBlock Classes="Small Caption"
+                      <TextBlock Classes="Small Caption BestFrameTag"
+                                 Classes.NotBest="{Binding !IsBestMatch}"
                                  Text="{l:Loc Match_BestFrameTag}"
-                                 IsVisible="{Binding IsBestMatch}"
+                                 IsVisible="{Binding #KeyframeStrip.((vm:KeyframeStripViewModel)DataContext).HasBestMatch}"
                                  HorizontalAlignment="Center" />
                     </StackPanel>
                   </Button>
@@ -248,7 +285,8 @@
                     IsVisible="{Binding ShowsOpenInPlayer}"
                     HorizontalAlignment="Left"
                     Command="{Binding OpenInPlayerCommand}"
-                    Content="{l:Loc Keyframes_OpenInPlayer}" />
+                    Content="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonText}"
+                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonName}" />
             <TextBlock x:Name="MomentText"
                        Text="{Binding MomentText}"
                        IsVisible="{Binding MomentText, Converter={x:Static ObjectConverters.IsNotNull}}"

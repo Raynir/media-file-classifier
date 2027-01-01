@@ -1,0 +1,16 @@
+# The setting "Show Windows notifications" in both themes (E15-S03-T02). A script run has no Windows notifications, so
+# the row is off and says that they need the installed app.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/windows-notifications-setting.smoke --out artifacts/ui-smoke
+window 1400x900
+command view.theme-light
+start tools.settings
+wait-for dialog
+dialog-size 1000x1000
+wait 500ms
+dialog-shot 01-light
+command view.theme-dark
+wait 500ms
+dialog-shot 02-dark
+dialog-size 700x1000
+wait 500ms
+dialog-shot 03-narrow-dark

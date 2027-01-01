@@ -27,6 +27,19 @@ public sealed class QuickSyncNotificationTests
 
         Assert.Equal("Library updated: 3 new, 1 moved, 2 missing, 4 changed", notification!.Message);
         Assert.Equal(NotificationSeverity.Info, notification.Severity);
+        Assert.Equal(("Library updated", "3 new, 1 moved, 2 missing, 4 changed"), (notification.Title, notification.Details));
+        Assert.Equal(JobNotifications.ImportedItemsCommand, notification.Action?.CommandId);
+        Assert.True(notification.Action?.CanBeSaved);
+    }
+
+    [Fact]
+    public async Task ASyncWithoutNewItems_OffersNoImportedItems()
+    {
+        var jobs = Create(new RescanCounts(Folders: 2, Offline: 0, New: 0, Moved: 1, Missing: 0, Modified: 0, Unchanged: 90));
+
+        var notification = await jobs.DescribeQuickSyncAsync(Finished(RescanStages.QuickSyncJob, ProcessingJobState.Completed), Token);
+
+        Assert.Null(notification!.Action);
     }
 
     [Fact]

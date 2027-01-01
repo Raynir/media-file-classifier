@@ -55,6 +55,7 @@ public sealed class AddFolderCommandTests
         var platform = new FakePlatformServices();
         using var services = new ServiceCollection()
             .AddSingleton<IAppPaths>(new FakeAppPaths())
+            .AddSingleton<Infrastructure.Abstractions.Notifications.INotificationHistoryStore>(new MediaFileClassifier.Testing.Notifications.InMemoryNotificationHistoryStore())
             .AddSingleton<IFolderLauncher>(new FakeFolderLauncher())
             .AddSingleton<ICapabilityGate>(new FakeCapabilityGate())
             .AddSingleton<Infrastructure.Abstractions.Platform.IPlatformServices>(platform)

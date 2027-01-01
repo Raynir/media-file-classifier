@@ -1,3 +1,5 @@
+﻿using MediaFileClassifier.Infrastructure.Abstractions.Playback;
+
 namespace MediaFileClassifier.Infrastructure.Abstractions.Settings;
 
 /// <summary>
@@ -6,6 +8,11 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Settings;
 /// </summary>
 public static class KnownSettings
 {
+    /// <summary>
+    /// The longest name of a custom player.
+    /// </summary>
+    public const int MaxVideoPlayerNameLength = 40;
+
     /// <summary>
     /// Base URL of an OpenAI-compatible server such as LM Studio or Ollama; empty if none is configured (E06, E17-S02).
     /// </summary>
@@ -25,6 +32,81 @@ public static class KnownSettings
     {
         HelpKey = "Setting_InformationalNotifications_Help",
         Order = 120,
+    };
+
+    /// <summary>
+    /// Whether the operating system shows notifications while the app isn't in front (E15-S03, D1353).
+    /// </summary>
+    public static readonly BooleanSetting WindowsNotifications = new(
+        "general.windowsNotifications", SettingScope.App, SettingCategories.General, "Setting_WindowsNotifications", defaultValue: true)
+    {
+        HelpKey = "Setting_WindowsNotifications_Help",
+        Order = 121,
+    };
+
+    /// <summary>
+    /// The program "Open in player" opens a video in (D1376). It belongs to this computer, as do the three settings
+    /// below it.
+    /// </summary>
+    public static readonly ChoiceSetting<VideoPlayerKind> VideoPlayer = new(
+        "playback.player", SettingScope.App, SettingCategories.General, "Setting_VideoPlayer", VideoPlayerKind.Default)
+    {
+        HelpKey = "Setting_VideoPlayer_Help",
+        Order = 130,
+    };
+
+    /// <summary>
+    /// The chosen player's program, or empty until one is found or chosen.
+    /// </summary>
+    public static readonly TextSetting VideoPlayerPath = new(
+        "playback.playerPath", SettingScope.App, SettingCategories.General, "Setting_VideoPlayerPath", string.Empty)
+    {
+        Order = 131,
+    };
+
+    /// <summary>
+    /// What a custom player is called on the buttons.
+    /// </summary>
+    public static readonly TextSetting VideoPlayerName = new(
+        "playback.customName", SettingScope.App, SettingCategories.General, "Setting_VideoPlayerName", string.Empty)
+    {
+        Order = 132,
+        Validator = name => name.Length <= MaxVideoPlayerNameLength ? null : new SettingValidationError("SettingError_TooLong"),
+    };
+
+    /// <summary>
+    /// A custom player's arguments, see <see cref="ExternalPlayerTemplate"/>.
+    /// </summary>
+    public static readonly TextSetting VideoPlayerArguments = new(
+        "playback.customArguments", SettingScope.App, SettingCategories.General, "Setting_VideoPlayerArguments", string.Empty)
+    {
+        Order = 133,
+        Validator = arguments => arguments.Length == 0
+            || ExternalPlayerTemplate.Check(arguments).Problem == ExternalPlayerTemplateProblem.None
+            ? null
+            : new SettingValidationError("SettingError_PlayerArguments"),
+    };
+
+    /// <summary>
+    /// What closing the main window does (D1339). It replaced "processing.confirmQuitWhileProcessing", which the
+    /// settings file's migration reads.
+    /// </summary>
+    public static readonly ChoiceSetting<CloseWindowBehavior> CloseWindow = new(
+        "general.closeWindow", SettingScope.App, SettingCategories.General, "Setting_CloseWindow", CloseWindowBehavior.Ask)
+    {
+        HelpKey = "Setting_CloseWindow_Help",
+        Order = 111,
+    };
+
+    /// <summary>
+    /// Whether the app quits by itself once nothing is left to do while its window is hidden (E05-S07-T03). It only
+    /// applies with the values of <see cref="CloseWindow"/> that hide the window for work that remains.
+    /// </summary>
+    public static readonly BooleanSetting QuitWhenDone = new(
+        "general.quitWhenDone", SettingScope.App, SettingCategories.General, "Setting_QuitWhenDone", defaultValue: false)
+    {
+        HelpKey = "Setting_QuitWhenDone_Help",
+        Order = 112,
     };
 
     /// <summary>

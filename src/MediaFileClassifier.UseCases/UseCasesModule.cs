@@ -96,14 +96,24 @@ public static class UseCasesModule
         services.TryAddSingleton<Search.FindSimilar.AnalyzeNow>();
         services.TryAddSingleton<Search.History.SearchHistoryRecorder>();
         services.AddSetting(KnownSettings.InformationalNotifications);
+        services.AddSetting(KnownSettings.WindowsNotifications);
+        services.AddSetting(KnownSettings.CloseWindow);
+        services.AddSetting(KnownSettings.QuitWhenDone);
+        services.AddSetting(KnownSettings.VideoPlayer);
+        services.AddSetting(KnownSettings.VideoPlayerPath);
+        services.AddSetting(KnownSettings.VideoPlayerName);
+        services.AddSetting(KnownSettings.VideoPlayerArguments);
         services.AddSetting(KnownSettings.OpenAiCompatibleEndpoint);
         services.AddSetting(KnownSettings.AnalyzeAutomatically);
         services.TryAddSingleton<Analysis.AutoAnalyze.AutoAnalyzeBatcher>();
         services.AddSingleton<IProcessingStopHandler>(provider => provider.GetRequiredService<Analysis.AutoAnalyze.AutoAnalyzeBatcher>());
         services.AddSetting(KnownSettings.RetainedPreviousRuns);
         services.AddSetting(KeyframeSettings.DetectScenes);
+        services.AddSetting(KeyframeSettings.MaxVideoFrames);
+        services.TryAddSingleton<Analysis.Keyframes.VideoFrameLimitHistory>();
         services.AddSetting(KeyframeSettings.FullDetectionMinutes);
         services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.OpenLastLibrary);
+        services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.StartOnDashboard);
 
         // Model tier from the hardware (E19-S03-T04).
         services.TryAddSingleton<Models.ModelTierAdvisor>();

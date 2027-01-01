@@ -80,6 +80,13 @@ public sealed partial class ProcessingJobViewModel : ObservableObject
     public partial string Detail { get; private set; } = string.Empty;
 
     /// <summary>
+    /// Gets how far the job is through a long video's frames, e.g. "Reading frames: 320 of 1,440", or
+    /// <see langword="null"/> (MFC-1246).
+    /// </summary>
+    [ObservableProperty]
+    public partial string? FramesText { get; private set; }
+
+    /// <summary>
     /// Gets the progress, 0 to 100.
     /// </summary>
     [ObservableProperty]
@@ -317,6 +324,9 @@ public sealed partial class ProcessingJobViewModel : ObservableObject
         var retrying = job.IsFinished ? 0 : live?.Retrying ?? 0;
         RetryingText = retrying > 0 ? localizer.Format("Processing_RetryingCount", Format.Number(retrying)) : null;
         ShowsProgress = !job.IsFinished;
+        FramesText = !job.IsFinished && live?.Frames is { } frames
+            ? localizer.Format("Progress_ReadingFrames", Format.Number(frames.Read), Format.Number(frames.Total))
+            : null;
 
         if (job.IsFinished)
         {

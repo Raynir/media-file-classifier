@@ -49,7 +49,8 @@ public sealed class ExportRunnerAndCommandsTests
         Assert.Equal($"Metadata exported: 42 items, {Format.FileSize(1_500_000)}", toast.Message);
         Assert.Equal(NotificationSeverity.Success, toast.Severity);
         Assert.True(toast.AlwaysShow);
-        Assert.Equal(new NotificationAction("Show in folder", ExportMetadataCommands.RevealFile), toast.Action);
+        Assert.Equal(NotificationAction.ShowFile("Show in folder", bed.Runner.Run!.DestinationPath), toast.Action);
+        Assert.True(toast.IsKept);
     }
 
     [Fact]
@@ -69,7 +70,7 @@ public sealed class ExportRunnerAndCommandsTests
     }
 
     [Fact]
-    public async Task Finish_WithTheDialogOpen_ShowsNoToast_AndCancelIsSilent()
+    public async Task Finish_WithTheDialogOpen_IsAlreadySeen_AndCancelIsSilent()
     {
         var bed = new ExportBed();
         bed.Runner.IsDialogOpen = true;
@@ -81,7 +82,9 @@ public sealed class ExportRunnerAndCommandsTests
 
         bed.Jobs.Finish(new JobFinishedEventArgs(new JobProgress(bed.Sender.JobId, PackageExportJobs.Job, "x", [], null), ProcessingJobState.Cancelled));
 
-        Assert.Empty(bed.Notifications.Sent);
+        var seen = Assert.Single(bed.Notifications.Sent);
+        Assert.True(seen.IsSeen);
+        Assert.True(seen.IsKept);
         Assert.Equal(ExportRunState.Cancelled, bed.Runner.State);
     }
 
@@ -196,12 +199,11 @@ public sealed class ExportRunnerAndCommandsTests
     }
 
     [Fact]
-    public async Task ShowDetails_OpensTheDialog_AndRevealFileShowsTheExportedFile()
+    public async Task ShowDetails_OpensTheDialog()
     {
         var test = new CommandBed();
 
         await test.Registry[ExportMetadataCommands.ShowDetails].ExecuteAsync();
-        await test.Registry[ExportMetadataCommands.RevealFile].ExecuteAsync();
 
         Assert.Single(test.Dialog.Opened);
     }

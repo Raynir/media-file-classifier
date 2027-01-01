@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:n="using:MediaFileClassifier.Ui.Notifications"
+             x:Class="MediaFileClassifier.Ui.Views.Notifications.NotificationBellView"
+             x:DataType="n:NotificationBellViewModel">
+  <!-- The bell at the right end of the status bar (E15-S02-T02, D1349). -->
+  <UserControl.Styles>
+    <Style Selector="PathIcon.Warning">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Missing.Foreground}" />
+    </Style>
+    <Style Selector="PathIcon.Error">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Error.Foreground}" />
+    </Style>
+  </UserControl.Styles>
+
+  <Button x:Name="Bell"
+          Classes="StatusSegment"
+          Command="{Binding ToggleCommand}"
+          ToolTip.Tip="{Binding ToolTip}"
+          AutomationProperties.Name="{Binding AccessibleName}">
+    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+      <PathIcon Classes="Small" Classes.Warning="{Binding HasWarning}" Classes.Error="{Binding HasError}" Data="{Binding Icon}" />
+      <TextBlock x:Name="Count" Text="{Binding CountText}" IsVisible="{Binding HasUnread}" VerticalAlignment="Center" />
+    </StackPanel>
+  </Button>
+</UserControl>

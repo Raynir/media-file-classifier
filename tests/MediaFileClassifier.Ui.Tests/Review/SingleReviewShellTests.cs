@@ -4,6 +4,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Previews;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
@@ -48,7 +49,7 @@ public sealed class SingleReviewShellTests : IAsyncDisposable
         Assert.True(Regions.IsFullWindow);
         Assert.False(Regions.IsChromeVisible);
         Assert.False(Regions.IsToolbarShown);
-        await TestWait.UntilAsync(() => Review.HasItem, () => "Review.HasItem");
+        await TestWait.UntilAsync(() => Review.HasItem && !Review.IsLoading, () => "the first item and its editor load");
 
         await Review.LeaveAsync();
 
@@ -70,7 +71,7 @@ public sealed class SingleReviewShellTests : IAsyncDisposable
         Assert.False(Commands[SingleReviewCommands.Leave].IsApplicable);
 
         page.StartReviewing();
-        await TestWait.UntilAsync(() => Review.HasItem, () => "Review.HasItem");
+        await TestWait.UntilAsync(() => Review.HasItem && !Review.IsLoading, () => "the first item and its editor load");
 
         Assert.True(Commands[SingleReviewCommands.Accept].IsApplicable);
         Assert.True(Commands[SingleReviewCommands.Leave].IsApplicable);
@@ -104,7 +105,65 @@ public sealed class SingleReviewShellTests : IAsyncDisposable
         review.Deactivate();
     }
 
+    [Fact]
+    public async Task AnotherPage_AsksAboutStagedEditsFirst_ThenLeavesFullWindow()
+    {
+        await ReviewTestLibrary.CreateAsync(app, 2);
+        var browser = new StubBrowser();
+        Regions.Browser = browser;
+        var pages = app.Services.GetRequiredService<BrowserPages>();
+        var guard = app.Services.GetRequiredService<UnsavedChangesGuard>();
+        pages.ShowReview();
+        app.Services.GetRequiredService<ReviewPageViewModel>().StartReviewing();
+        await TestWait.UntilAsync(() => Review.HasItem && !Review.IsLoading, () => "the first item and its editor load");
+        Review.EditCommand.Execute(null);
+        Review.Editor.Descriptive[0].Text = "Puppy";
+
+        guard.Ask = _ => Task.FromResult(UnsavedChangesChoice.Stay);
+        pages.ShowDuplicates();
+
+        Assert.True(pages.IsSingleReviewShown);
+        Assert.True(Regions.IsFullWindow);
+
+        guard.Ask = _ => Task.FromResult(UnsavedChangesChoice.Discard);
+        pages.ShowDuplicates();
+
+        await TestWait.UntilAsync(() => pages.IsDuplicatesShown, () => "pages.IsDuplicatesShown");
+        Assert.False(Regions.IsFullWindow);
+        Assert.False(Review.IsActive);
+        pages.ShowBrowser();
+        Assert.Same(browser, Regions.Browser);
+    }
+
+    [Fact]
+    public async Task ALibraryChange_LeavesSingleReviewWithoutAsking()
+    {
+        await ReviewTestLibrary.CreateAsync(app, 2);
+        var browser = new StubBrowser();
+        Regions.Browser = browser;
+        var pages = app.Services.GetRequiredService<BrowserPages>();
+        var asked = 0;
+        app.Services.GetRequiredService<UnsavedChangesGuard>().Ask = _ =>
+        {
+            asked++;
+            return Task.FromResult(UnsavedChangesChoice.Stay);
+        };
+        pages.ShowReview();
+        app.Services.GetRequiredService<ReviewPageViewModel>().StartReviewing();
+        await TestWait.UntilAsync(() => Review.HasItem && !Review.IsLoading, () => "the first item and its editor load");
+        Review.EditCommand.Execute(null);
+        Review.Editor.Descriptive[0].Text = "Puppy";
+
+        pages.CloseForLibraryChange();
+
+        Assert.Equal(0, asked);
+        Assert.False(Regions.IsFullWindow);
+        Assert.Same(browser, Regions.Browser);
+    }
+
     public async ValueTask DisposeAsync() => await app.DisposeAsync();
+
+    private sealed class StubBrowser : ViewModels.ViewModelBase;
 
     private sealed class MissingFileDecoder : IPreviewDecoder
     {

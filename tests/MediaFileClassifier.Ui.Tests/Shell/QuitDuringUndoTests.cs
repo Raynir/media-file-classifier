@@ -4,11 +4,14 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Testing.Libraries;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Tests.Review;
 using MediaFileClassifier.UseCases.Review.ReviewItems;
 using MediaFileClassifier.Ui.Shell;
+using MediaFileClassifier.Ui.Shell.Tray;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.UndoDuplicateResolution;
@@ -30,7 +33,7 @@ public sealed class QuitDuringUndoTests : IAsyncDisposable
     // More than one batch of the repository, so an undo can be held between two of them.
     private const int Items = 200;
 
-    private readonly TestServices app = TestServices.Build(fullStack: true);
+    private readonly TestServices app = TestServices.Build(fullStack: true, configure: services => services.AddSingleton<ITrayIcon>(new FakeTrayIcon()));
     private readonly ManualResetEventSlim gate = new();
     private readonly TaskCompletionSource reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool armed;
@@ -57,6 +60,7 @@ public sealed class QuitDuringUndoTests : IAsyncDisposable
         await ReviewTestLibrary.CreateAsync(app, kind == Undo.DuplicateResolution ? 0 : Items);
         await OpenHeldLibraryAsync();
         var (undo, undone) = await PrepareAsync(kind);
+        app.Services.GetRequiredService<ISettingsStore>().SetValue(KnownSettings.CloseWindow, CloseWindowBehavior.Quit);
         var guard = app.Services.GetRequiredService<QuitGuard>();
         var window = new Window();
         var closed = false;
@@ -91,12 +95,63 @@ public sealed class QuitDuringUndoTests : IAsyncDisposable
         Assert.True(await undone(), "the undo wasn't finished");
     });
 
+    [Theory]
+    [InlineData(CloseAnswer.Quit)]
+    [InlineData(CloseAnswer.KeepRunning)]
+    [InlineData(CloseAnswer.Cancel)]
+    public Task Close_DuringAnUndo_WithAsk_AsksFirst_AndTheUndoIsFinishedWhateverTheAnswer(CloseAnswer answer) => TestApp.RunAsync(async () =>
+    {
+        await ReviewTestLibrary.CreateAsync(app, Items);
+        await OpenHeldLibraryAsync();
+        var (undo, undone) = await PrepareAsync(Undo.ReviewAction);
+        var window = new Window();
+        var closed = false;
+        window.Closed += (_, _) => closed = true;
+        app.Services.GetRequiredService<QuitGuard>().Attach(window);
+        window.Show();
+        armed = true;
+        var undoing = Task.Run(undo, Token);
+        await reached.Task.WaitAsync(TestWait.DefaultTimeout, Token);
+
+        window.Close();
+        await TestWait.UntilAsync(() => Question(window) is not null, () => "the question didn't open");
+
+        // Nothing is stopped or waited for before the answer.
+        Assert.Contains("An undo is running.", Question(window)!.Message, StringComparison.Ordinal);
+        Assert.Null(Dialog(window));
+        Assert.False(app.Services.GetRequiredService<LibraryWorkRegistry>().IsQuitting);
+        Question(window)!.Answer(answer);
+
+        if (answer == CloseAnswer.Quit)
+        {
+            await TestWait.UntilAsync(() => Dialog(window) is not null, () => "the waiting dialog didn't open");
+        }
+        else
+        {
+            await TestWait.UntilAsync(
+                () => window.OwnedWindows.Count == 0 && window.IsVisible == (answer == CloseAnswer.Cancel), () => "the window didn't stay or hide");
+        }
+
+        Assert.False(closed);
+        Assert.False(undoing.IsCompleted);
+        gate.Set();
+        await undoing.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
+        if (answer == CloseAnswer.Quit)
+        {
+            await TestWait.UntilAsync(() => closed, () => "the window didn't close");
+        }
+
+        Assert.Equal(answer == CloseAnswer.Quit, closed);
+        Assert.True(await undone(), "the undo wasn't finished");
+    });
+
     [Fact]
     public Task Close_WithAShortUndo_ShowsNoDialog() => TestApp.RunAsync(async () =>
     {
         await Sender.Send(new CreateLibraryCommand("Family", app.Root), Token);
         var registry = app.Services.GetRequiredService<LibraryWorkRegistry>();
         var work = registry.Begin(Session.Current!, LibraryWorkKind.Undo, Token);
+        app.Services.GetRequiredService<ISettingsStore>().SetValue(KnownSettings.CloseWindow, CloseWindowBehavior.Quit);
         var window = new Window();
         var closed = false;
         var dialogs = 0;
@@ -120,6 +175,9 @@ public sealed class QuitDuringUndoTests : IAsyncDisposable
     }
 
     private static Window? Dialog(Window owner) => owner.OwnedWindows.FirstOrDefault(window => window.Content is QuitUndoViewModel);
+
+    private static CloseQuestionViewModel? Question(Window owner) =>
+        owner.OwnedWindows.Select(window => window.Content).OfType<CloseQuestionViewModel>().FirstOrDefault();
 
     private async Task OpenHeldLibraryAsync()
     {
@@ -145,7 +203,7 @@ public sealed class QuitDuringUndoTests : IAsyncDisposable
             await library.Items.AddRangeAsync(copies, Token);
         }
 
-        var ids = (await library.Items.GetIdsAsync(0, int.MaxValue, cancellationToken: Token)).ToList();
+        var ids = (await library.Items.GetIdsAsync(MediaItemFilter.All, 0, int.MaxValue, cancellationToken: Token)).ToList();
         switch (kind)
         {
             case Undo.BulkEdit:

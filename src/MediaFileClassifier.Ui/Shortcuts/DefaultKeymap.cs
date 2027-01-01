@@ -1,10 +1,13 @@
+using MediaFileClassifier.Ui.Commands.Palette;
+using MediaFileClassifier.Ui.Viewer;
 using Avalonia.Input;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Libraries;
-using MediaFileClassifier.Ui.Review;
+using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Rescan;
+using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Settings;
 using MediaFileClassifier.Ui.Shell;
@@ -37,6 +40,7 @@ public static class DefaultKeymap
         Bind(ShellCommands.ToggleDetails, PhysicalKey.Digit2, KeyModifiers.Control),
         Bind(ShellCommands.CollapseNavigation, PhysicalKey.Digit1, KeyModifiers.Control | KeyModifiers.Shift),
         Bind(ShellCommands.CollapseDetails, PhysicalKey.Digit2, KeyModifiers.Control | KeyModifiers.Shift),
+        Bind(NotificationCommands.Toggle, PhysicalKey.N, KeyModifiers.Control | KeyModifiers.Shift),
 
         // Media browser (E14-S01): thumbnail size while the grid has focus (D046), and opening the focused item.
         Bind(BrowserCommands.LargerThumbnails, PhysicalKey.Equal, scope: ShortcutScopes.Browser),
@@ -47,6 +51,7 @@ public static class DefaultKeymap
 
         // Item commands (E14-S04): Ctrl+O anywhere (E16-S02); Copy file path as in File Explorer.
         Bind(ItemCommands.OpenInDefaultApp, PhysicalKey.O, KeyModifiers.Control),
+        Bind(ItemCommands.OpenInPlayer, PhysicalKey.O, KeyModifiers.Control | KeyModifiers.Alt),
         Bind(ItemCommands.Reveal, PhysicalKey.R, KeyModifiers.Control | KeyModifiers.Shift, ShortcutScopes.Browser),
         Bind(ItemCommands.CopyPath, PhysicalKey.C, KeyModifiers.Control | KeyModifiers.Shift, ShortcutScopes.Browser),
         Bind(FavoriteCommands.Favorite, PhysicalKey.D, KeyModifiers.Control, ShortcutScopes.Browser),
@@ -108,8 +113,44 @@ public static class DefaultKeymap
         Bind(SettingsCommands.OpenSettings, PhysicalKey.Comma, KeyModifiers.Control),
 
         // Help (E16-S01): F1, or ? on a US keyboard.
+        Bind(PaletteCommands.Open, PhysicalKey.K, KeyModifiers.Control),
         Bind(ShortcutCommands.ShowReference, PhysicalKey.F1),
         Bind(ShortcutCommands.ShowReference, PhysicalKey.Slash, KeyModifiers.Shift),
+        // The full-screen viewer (E14-S08).
+        Bind(ViewerCommands.Open, PhysicalKey.F11),
+        Bind(ViewerCommands.ToggleFullScreen, PhysicalKey.F11, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Close, PhysicalKey.Escape, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Play, PhysicalKey.Space, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Mute, PhysicalKey.M, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Slideshow, PhysicalKey.S, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.PreviousFrame, PhysicalKey.Comma, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.NextFrame, PhysicalKey.Period, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.SkipBack, PhysicalKey.ArrowLeft, KeyModifiers.Control, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.SkipForward, PhysicalKey.ArrowRight, KeyModifiers.Control, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Previous, PhysicalKey.ArrowLeft, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Previous, PhysicalKey.PageUp, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Next, PhysicalKey.ArrowRight, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Next, PhysicalKey.PageDown, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.First, PhysicalKey.Home, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Last, PhysicalKey.End, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ZoomIn, PhysicalKey.Equal, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ZoomIn, PhysicalKey.Equal, KeyModifiers.Shift, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ZoomIn, PhysicalKey.NumPadAdd, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ZoomOut, PhysicalKey.Minus, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ZoomOut, PhysicalKey.NumPadSubtract, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Fit, PhysicalKey.Digit0, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Fit, PhysicalKey.NumPad0, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ActualSize, PhysicalKey.Digit1, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.ActualSize, PhysicalKey.NumPad1, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.MoveLeft, PhysicalKey.ArrowLeft, KeyModifiers.Shift, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.MoveRight, PhysicalKey.ArrowRight, KeyModifiers.Shift, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.MoveUp, PhysicalKey.ArrowUp, KeyModifiers.Shift, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.MoveDown, PhysicalKey.ArrowDown, KeyModifiers.Shift, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Metadata, PhysicalKey.I, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Favorite, PhysicalKey.F, scope: ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.Favorite, PhysicalKey.D, KeyModifiers.Control, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.OpenDefaultApp, PhysicalKey.O, KeyModifiers.Control, ShortcutScopes.FullScreenViewer),
+        Bind(ViewerCommands.OpenPlayer, PhysicalKey.O, KeyModifiers.Control | KeyModifiers.Alt, ShortcutScopes.FullScreenViewer),
     ];
 
     private static ShortcutBinding Bind(

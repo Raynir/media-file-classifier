@@ -3,6 +3,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
@@ -42,6 +43,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     private readonly Localizer localizer;
     private readonly ThumbnailLoader? thumbnails;
     private readonly AnalyzeNow? analyzeNow;
+    private readonly LongVideoQuestion? longVideos;
     private readonly ILogger logger;
     private readonly UiTimer timer;
     private readonly SearchQuerySync? sync;
@@ -63,6 +65,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     /// <param name="delay">The keystroke pause, or <see langword="null"/> for <see cref="DefaultDelay"/>.</param>
     /// <param name="thumbnails">Loads the "find similar" chip's thumbnail, or <see langword="null"/> for none.</param>
     /// <param name="analyzeNow">Analyzes an item without an embedding, or <see langword="null"/> to not offer it.</param>
+    /// <param name="longVideos">Asks about long videos before "Analyze now".</param>
     /// <param name="logger">Logger; it gets the time from the last keystroke to the results (E09-S02-T03).</param>
     /// <param name="scope">The collection header, which names the open collection for the placeholder (E11-S03-T01), or
     /// <see langword="null"/> for the plain "Search".</param>
@@ -78,6 +81,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         TimeSpan? delay = null,
         ThumbnailLoader? thumbnails = null,
         AnalyzeNow? analyzeNow = null,
+        LongVideoQuestion? longVideos = null,
         ILogger<SearchBarViewModel>? logger = null,
         CollectionHeaderViewModel? scope = null,
         TimeProvider? clock = null,
@@ -138,6 +142,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         this.localizer = localizer;
         this.thumbnails = thumbnails;
         this.analyzeNow = analyzeNow;
+        this.longVideos = longVideos;
         timer = new UiTimer(clock ?? TimeProvider.System, delay ?? DefaultDelay);
         timer.Tick += (_, _) => Submit();
         source.SummaryChanged += (_, _) => LogLatency();
@@ -344,6 +349,22 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     public void RequestFocus() => FocusRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>
+    /// Searches the typed text now if it still waits for the typing delay.
+    /// </summary>
+    public void SubmitPending()
+    {
+        if (timer.IsEnabled)
+        {
+            Submit();
+        }
+    }
+
+    /// <summary>
+    /// Raised when a text was searched, also the same one again.
+    /// </summary>
+    public event EventHandler? Submitted;
+
+    /// <summary>
     /// Searches for the text now, without waiting for the pause. Text replaces a picture or a "find similar" search.
     /// </summary>
     [RelayCommand]
@@ -352,6 +373,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         timer.Stop();
         source.SetText(Text);
         Sync();
+        Submitted?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -359,7 +381,29 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     /// </summary>
     /// <returns>A task that completes when the item is queued.</returns>
     [RelayCommand(CanExecute = nameof(IsAnalyzeNowOffered))]
-    public Task AnalyzeNowAsync() => analyzeNow?.AnalyzeAsync() ?? Task.CompletedTask;
+    public async Task AnalyzeNowAsync()
+    {
+        if (analyzeNow?.CandidateItemId is not { } itemId)
+        {
+            return;
+        }
+
+        LongVideoAnswer? answer;
+        try
+        {
+            answer = longVideos is null ? null : await longVideos.AskForItemsAsync([itemId]);
+        }
+        catch (InvalidOperationException)
+        {
+            // The library closed meanwhile.
+            return;
+        }
+
+        if (answer is not { Confirmed: false })
+        {
+            await analyzeNow.AnalyzeAsync(answer?.Reduce ?? false);
+        }
+    }
 
     /// <summary>
     /// Leaves similarity mode and goes back to browsing.

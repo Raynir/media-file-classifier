@@ -1,7 +1,9 @@
 using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Browser.Previews;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.Commands.Palette;
 using MediaFileClassifier.Ui.CustomFields;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Duplicates;
@@ -64,6 +66,7 @@ using MediaFileClassifier.Ui.Views.SavedSearches;
 using MediaFileClassifier.Ui.Views.Search;
 using MediaFileClassifier.Ui.Views.Settings;
 using MediaFileClassifier.Ui.Views.Toolbar;
+using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Settings;
@@ -74,6 +77,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
+using MediaFileClassifier.Infrastructure.Abstractions.Notifications;
 using MediaFileClassifier.UseCases.Search.FindSimilar;
 using MediaFileClassifier.UseCases.Search.SearchResults;
 using MediatR;
@@ -97,8 +101,9 @@ public static class UiModule
     {
         services.AddSingleton(new ViewLocator()
             .Register<SettingsViewModel, SettingsView>()
-            .Register<QuitConfirmationViewModel, QuitConfirmationView>()
+            .Register<CloseQuestionViewModel, CloseQuestionView>()
             .Register<QuitUndoViewModel, QuitUndoView>()
+            .Register<NotificationBellViewModel, Views.Notifications.NotificationBellView>()
             .Register<About.AboutViewModel, AboutView>()
             .Register<Diagnostics.CrashReportViewModel, CrashReportView>()
             .Register<Updates.UpdateViewModel, UpdateView>()
@@ -135,6 +140,9 @@ public static class UiModule
             .Register<ActivityLogViewModel, ActivityLogView>()
             .Register<DuplicatesViewModel, DuplicatesView>()
             .Register<TagsViewModel, TagsView>()
+            .Register<ViewModels.Dashboard.DashboardViewModel, Views.Dashboard.DashboardView>()
+            .Register<ViewModels.Dashboard.DateChartViewModel, Views.Dashboard.DateChartView>()
+            .Register<ViewModels.Dashboard.RecentActivityViewModel, Views.Dashboard.RecentActivityView>()
             .Register<RenameTagDialogViewModel, RenameTagDialogView>()
             .Register<MergeTagsDialogViewModel, MergeTagsDialogView>()
             .Register<DeleteTagsDialogViewModel, DeleteTagsDialogView>()
@@ -150,6 +158,7 @@ public static class UiModule
             .Register<AcceptPageConfirmationViewModel, AcceptPageConfirmationView>()
             .Register<NavigationPanelViewModel, NavigationPanelView>()
             .Register<DetailsPanelViewModel, DetailsPanelView>()
+            .Register<ViewModels.Viewer.ViewerViewModel, Views.Viewer.ViewerView>()
             .Register<ToolbarViewModel, ToolbarView>()
             .Register<ThumbnailSizeViewModel, ThumbnailSizeView>()
             .Register<SearchBarViewModel, SearchBarView>()
@@ -167,15 +176,35 @@ public static class UiModule
             .Register<LibraryBackupsSectionViewModel, LibraryBackupsSectionView>()
             .Register<LibraryFoldersSectionViewModel, LibraryEmbeddedSectionView>()
             .Register<LibraryExcludedItemsSectionViewModel, LibraryEmbeddedSectionView>()
-            .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>());
+            .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>()
+            .Register<MaxVideoFramesSettingViewModel, MaxVideoFramesSettingView>()
+            .Register<VideoPlayerSettingViewModel, VideoPlayerSettingView>());
         services.AddSingleton(Localizer.Current);
         services.AddSingleton<ThemeService>();
         services.AddSetting(ThemeService.ThemeSetting);
         services.AddSetting(BrowserSettings.ShowFileNames);
         // Notifications (E15-S01): anything can raise a toast through INotificationService.
+        services.AddSingleton<NotificationHistory>();
+        services.AddSingleton<INotificationHistory>(provider => provider.GetRequiredService<NotificationHistory>());
+        services.AddSingleton<NotificationActionRunner>();
         services.AddSingleton<NotificationService>();
+
+        // Notifications of the operating system (E15-S03-T02). The desktop head registers the real service before this.
+        services.TryAddSingleton<ISystemNotifications, NoSystemNotifications>();
+        services.AddSingleton<WindowPresence>();
+        services.TryAddSingleton<IAppPresence>(provider => provider.GetRequiredService<WindowPresence>());
+        services.AddSingleton<SystemNotificationRouter>();
+        services.AddSingleton<SystemNotificationClicks>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISettingStatus, WindowsNotificationsStatus>());
         services.AddSingleton<INotificationService>(provider => provider.GetRequiredService<NotificationService>());
         services.AddSingleton<JobNotifications>();
+
+        // The notification history's bell and panel (E15-S02-T02).
+        services.AddSingleton<NotificationPanelState>();
+        services.AddSingleton<NotificationBellViewModel>();
+        services.AddSingleton<NotificationPanelViewModel>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, NotificationCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, NotificationBellSegment>());
         services.AddSingleton<ToastHostViewModel>();
         services.AddSingleton<ShellLayout>();
         services.AddSingleton<ShellRegions>();
@@ -190,9 +219,20 @@ public static class UiModule
         services.AddSingleton<MainMenuViewModel>();
 
         services.AddSingleton<QuitGuard>();
+        services.AddSingleton<Shell.Tray.TrayStatus>();
+        services.AddSingleton<Shell.Tray.RemainingWork>();
+        services.AddSingleton<Shell.Tray.HiddenWork>();
+        services.AddSingleton<Shell.Tray.WindowTray>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISettingStatus, Shell.Tray.QuitWhenDoneStatus>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Shell.Tray.ICopyRequestHandler, Shell.Tray.HiddenSinceRequest>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Shell.Tray.ICopyRequestHandler, Shell.Tray.ShowHiddenWindowRequest>());
         // Settings window (E17-S01).
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SettingsWindowPresenter>();
+
+        // "Open in player" (E14-S10); the settings window is made only when its message's button is pressed.
+        services.TryAddSingleton(provider => new Lazy<SettingsWindowPresenter>(provider.GetRequiredService<SettingsWindowPresenter>));
+        services.TryAddSingleton<Playback.VideoPlayerLauncher>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, SettingsCommands>());
 
         // Power and schedule (E05-S06): the settings draw themselves as one group after the jobs at once.
@@ -222,6 +262,29 @@ public static class UiModule
             Settings = throttling,
         });
 
+        // Most frames per video (MFC-1246): a number with "No limit" and notes, so it is drawn by hand.
+        services.AddSingleton<MaxVideoFramesSettingViewModel>();
+        services.AddSingleton(provider =>
+        {
+            // Created with the settings window, so a reset of all settings is recorded too.
+            provider.GetService<VideoFrameLimitHistory>();
+            return new CustomSettingsSection(
+                SettingCategories.Processing, "Setting_MaxVideoFrames", provider.GetRequiredService<MaxVideoFramesSettingViewModel>)
+            {
+                Order = KeyframeSettings.MaxVideoFrames.Order,
+                Settings = [KeyframeSettings.MaxVideoFrames],
+            };
+        });
+
+        // The video player (E14-S10): a list, a program and arguments, so it is drawn by hand.
+        services.AddSingleton<VideoPlayerSettingViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.General, "Setting_VideoPlayer", provider.GetRequiredService<VideoPlayerSettingViewModel>)
+        {
+            Order = KnownSettings.VideoPlayer.Order,
+            Settings = [KnownSettings.VideoPlayer, KnownSettings.VideoPlayerPath, KnownSettings.VideoPlayerName, KnownSettings.VideoPlayerArguments],
+        });
+
         // App data (MFC-865, D832): the last section of General, after every generated setting.
         services.TryAddSingleton<IAppExit, AppExit>();
         services.TryAddSingleton<IRemoveAppDataDialog, RemoveAppDataDialog>();
@@ -239,7 +302,7 @@ public static class UiModule
         services.AddTransient<CustomFieldsViewModel>();
         services.AddSingleton<Func<CustomFieldsViewModel>>(provider => provider.GetRequiredService<CustomFieldsViewModel>);
         services.TryAddSingleton<ICustomFieldDialogs, CustomFieldDialogs>();
-        services.TryAddSingleton(provider => new CustomFieldItemsNavigator(provider));
+        services.TryAddSingleton<CustomFieldItemsNavigator>();
         services.AddTransient<DeleteLibraryViewModel>();
         services.AddSingleton<Func<DeleteLibraryViewModel>>(provider => provider.GetRequiredService<DeleteLibraryViewModel>);
         services.AddSingleton<LeaveLibraryGuard>();
@@ -309,8 +372,7 @@ public static class UiModule
             provider.GetRequiredService<SavedSearchManager>(),
             provider.GetRequiredService<Localizer>(),
             provider.GetService<ISettingsStore>(),
-            provider.GetService<UseCases.Browsing.LibraryItems.LibraryItemsSource>(),
-            provider.GetService<BrowserPages>(),
+            provider.GetRequiredService<BrowserNavigator>(),
             provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
             provider.GetService<SearchResultSource>() is null ? null : () => provider.GetRequiredService<SearchResultSource>().Capture(),
             provider.GetRequiredService<NavigationPanelViewModel>,
@@ -370,6 +432,7 @@ public static class UiModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, RetryCommands>());
         services.TryAddSingleton<IAnalysisDialogs, AnalysisDialogs>();
         services.TryAddSingleton<AnalysisRunner>();
+        services.TryAddSingleton<LongVideoQuestion>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, AnalysisCommands>());
 
         // Media browser (E14-S01).
@@ -441,6 +504,17 @@ public static class UiModule
 
         // Preview and details panel (E14-S05). Enter and double-click in the grid show the item there.
         services.AddSingleton<PreviewLoader>();
+
+        // Hover previews in the grid (E14-S09); the video flip-book is another source.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHoverPreviewSource, AnimatedImagePreviewSource>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHoverPreviewSource, KeyframeFlipBookSource>(provider => new KeyframeFlipBookSource(
+            provider.GetRequiredService<ISender>(),
+            provider.GetService<IKeyframeThumbnails>() is null ? null : provider.GetRequiredService<KeyframePictureLoader>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetService<ILogger<KeyframeFlipBookSource>>())));
+        services.AddSetting(BrowserSettings.HoverPreviews);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISettingStatus, HoverPreviewStatus>());
+        services.TryAddSingleton<HoverPreviewController>();
         services.AddSingleton(provider => new VideoPlayerViewModel(
             provider.GetService<IMediaPreviewPlayerFactory>(),
             provider.GetService<ISender>(),
@@ -460,11 +534,15 @@ public static class UiModule
         services.AddSingleton<PairedFilesViewModel>();
         services.AddSingleton<HistoryTabViewModel>();
         services.AddSingleton<DetailsPanelViewModel>();
+        AddViewer(services);
         services.AddSingleton<IItemOpener>(provider => new Search.History.RecordingItemOpener(
-            provider.GetRequiredService<DetailsPanelViewModel>(),
+            new Viewer.ItemOpener(provider.GetRequiredService<DetailsPanelViewModel>(), provider.GetRequiredService<ViewModels.Viewer.ViewerViewModel>),
             provider.GetRequiredService<UseCases.Search.History.SearchHistoryRecorder>()));
 
         // Shortcuts (E16-S01): one keymap, bound to physical keys.
+        services.AddSingleton<CommandPaletteState>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, PaletteCommands>());
+        services.AddSingleton<CommandPaletteViewModel>();
         services.AddSingleton<ShortcutReferenceState>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ShortcutCommands>());
         services.AddSingleton<Keymap>();
@@ -514,9 +592,7 @@ public static class UiModule
             provider.GetRequiredService<SavedSearchManager>(),
             provider.GetRequiredService<Localizer>(),
             provider.GetRequiredService<ILibrarySession>(),
-            // Without thumbnails (some test containers) there are no browser pages to swap.
-            provider.GetService<IThumbnailCache>() is null ? null : provider.GetService<BrowserPages>(),
-            provider.GetService<UseCases.Browsing.LibraryItems.LibraryItemsSource>(),
+            provider.GetRequiredService<BrowserNavigator>(),
             logger: provider.GetService<ILogger<Search.Suggestions.SavedSearchesSection>>())));
         services.AddSingleton<SearchPopupViewModel>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, SearchSyntaxSection>());
@@ -536,6 +612,7 @@ public static class UiModule
             provider.GetRequiredService<Localizer>(),
             thumbnails: provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
             analyzeNow: provider.GetService<ILibrarySession>() is null ? null : provider.GetRequiredService<AnalyzeNow>(),
+            longVideos: provider.GetService<LongVideoQuestion>(),
             scope: provider.GetRequiredService<CollectionHeaderViewModel>(),
             clock: provider.GetRequiredService<TimeProvider>(),
             suggestions: provider.GetRequiredService<SearchPopupViewModel>(),
@@ -578,6 +655,7 @@ public static class UiModule
         // Processing indicator (E05-S02).
         services.AddSingleton<ProgressFeed>();
         services.AddSingleton<ProcessingPause>();
+        services.AddSingleton<ProcessingStatusSegment>();
         services.AddSingleton<ProcessingPanelViewModel>();
         services.AddSingleton<ProcessingPanelPresenter>();
 
@@ -592,6 +670,17 @@ public static class UiModule
         services.AddSingleton<TagOperationMonitor>();
         services.AddSingleton<TagsViewModel>();
         services.AddSingleton(provider => new Lazy<TagsViewModel>(provider.GetRequiredService<TagsViewModel>));
+
+        // Dashboard (E15-S05). Features add tiles, rows and parts through IDashboardContributor.
+        services.AddSingleton(provider => new Dashboard.DashboardSearchWatcher(provider));
+        services.AddSingleton(provider => new Dashboard.DashboardLink(provider.GetRequiredService<BrowserNavigator>(), provider));
+        services.AddSingleton<ViewModels.Dashboard.DashboardViewModel>();
+        services.AddSingleton(provider => new Lazy<ViewModels.Dashboard.DashboardViewModel>(provider.GetRequiredService<ViewModels.Dashboard.DashboardViewModel>));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.LibraryDashboard>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.ProcessingDashboard>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.ReviewDashboard>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.DateChartDashboard>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.ActivityDashboard>());
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.TryAddSingleton<IReviewGridDialog, ReviewGridDialog>();
         // The grid needs the thumbnail cache; a host without one (some headless tests) has no grid and Review shows only Single review.
@@ -603,6 +692,7 @@ public static class UiModule
         services.AddSingleton(provider => new Lazy<BrowserPages>(provider.GetRequiredService<BrowserPages>));
         services.AddSingleton(provider => new Lazy<ViewModels.Import.ImportReportViewModel>(provider.GetRequiredService<ViewModels.Import.ImportReportViewModel>));
         services.AddSingleton<BrowserPages>();
+        services.AddSingleton(provider => new BrowserNavigator(provider));
         services.AddSingleton<Func<NavigationPanelViewModel>>(provider => provider.GetRequiredService<NavigationPanelViewModel>);
 
         // Re-analysis comparison (E08-S06): a new page each time, which the host disposes when it closes.
@@ -626,7 +716,7 @@ public static class UiModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, NavigationCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, CollectionCommands>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, CollectionItemCommands>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, ProcessingStatusSegment>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, ProcessingStatusSegment>(provider => provider.GetRequiredService<ProcessingStatusSegment>()));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IStatusBarContributor, SelectionStatusSegment>());
 
         // Library statistics (E02-S05).
@@ -648,6 +738,51 @@ public static class UiModule
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
         return services;
+    }
+
+    // The full-screen viewer (E14-S08). Its player is its own, as large as the screen up to 1080p; the details panel
+    // lets its player go while the viewer is open.
+    private static void AddViewer(IServiceCollection services)
+    {
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Viewer.ViewerCommands>());
+        services.TryAddSingleton<Func<ViewModels.Viewer.ViewerViewModel>>(
+            provider => () => provider.GetRequiredService<ViewModels.Viewer.ViewerViewModel>());
+        services.TryAddSingleton<Func<IItemOpener>>(provider => () => provider.GetRequiredService<IItemOpener>());
+        services.AddSingleton(provider =>
+        {
+            ViewModels.Viewer.ViewerViewModel? viewer = null;
+            var video = provider.GetService<IMediaPreviewPlayerFactory>() is null ? null : new VideoPlayerViewModel(
+                provider.GetService<IMediaPreviewPlayerFactory>(),
+                provider.GetService<ISender>(),
+                provider.GetService<ICapabilityGate>(),
+                layout: null,
+                provider.GetRequiredService<Localizer>(),
+                provider.GetService<ILogger<VideoPlayerViewModel>>(),
+                provider.GetRequiredService<TimeProvider>())
+            {
+                FrameLimit = () => ViewModels.Viewer.ViewerViewModel.VideoLimit(viewer!.ScreenPixels),
+            };
+            return viewer = new ViewModels.Viewer.ViewerViewModel(
+                provider.GetRequiredService<ISender>(),
+                provider.GetRequiredService<PreviewLoader>(),
+                provider.GetRequiredService<ShellRegions>(),
+                provider.GetRequiredService<ISettingsService>(),
+                provider.GetRequiredService<DetailsPanelViewModel>(),
+                () => provider.GetRequiredService<Func<ThumbnailGridViewModel>>()().RequestFocus(),
+                provider.GetRequiredService<Localizer>(),
+                video,
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetService<UnsavedChangesGuard>(),
+                provider.GetService<IMediaResultSource>() as IResultAnnotations,
+                provider.GetService<IEjectNotifications>(),
+                provider.GetService<ILogger<ViewModels.Viewer.ViewerViewModel>>(),
+                provider.GetRequiredService<SelectionModel>(),
+                provider.GetService<IMediaResultSource>() is null ? null : provider.GetRequiredService<IMediaResultSource>,
+                (id, keepSelection) => provider.GetRequiredService<Func<ThumbnailGridViewModel>>()().RevealAsync(id, keepSelection),
+                provider.GetService<IPlatformServices>(),
+                provider.GetService<IAnimationSettings>(),
+                provider.GetService<Playback.VideoPlayerLauncher>());
+        });
     }
 
     private static void AddBackups(IServiceCollection services)

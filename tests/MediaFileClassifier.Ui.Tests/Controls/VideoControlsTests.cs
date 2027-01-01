@@ -126,6 +126,30 @@ public sealed class VideoControlsTests
     });
 
     [Fact]
+    public Task Timeline_MarkersCloserThanSixPixels_AreDrawnAsOne_AndAllStillSeek() => TestApp.RunAsync(() =>
+    {
+        var seeks = new List<TimeSpan>();
+        var match = new TimelineMarker(TimeSpan.FromSeconds(51), TimelineMarkerKind.Match);
+        var timeline = new VideoTimeline
+        {
+            Duration = TimeSpan.FromSeconds(200),
+            Markers = [.. Enumerable.Range(0, 201).Select(second => new TimelineMarker(TimeSpan.FromSeconds(second))), match],
+            SeekCommand = new RelayCommand<TimeSpan>(seeks.Add),
+        };
+        var window = Show(timeline, width: 212);
+
+        // A second is 1 px, so every sixth keyframe is drawn; the match is drawn whatever is beside it, and last.
+        var drawn = timeline.DrawnMarkers();
+        Assert.Equal(Enumerable.Range(0, 34).Select(index => TimeSpan.FromSeconds(6 * index)), drawn.SkipLast(1).Select(marker => marker.Time));
+        Assert.Same(match, drawn[^1]);
+
+        // A keyframe whose bar isn't drawn is still reached, and the match wins near its diamond.
+        Assert.Equal(TimeSpan.FromSeconds(100), timeline.MarkerAt(timeline.XOf(TimeSpan.FromSeconds(100)))!.Time);
+        Assert.Same(match, timeline.MarkerAt(timeline.XOf(TimeSpan.FromSeconds(54))));
+        window.Close();
+    });
+
+    [Fact]
     public Task Timeline_ClickNearAMarker_SeeksExactlyToIt_AndElsewhereToThePointer() => TestApp.RunAsync(() =>
     {
         var seeks = new List<TimeSpan>();

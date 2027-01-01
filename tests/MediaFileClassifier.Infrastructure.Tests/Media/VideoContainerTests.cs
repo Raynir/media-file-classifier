@@ -73,7 +73,7 @@ public sealed class VideoContainerTests
         Assert.Contains(frames.Frames, frame => frame.Timestamp > TimeSpan.FromSeconds(1.6));
         foreach (var frame in frames.Frames.Where(frame => Math.Abs(frame.Timestamp.TotalSeconds - 1.5) > 0.1))
         {
-            var pixel = frame.Pixels.Span[(((frame.Height / 2 * frame.Width) + (frame.Width / 4)) * 4)..];
+            var pixel = frame.Pixels.Read().Span[(((frame.Height / 2 * frame.Width) + (frame.Width / 4)) * 4)..];
             var isRed = pixel[0] > pixel[2] + 100;
             var isBlue = pixel[2] > pixel[0] + 100;
             Assert.Equal((frame.Timestamp.TotalSeconds < 1.5, frame.Timestamp.TotalSeconds > 1.5), (isRed, isBlue));

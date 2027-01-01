@@ -256,6 +256,8 @@ public sealed class RestoreLibraryViewModelTests
         var toast = Assert.Single(restore.Bed.Notifications.Sent);
         Assert.Equal(NotificationSeverity.Success, toast.Severity);
         Assert.Equal($"Photos was restored to {Format.DateTime(BackupBed.Now)}.", toast.Message);
+        Assert.True(toast.IsKept);
+        Assert.NotNull(toast.Library);
         await toast.Action!.Run!();
         Assert.Equal(["kept-1"], undone);
     }
@@ -463,6 +465,7 @@ public sealed class RestoreLibraryViewModelTests
         await run;
         var toast = Assert.Single(restore.Bed.Notifications.Sent);
         Assert.Equal("Photos is back to how it was before the restore.", toast.Message);
+        Assert.True(toast.IsKept);
         Assert.Null(toast.Action);
         Assert.True(restore.Closed);
     }

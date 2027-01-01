@@ -246,13 +246,13 @@ public sealed class ShellViewTests
         FillRegions(viewModel);
         var visited = new List<string?>();
 
-        for (var i = 0; i < 5; i++)
+        for (var i = 0; i < 6; i++)
         {
             PressF6(window, RawInputModifiers.None);
             visited.Add(FocusedArea(window));
         }
 
-        Assert.Equal(["NavigationHost", "ToolbarArea", "BrowserArea", "DetailsHost", "NavigationHost"], visited);
+        Assert.Equal(["NavigationHost", "ToolbarArea", "BrowserArea", "DetailsHost", "StatusBarHost", "NavigationHost"], visited);
     });
 
     [Fact]
@@ -267,7 +267,7 @@ public sealed class ShellViewTests
             visited.Add(FocusedArea(window));
         }
 
-        Assert.Equal(["DetailsHost", "BrowserArea", "ToolbarArea"], visited);
+        Assert.Equal(["StatusBarHost", "DetailsHost", "BrowserArea"], visited);
     });
 
     [Fact]
@@ -284,24 +284,25 @@ public sealed class ShellViewTests
             visited.Add(FocusedArea(window));
         }
 
-        Assert.Equal(["NavigationHost", "ToolbarArea", "BrowserArea", "NavigationHost"], visited);
+        Assert.Equal(["NavigationHost", "ToolbarArea", "BrowserArea", "StatusBarHost"], visited);
     });
 
     [Fact]
-    public Task F6_IncludesTheStatusBar_WhenItHasSomethingToFocus_AndSkipsItOtherwise() => RunInWindowAsync((window, viewModel) =>
+    public Task F6_IncludesTheStatusBar_WhileItShows() => RunInWindowAsync((window, viewModel) =>
     {
+        // The notification bell (E15-S02) is always there to focus.
         FillRegions(viewModel);
         PressF6(window, RawInputModifiers.Shift);
-        Assert.Equal("DetailsHost", FocusedArea(window));
+        Assert.Equal("StatusBarHost", FocusedArea(window));
 
-        Find<Panel>(window, "StatusBarHost").Children.Add(new Button());
+        viewModel.Layout.IsStatusBarVisible = false;
         Dispatcher.UIThread.RunJobs();
         PressF6(window, RawInputModifiers.None);
-        var afterDetails = FocusedArea(window);
-        PressF6(window, RawInputModifiers.None);
+        var first = FocusedArea(window);
+        PressF6(window, RawInputModifiers.Shift);
 
-        Assert.Equal("StatusBarHost", afterDetails);
-        Assert.Equal("NavigationHost", FocusedArea(window));
+        Assert.Equal("NavigationHost", first);
+        Assert.Equal("DetailsHost", FocusedArea(window));
     });
 
     [Fact]
@@ -398,6 +399,7 @@ public sealed class ShellViewTests
     {
         using var services = new ServiceCollection()
             .AddSingleton<IAppPaths>(new FakeAppPaths())
+            .AddSingleton<Infrastructure.Abstractions.Notifications.INotificationHistoryStore>(new MediaFileClassifier.Testing.Notifications.InMemoryNotificationHistoryStore())
             .AddSingleton<IFolderLauncher>(new FakeFolderLauncher())
             .AddSingleton<ICapabilityGate>(new FakeCapabilityGate())
             .AddSingleton<ISettingsStore>(new InMemorySettingsStore())

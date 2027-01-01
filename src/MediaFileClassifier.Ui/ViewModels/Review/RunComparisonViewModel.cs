@@ -10,6 +10,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Editing;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
 using MediaFileClassifier.UseCases.Common.Notifications;
@@ -27,7 +28,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Review;
 /// gives it the item and what closing does. Each changed row is resolved with a radio group and each tag change with
 /// ✓ or ✕; Apply writes the decided ones through <see cref="EditMetadataCommand"/> (E08-S06-T02).
 /// </summary>
-public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
+public sealed partial class RunComparisonViewModel : ViewModelBase, IBrowserPage, IDisposable
 {
     private readonly ISender sender;
     private readonly Localizer localizer;
@@ -233,6 +234,9 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     /// </summary>
     public bool HasPendingChoices => DecidedCount > 0;
 
+    /// <inheritdoc />
+    public bool AsksBeforeLeaving => HasPendingChoices || IsBulkRunning;
+
     /// <summary>
     /// Gets a value indicating whether the runs agree: the view says so and offers the way back.
     /// </summary>
@@ -298,6 +302,9 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IDisposable
     /// </summary>
     /// <returns><see langword="true"/> if the choices were written.</returns>
     public Task<bool> ApplyChoicesAsync() => ApplyCoreAsync(closeWhenDone: false);
+
+    /// <inheritdoc />
+    public void Deactivate() => Dispose();
 
     /// <inheritdoc />
     public void Dispose()

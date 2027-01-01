@@ -78,4 +78,26 @@ public sealed record AppSettings
     /// bump: a file without it reads as open.
     /// </summary>
     public bool MyFieldsCollapsed { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the full-screen viewer fills the app window instead of the screen (E14-S08).
+    /// Added without a schema bump: a file without it reads as full screen.
+    /// </summary>
+    public bool ViewerInWindow { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the full-screen viewer's metadata panel is open (E14-S08). Added without a
+    /// schema bump: a file without it reads as closed.
+    /// </summary>
+    public bool ViewerMetadata { get; init; }
+
+    /// <summary>
+    /// Gets how long a picture stays in the full-screen viewer's slideshow, in seconds; 0 until chosen, which means 5.
+    /// </summary>
+    public int ViewerSlideshowSeconds { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the operating system has said once that the hidden app goes on working (E05-S07).
+    /// </summary>
+    public bool HiddenNoticeShown { get; init; }
 }

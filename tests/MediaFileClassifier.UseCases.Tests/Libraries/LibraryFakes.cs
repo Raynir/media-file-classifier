@@ -536,6 +536,8 @@ internal sealed class FakeJobRepository : IJobRepository
 
     public Task<IReadOnlyList<WorkItem>> GetQueuedForItemsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
+    public Task<IReadOnlyDictionary<Id<MediaItem>, string>> GetLatestPayloadsAsync(IReadOnlyCollection<Id<MediaItem>> itemIds, string stage, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     /// <summary>
     /// Gets the work items <see cref="GetWorkItemsAsync"/> returns, by job.
     /// </summary>
@@ -625,6 +627,11 @@ internal sealed class FakeFolderSource : IMediaFileSource
 /// </summary>
 internal sealed class FakeKeyframeRepository : IKeyframeRepository
 {
+    public List<AnalyzedKeyframes> Analyzed { get; } = [];
+
+    public Task<IReadOnlyList<AnalyzedKeyframes>> GetAnalyzedAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AnalyzedKeyframes>>([.. Analyzed]);
+
     public Dictionary<Id<MediaItem>, IReadOnlyList<Keyframe>> Keyframes { get; } = [];
 
     public Task<IReadOnlyList<Keyframe>> GetForItemAsync(Id<MediaItem> itemId, CancellationToken cancellationToken = default) =>

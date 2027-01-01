@@ -1,3 +1,5 @@
+﻿using MediaFileClassifier.Infrastructure.Abstractions.Frames;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -18,21 +20,25 @@ using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Playback;
 using MediaFileClassifier.Infrastructure.Abstractions.Previews;
 using MediaFileClassifier.Infrastructure.Abstractions.Search;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Infrastructure.Media.Images;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
 using MediaFileClassifier.Testing.Media;
 using MediaFileClassifier.Testing.Platform;
+using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Playback;
 using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.Tests.Commands;
+using MediaFileClassifier.Ui.Tests.Playback;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.Views.Details;
 using MediaFileClassifier.UseCases.Browsing;
@@ -434,6 +440,98 @@ public sealed class DetailsPanelTests : IDisposable
 
         strip.Choose(strip.Keyframes[0]);
         Assert.Equal("Selected moment: 02:37", strip.MomentText);
+    });
+
+    [Fact]
+    public Task OpenInPlayer_ChosenPlayer_OpensWhereTheInAppPlayerIs_AndPausesIt() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 2, withStrip: true, withVideo: true, player: VideoPlayerKind.Vlc) { Type = MediaType.Video };
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Players.Players.Count == 1 && bed.Players.Player.Requests.Count > 0 && bed.Strip!.HasKeyframes);
+        var player = bed.Players.Player;
+        player.SetState(PlaybackState.Playing, TimeSpan.FromMinutes(5));
+        Pump.Until(() => bed.Video!.IsReady);
+        player.SetPosition(TimeSpan.FromSeconds(84));
+        Pump.Until(() => bed.Video!.Position == TimeSpan.FromSeconds(84));
+
+        Assert.True(bed.Panel.ShowsPlayerBarButton);
+        Assert.Equal("Open in VLC", bed.Panel.PlayerButtonText);
+        Assert.Equal("Open in VLC at 01:24, opens another app", bed.Panel.PlayerButtonName);
+        var task = bed.Panel.OpenShownInPlayerCommand.ExecuteAsync(null);
+        Pump.Until(() => task.IsCompleted);
+
+        Assert.Equal(TimeSpan.FromSeconds(84), Assert.Single(bed.ExternalPlayers.Started).Start);
+        Assert.Equal("Pause", player.Requests[^1]);
+        Assert.Null(bed.Clipboard.Text);
+    });
+
+    [Theory]
+    [InlineData(VideoPlayerKind.Vlc)]
+    [InlineData(VideoPlayerKind.Default)]
+    public Task OpenInPlayer_WithoutInAppPlayback_OpensASecondBeforeTheMatch(VideoPlayerKind kind) => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 2, withStrip: true, player: kind) { Type = MediaType.Video };
+        bed.Source.Matches[bed.Source.Ids[0]] = new ResultMatch(SearchFields.None, IsSemantic: true, IsLessRelevant: false)
+        {
+            KeyframeMoment = new MatchMoment(TimeSpan.FromSeconds(157), MomentKind.Keyframe),
+        };
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Strip!.HasKeyframes && bed.Panel.MatchBar.Action == MatchBarAction.OpenInPlayer);
+
+        Assert.False(bed.Panel.ShowsPlayerBarButton);
+        Assert.Equal(TimeSpan.FromSeconds(156), bed.Panel.PlayerMomentOf(bed.Source.Ids[0]));
+        var task = bed.Strip!.OpenInPlayerAsync();
+        Pump.Until(() => task.IsCompleted);
+
+        if (kind == VideoPlayerKind.Vlc)
+        {
+            Assert.Equal(TimeSpan.FromSeconds(156), Assert.Single(bed.ExternalPlayers.Started).Start);
+            Assert.Equal("Selected moment: 02:37", bed.Strip.MomentText);
+        }
+        else
+        {
+            Assert.Empty(bed.ExternalPlayers.Started);
+            Assert.Equal("Copied 02:36. Seek to it in your player.", bed.Strip.MomentText);
+        }
+    });
+
+    [Fact]
+    public Task PlayerButtonText_FollowsTheSetting_AndNamesNoPlayerForAnAnimation() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 2, withStrip: true, player: VideoPlayerKind.Vlc) { Type = MediaType.Video };
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Strip!.HasKeyframes);
+
+        bed.PlayerSettings.SetValue(KnownSettings.VideoPlayer, VideoPlayerKind.Mpv);
+        Pump.Until(() => bed.Panel.PlayerButtonText == "Open in mpv");
+
+        bed.Type = MediaType.AnimatedImage;
+        bed.Select(1, SelectionGesture.Replace);
+        Pump.Until(() => bed.Panel.PlayerButtonText == "Open in player");
+    });
+
+    [Fact]
+    public Task PlayerBarButton_IsHiddenWhileSeveralItemsAreSelected() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 2, withStrip: true, withVideo: true, player: VideoPlayerKind.Vlc) { Type = MediaType.Video };
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Players.Players.Count == 1 && bed.Players.Player.Requests.Count > 0 && bed.Strip!.HasKeyframes);
+        Assert.True(bed.Panel.ShowsPlayerBarButton);
+
+        bed.Select(1, SelectionGesture.Toggle);
+
+        Assert.True(bed.Panel.IsBulk);
+        Assert.False(bed.Panel.ShowsPlayerBarButton);
+    });
+
+    [Fact]
+    public Task PlayerButtonName_OfALargeAnimation_NamesNoExternalPlayer() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withStrip: true, player: VideoPlayerKind.Vlc) { Type = MediaType.AnimatedImage };
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Strip!.HasKeyframes);
+
+        Assert.Equal("Open in player, opens another app", bed.Panel.PlayerButtonName);
     });
 
     [Fact]
@@ -1260,6 +1358,86 @@ public sealed class DetailsPanelTests : IDisposable
         Assert.StartsWith("Showing ", history.Showing);
     }
 
+    [Fact]
+    public Task KeyframeStrip_WithAThousandKeyframes_BuildsAndLoadsOnlyWhatShows() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withStrip: true) { Type = MediaType.Video, KeyframeCount = 1000 };
+        var view = new DetailsPanelView { DataContext = bed.Panel };
+        var window = new Window { Width = 400, Height = 800, Content = view };
+        window.Show();
+        bed.Settle();
+        bed.Select(0, SelectionGesture.Replace);
+        var strip = bed.Strip!;
+        Pump.Until(() => strip.HasKeyframes && strip.Keyframes[0].Picture is not null);
+
+        List<KeyframeViewModel> Built() => [.. view.GetVisualDescendants().OfType<Button>()
+            .Where(button => button.Classes.Contains("KeyframeButton") && button.IsEffectivelyVisible)
+            .Select(button => (KeyframeViewModel)button.DataContext!)];
+
+        Assert.InRange(Built().Count, 1, 20);
+        Assert.Null(strip.Keyframes[500].Picture);
+        Assert.InRange(strip.Keyframes.Count(keyframe => keyframe.Picture is not null), 1, 20);
+
+        var scroller = view.FindControl<ItemsControl>("KeyframeItems")!.FindAncestorOfType<ScrollViewer>()!;
+        scroller.Offset = new Vector(scroller.Extent.Width, 0);
+        Dispatcher.UIThread.RunJobs();
+        Pump.Until(() => strip.Keyframes[999].Picture is not null);
+
+        Assert.Contains(strip.Keyframes[999], Built());
+        Assert.Null(strip.Keyframes[0].Picture);
+        Assert.InRange(strip.Keyframes.Count(keyframe => keyframe.Picture is not null), 1, 20);
+        window.Close();
+    });
+
+    [Fact]
+    public Task KeyframeStrip_Keys_OneTabStop_AndArrowsReachEveryFrame() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withStrip: true) { Type = MediaType.Video, KeyframeCount = 100 };
+        var view = new DetailsPanelView { DataContext = bed.Panel };
+        var window = new Window { Width = 400, Height = 800, Content = view };
+        window.Show();
+        bed.Settle();
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Strip!.HasKeyframes);
+        Dispatcher.UIThread.RunJobs();
+        view.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("KeyframeButton")).Focus(NavigationMethod.Tab);
+
+        void Press(Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            window.KeyPress(key, modifiers, physical, null);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        int? Focused() => (window.FocusManager!.GetFocusedElement() as Button)?.DataContext is KeyframeViewModel keyframe ? keyframe.Index : null;
+
+        for (var index = 1; index <= 30; index++)
+        {
+            Press(Key.Right, PhysicalKey.ArrowRight);
+            Assert.Equal(index, Focused());
+        }
+
+        for (var index = 29; index >= 5; index--)
+        {
+            Press(Key.Left, PhysicalKey.ArrowLeft);
+            Assert.Equal(index, Focused());
+        }
+
+        Press(Key.End, PhysicalKey.End);
+        Assert.Equal(99, Focused());
+        Press(Key.Right, PhysicalKey.ArrowRight);
+        Assert.Equal(99, Focused());
+        Press(Key.Home, PhysicalKey.Home);
+        Assert.Equal(0, Focused());
+        Press(Key.Right, PhysicalKey.ArrowRight);
+
+        // One Tab leaves the strip, and Shift+Tab comes back to the same frame.
+        Press(Key.Tab, PhysicalKey.Tab);
+        Assert.Null(Focused());
+        Press(Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
+        Assert.Equal(1, Focused());
+        window.Close();
+    });
+
     /// <summary>
     /// A selection over fake results, with the panel and fakes for the details, files and thumbnails.
     /// </summary>
@@ -1269,7 +1447,7 @@ public sealed class DetailsPanelTests : IDisposable
         private readonly string original;
         private readonly string corrupt;
 
-        public Bed(DetailsPanelTests test, int count, bool withStrip = false, bool withVideo = false, IRunComparisonHost? runComparison = null, bool withTranscript = false, HistoryTabViewModel? history = null)
+        public Bed(DetailsPanelTests test, int count, bool withStrip = false, bool withVideo = false, IRunComparisonHost? runComparison = null, bool withTranscript = false, HistoryTabViewModel? history = null, VideoPlayerKind? player = null)
         {
             this.test = test;
             original = test.WriteImage("original.png", 400, 300);
@@ -1287,12 +1465,33 @@ public sealed class DetailsPanelTests : IDisposable
 
             var loader = new ThumbnailLoader(new FakeBrowserSession(), thumbnails, new ThumbnailBitmapCache());
             Registry = new CommandRegistry([new MetadataEditorCommands(Selection, () => Panel!)], Localizer.Current, new FakeCapabilityGate());
-            Strip = withStrip ? new KeyframeStripViewModel(this, null, null, Localizer.Current) : null;
+            var picture = test.WriteImage("keyframe.png", 192, 108);
+            var pictures = new KeyframePictureLoader(new FakeBrowserSession(), new OnePictureKeyframes(picture), new ThumbnailBitmapCache());
+            Strip = withStrip ? new KeyframeStripViewModel(this, pictures, Clipboard, Localizer.Current) : null;
             Video = withVideo ? new VideoPlayerViewModel(Players, null, null, Layout, Localizer.Current) : null;
+            if (player is { } kind)
+            {
+                PlayerSettings.SetValue(KnownSettings.VideoPlayer, kind);
+                ExternalPlayers.Install(kind, @"C:\player.exe");
+            }
+
+            Launcher = player is null
+                ? null
+                : new VideoPlayerLauncher(Localizer.Current, PlayerSettings, ExternalPlayers, Platform, Clipboard);
             Panel = new DetailsPanelViewModel(
-                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison, results: Source, transcript: withTranscript ? new TranscriptTabViewModel(this, Localizer.Current) : null, history: history);
+                Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison, results: Source, transcript: withTranscript ? new TranscriptTabViewModel(this, Localizer.Current) : null, history: history, player: Launcher, settingsStore: PlayerSettings);
             Selection.ConfirmChange = Guard.ConfirmLeaveAsync;
         }
+
+        public InMemorySettingsStore PlayerSettings { get; } = new();
+
+        public FakeExternalPlayers ExternalPlayers { get; } = new();
+
+        public OpeningPlatform Platform { get; } = new();
+
+        public FakeTextClipboard Clipboard { get; } = new();
+
+        public VideoPlayerLauncher? Launcher { get; }
 
         public UnsavedChangesGuard Guard { get; } = new(Localizer.Current);
 
@@ -1323,6 +1522,8 @@ public sealed class DetailsPanelTests : IDisposable
         public bool HasPreviousRun { get; set; }
 
         public KeyframeStripViewModel? Strip { get; }
+
+        public int? KeyframeCount { get; set; }
 
         public FolderStatusChanges FolderStatus { get; } = new();
 
@@ -1387,7 +1588,10 @@ public sealed class DetailsPanelTests : IDisposable
 
             if (request is GetItemKeyframesQuery)
             {
-                return Task.FromResult((TResponse)(object)(IReadOnlyList<KeyframeMarker>)[new KeyframeMarker(Id<Keyframe>.New(), 0, TimeSpan.FromSeconds(157))]);
+                IReadOnlyList<KeyframeMarker> markers = KeyframeCount is null
+                    ? [new KeyframeMarker(Id<Keyframe>.New(), 0, TimeSpan.FromSeconds(157))]
+                    : [.. Enumerable.Range(0, KeyframeCount.Value).Select(index => new KeyframeMarker(Id<Keyframe>.New(), index, TimeSpan.FromSeconds(5 * index)))];
+                return Task.FromResult((TResponse)(object)markers);
             }
 
             if (request is EditMetadataCommand edit)
@@ -1468,5 +1672,12 @@ public sealed class DetailsPanelTests : IDisposable
         public Task<bool> IsAvailableAsync(FolderHandle folder, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public string? GetPathInside(FolderHandle folder, FolderHandle parent) => throw new NotSupportedException();
+    }
+
+    private sealed class OnePictureKeyframes(string path) : IKeyframeThumbnails
+    {
+        public Task StoreAsync(LibraryLayout library, Id<MediaItem> itemId, IReadOnlyList<SampledFrame> frames, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public string? Find(LibraryLayout library, Id<MediaItem> itemId, int index) => path;
     }
 }

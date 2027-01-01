@@ -92,6 +92,7 @@ public sealed class SettingsViewTests
         .AddSingleton<Infrastructure.Abstractions.Libraries.ILibrarySession>(new Browser.FakeBrowserSession(false))
         .AddUseCases()
         .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Settings.ISettingsService>(new MediaFileClassifier.Ui.Tests.Shell.FakeSettingsService())
+        .AddSingleton<Infrastructure.Abstractions.Notifications.INotificationHistoryStore>(new MediaFileClassifier.Testing.Notifications.InMemoryNotificationHistoryStore())
         .AddUi()
         .BuildServiceProvider();
 }

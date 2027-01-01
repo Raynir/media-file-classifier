@@ -6,6 +6,7 @@
              xmlns:v="using:MediaFileClassifier.Ui.Views"
              xmlns:vn="using:MediaFileClassifier.Ui.Views.Notifications"
              xmlns:vmo="using:MediaFileClassifier.Ui.Views.Models"
+             xmlns:vp="using:MediaFileClassifier.Ui.Views.Palette"
              xmlns:vl="using:MediaFileClassifier.Ui.Views.Libraries"
              x:Class="MediaFileClassifier.Ui.Views.MainView"
              x:DataType="vm:MainWindowViewModel"
@@ -54,7 +55,7 @@
   </UserControl.Styles>
 
   <Panel>
-  <DockPanel>
+  <DockPanel x:Name="Shell" IsVisible="{Binding Regions.IsViewerClosed}">
     <Menu x:Name="MainMenu" DockPanel.Dock="Top" Classes="Commands" ItemsSource="{Binding Menu.Groups}" IsEnabled="{Binding !IsSwitching}" />
 
     <!-- The "no model" banner (E06-S12-T04), while search has no embedding model. -->
@@ -152,7 +153,10 @@
             <DockPanel.IsVisible>
               <MultiBinding Converter="{x:Static BoolConverters.Or}">
                 <Binding Path="Layout.Navigation.NeedsOpenButton" />
-                <Binding Path="Layout.Details.NeedsOpenButton" />
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="Layout.Details.NeedsOpenButton" />
+                  <Binding Path="Regions.HasDetails" />
+                </MultiBinding>
               </MultiBinding>
             </DockPanel.IsVisible>
             <Button DockPanel.Dock="Left"
@@ -165,10 +169,15 @@
             </Button>
             <Button DockPanel.Dock="Right"
                     Classes="Icon"
-                    IsVisible="{Binding Layout.Details.NeedsOpenButton}"
                     Command="{Binding Commands[view.toggle-details]}"
                     ToolTip.Tip="{Binding Commands[view.toggle-details].ToolTip}"
                     AutomationProperties.Name="{Binding Commands[view.toggle-details].PlainLabel}">
+              <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="Layout.Details.NeedsOpenButton" />
+                  <Binding Path="Regions.HasDetails" />
+                </MultiBinding>
+              </Button.IsVisible>
               <PathIcon Data="{StaticResource Icon.PanelRightOpen}" />
             </Button>
             <Panel />
@@ -204,7 +213,7 @@
         <Panel.IsVisible>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="Layout.Details.IsShown" />
-            <Binding Path="Regions.IsChromeVisible" />
+            <Binding Path="Regions.IsDetailsVisible" />
           </MultiBinding>
         </Panel.IsVisible>
         <Border x:Name="DetailsPanel" Classes="Panel" BorderThickness="1,0,0,0">
@@ -270,7 +279,15 @@
   </DockPanel>
 
   <!-- Toasts (E15-S01), in the bottom-right corner above the status bar. -->
-  <vn:ToastHostView x:Name="ToastHost" DataContext="{Binding Toasts}" />
+  <!-- While the notification panel is open, the toasts stand to its left (E15-S02-T02). -->
+  <Panel x:Name="ToastArea">
+    <vn:ToastHostView x:Name="ToastHost" DataContext="{Binding Toasts}" />
+  </Panel>
+
+  <!-- The notification panel (E15-S02-T02), above the right end of the status bar. -->
+  <vn:NotificationPanelView x:Name="NotificationPanel"
+                            DataContext="{Binding NotificationPanel}"
+                            IsVisible="{Binding State.IsOpen, FallbackValue=False}" />
 
   <!-- Drop overlay (E03-S06): dims the window while files or folders are dragged over it. -->
   <Panel x:Name="DropOverlay"
@@ -295,6 +312,15 @@
     </Panel>
   </Panel>
 
+  <!-- The full-screen viewer (E14-S08), over the window's content and the toasts; the cards below still show. -->
+  <ContentControl x:Name="ViewerHost"
+                  Content="{Binding Regions.Viewer}"
+                  IsVisible="{Binding Regions.Viewer, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+  <!-- The command palette (E13-S09), over the window. -->
+  <vp:CommandPaletteView x:Name="CommandPalette"
+                         DataContext="{Binding Palette}"
+                         IsVisible="{Binding State.IsOpen, FallbackValue=False}" />
   <!-- Shortcut reference (E16-S01-T03), over everything. -->
   <v:ShortcutReferenceView x:Name="ShortcutReference"
                            DataContext="{Binding Shortcuts}"

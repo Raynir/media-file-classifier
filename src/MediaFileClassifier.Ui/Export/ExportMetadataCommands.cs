@@ -38,9 +38,6 @@ public sealed partial class ExportMetadataCommands(
     /// <summary>Command ID: open the export dialog for the current selection.</summary>
     public const string ExportSelection = "item.export-selection";
 
-    /// <summary>Command ID: show the exported file in the file manager (the done toast's action).</summary>
-    public const string RevealFile = "export.reveal-file";
-
     /// <summary>Command ID: open the export dialog on how the last export ended (the failure toast's action).</summary>
     public const string ShowDetails = "export.show-details";
 
@@ -65,7 +62,6 @@ public sealed partial class ExportMetadataCommands(
                 AppliesTo = () => selection.Count > 0,
                 WhyDisabled = WhyDisabled,
             }),
-            registry.Add(new AppCommand(RevealFile, CommandGroups.ShortcutOnly, 0, "Export_ShowInFolder", () => runner.RevealAsync())),
             registry.Add(new AppCommand(ShowDetails, CommandGroups.ShortcutOnly, 0, "Export_Failed_Details", () => OpenAsync(PackageScope.Library))),
         ];
         runner.Changed += (_, _) =>

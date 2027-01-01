@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
@@ -24,6 +25,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Analysis;
 /// </summary>
 public sealed partial class AnalysisProfileViewModel : ViewModelBase, IDisposable
 {
+    private readonly LongVideoQuestion? longVideos;
     private readonly ISender sender;
     private readonly HeldAnalysisNotifier? held;
     private readonly ISettingsStore store;
@@ -43,14 +45,17 @@ public sealed partial class AnalysisProfileViewModel : ViewModelBase, IDisposabl
     /// <param name="endpoints">Tells when endpoints change, or <see langword="null"/>.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="held">Says when the analysis will run, when a limit holds it.</param>
+    /// <param name="longVideos">Asks about long videos before the re-index.</param>
     public AnalysisProfileViewModel(
         ISender sender,
         ISettingsStore store,
         Localizer localizer,
         IAiEndpointService? endpoints = null,
         ILogger<AnalysisProfileViewModel>? logger = null,
-        HeldAnalysisNotifier? held = null)
+        HeldAnalysisNotifier? held = null,
+        LongVideoQuestion? longVideos = null)
     {
+        this.longVideos = longVideos;
         this.held = held;
         this.sender = sender;
         this.store = store;
@@ -235,7 +240,19 @@ public sealed partial class AnalysisProfileViewModel : ViewModelBase, IDisposabl
         // The prompt names the count, so the button is the confirmation: no second question for a large run (D322).
         try
         {
-            var result = await sender.Send(new AnalyzeScopeCommand(AnalysisScope.Outdated, Staged: StageResults));
+            // Long videos are still asked about (D1386).
+            var answer = longVideos is null
+                ? null
+                : await longVideos.AskAsync(await sender.Send(new ResolveAnalysisScopeQuery(AnalysisScope.Outdated)));
+            if (answer is { Confirmed: false })
+            {
+                return;
+            }
+
+            var result = await sender.Send(new AnalyzeScopeCommand(AnalysisScope.Outdated, Staged: StageResults)
+            {
+                ReduceLongVideos = answer?.Reduce ?? false,
+            });
             if (result.JobId is null)
             {
                 // Nothing was queued (the items changed meanwhile, or background processing isn't running): keep the prompt and say so.

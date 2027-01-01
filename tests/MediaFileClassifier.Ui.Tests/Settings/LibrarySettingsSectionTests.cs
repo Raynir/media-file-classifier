@@ -184,5 +184,7 @@ public sealed class LibrarySettingsSectionTests
         }
 
         public Task OpenWithDefaultAppAsync(FileLocation location, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public IDisposable KeepScreenOn() => new MemoryStream();
     }
 }

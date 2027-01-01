@@ -67,6 +67,9 @@ public sealed class LibraryItemsSource : IMediaResultSource
 
     = BrowseScope.All;
 
+    /// <inheritdoc />
+    public object ResultsKey => Subject;
+
     /// <summary>
     /// Gets the filter of the selected <see cref="Scope"/>, as of now.
     /// </summary>
@@ -92,7 +95,7 @@ public sealed class LibraryItemsSource : IMediaResultSource
 
     /// <inheritdoc />
     public Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(int offset, int limit, Id<MediaItem>? newest, CancellationToken cancellationToken) =>
-        sender.Send(new GetLibraryItemIdsQuery(offset, limit, newest), cancellationToken);
+        sender.Send(new GetLibraryItemIdsQuery(offset, limit, newest, Filter), cancellationToken);
 
     /// <inheritdoc />
     public Task<IReadOnlySet<Id<MediaItem>>> GetExistingIdsAsync(IReadOnlyCollection<Id<MediaItem>> ids, CancellationToken cancellationToken) =>

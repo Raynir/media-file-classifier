@@ -125,9 +125,10 @@ if ($DownloadPrevious) {
     Remove-Item $previousDir -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+$icon = Join-Path $root 'src' 'MediaFileClassifier.Desktop' 'Assets' 'app.ico'
 $arguments = @(
     'pack', '--packId', $packId, '--packVersion', $Version, '--packDir', $PublishDir, '--mainExe', $mainExe,
-    '--packTitle', 'Media File Classifier', '--packAuthors', 'Raynir', '--runtime', 'win-x64', '--channel', $Channel,
+    '--packTitle', 'Media File Classifier', '--icon', $icon, '--packAuthors', 'Raynir', '--runtime', 'win-x64', '--channel', $Channel,
     '--outputDir', $OutputDir,
     # A Start menu shortcut only; no desktop shortcut (user decision 2026-12-12).
     '--shortcuts', 'StartMenuRoot',

@@ -16,12 +16,13 @@ public sealed class UpdateRestartTests : IDisposable
     private readonly RecordingExit exit = new();
     private readonly RecordingNotifications notifications = new();
     private readonly ModelDownloadActivity downloads = new();
+    private readonly FakeRunningAppCopies copies = new();
     private readonly UpdateService service;
     private readonly UpdateRestart restart;
 
     public UpdateRestartTests()
     {
-        service = new UpdateService(updater, new InMemorySettingsStore(), clock);
+        service = new UpdateService(updater, new InMemorySettingsStore(), clock, copies);
 
         // The update is downloaded already: Start() finds it Ready and checks nothing.
         service.Start();
@@ -107,6 +108,25 @@ public sealed class UpdateRestartTests : IDisposable
     }
 
     [Fact]
+    public async Task Restart_WhileAnotherCopyRuns_StaysOpenAndSaysWhy_UntilThatCopyQuits()
+    {
+        copies.AnotherRuns = true;
+
+        await restart.TryRestartNowAsync();
+
+        Assert.Equal(0, exit.Exits);
+        Assert.False(service.IsRestartRequested);
+        Assert.Equal(UpdateState.Ready, service.State);
+        Assert.StartsWith("Another copy of Media File Classifier is running", Assert.Single(notifications.Sent).Message, StringComparison.Ordinal);
+
+        copies.AnotherRuns = false;
+        await restart.TryRestartNowAsync();
+
+        Assert.Equal(1, exit.Exits);
+        Assert.True(service.IsRestartRequested);
+    }
+
+    [Fact]
     public async Task Restart_WhenNoUpdateIsReady_DoesNotQuit()
     {
         updater.Downloaded = null;
@@ -177,6 +197,22 @@ public sealed class UpdateRestartTests : IDisposable
         clock.Advance(UpdateRestart.JobPoll);
 
         Assert.True(restart.IsCountingDown);
+    }
+
+    [Fact]
+    public void WaitForJobs_WhenAnotherCopyRunsAtTheEndOfTheCountdown_ReplacesTheCountdownWithTheReason()
+    {
+        restart.WaitForJobs();
+        clock.Advance(0);
+        copies.AnotherRuns = true;
+
+        clock.Advance(UpdateRestart.Countdown);
+
+        Assert.Equal(0, exit.Exits);
+        Assert.False(service.IsWaitingForJobs);
+        Assert.Equal(2, notifications.Sent.Count);
+        Assert.NotNull(notifications.Sent[0].Key);
+        Assert.Equal(notifications.Sent[0].Key, notifications.Sent[1].Key);
     }
 
     [Fact]

@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:c="using:MediaFileClassifier.Ui.Controls"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Dashboard"
+             x:Class="MediaFileClassifier.Ui.Views.Dashboard.DateChartView"
+             x:DataType="vm:DateChartViewModel">
+  <!-- The chart by year or month (MFC-868): the number of the highest bar, the bars, and their labels. -->
+  <UserControl.Styles>
+    <Style Selector="Button.Bar">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Bottom" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="Button.Bar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Hover}" />
+    </Style>
+    <Style Selector="Button.Bar:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Pressed}" />
+    </Style>
+    <Style Selector="Border.Column">
+      <Setter Property="Background" Value="{DynamicResource Brush.Chart.Images}" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.ChartBar}" />
+    </Style>
+    <Style Selector="TextBlock.Axis">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="{DynamicResource Space.XS}">
+    <ItemsControl x:Name="ValueList" ItemsSource="{Binding Bars}" IsHitTestVisible="False">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <c:ChartSlotsPanel Overflows="True" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="vm:DateChartBar">
+          <TextBlock Classes="Axis" Text="{Binding Value}" AutomationProperties.AccessibilityView="Raw" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ItemsControl x:Name="BarList" ItemsSource="{Binding Bars}" Height="{DynamicResource Size.Dashboard.Plot}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <c:ChartSlotsPanel />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="vm:DateChartBar">
+          <Button Classes="Bar"
+                  Command="{Binding OpenCommand}"
+                  IsTabStop="{Binding IsTabStop}"
+                  ToolTip.Tip="{Binding Tip}"
+                  AutomationProperties.Name="{Binding AccessibleName}">
+            <Border Classes="Column" Height="{Binding Height}" />
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ItemsControl x:Name="LabelList" ItemsSource="{Binding Bars}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <c:ChartSlotsPanel Overflows="True" Thins="True" />
+        </ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="vm:DateChartBar">
+          <TextBlock Classes="Secondary Axis" Text="{Binding Label}" AutomationProperties.AccessibilityView="Raw" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="Secondary" Text="{l:Loc Dashboard_Chart_Note}" TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

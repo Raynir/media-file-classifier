@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -20,7 +21,7 @@ namespace MediaFileClassifier.Infrastructure.Jobs;
 /// </remarks>
 /// <param name="clock">Clock.</param>
 /// <param name="hints">Throughputs known before a job runs, or <see langword="null"/> for none.</param>
-public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hints = null) : IJobProgress
+public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hints = null) : IJobProgress, IFrameReadTracker
 {
     /// <summary>
     /// How many finished work items the estimate needs.
@@ -331,7 +332,8 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
         jobs.Remove(counters);
 
         // A cancelled job too: its last work can end before RemoveJob, which then finds nothing to report (MFC-1194).
-        return new JobFinishedEventArgs(counters.ToProgress(clock.GetUtcNow(), () => null), counters.FinalState) { Library = Library };
+        var now = clock.GetUtcNow();
+        return new JobFinishedEventArgs(counters.ToProgress(now, () => null), counters.FinalState) { Library = Library, Elapsed = now - counters.Since };
     }
 
     private void RaiseChanges(JobFinishedEventArgs? finished)
@@ -395,6 +397,42 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
         }
     }
 
+    /// <inheritdoc />
+    public IFrameReading Start(Id<ProcessingJob> jobId) => new FrameReading(this, jobId);
+
+    // Only a long video's progress shows, so only its changes are announced.
+    private void Report(FrameReading reading, FrameReadProgress? progress)
+    {
+        lock (gate)
+        {
+            if (Find(reading.JobId) is not { } job)
+            {
+                return;
+            }
+
+            var index = job.Readings.FindIndex(existing => existing.Reading == reading);
+            if (progress is null || progress.Total <= FrameReadProgress.ShownAbove)
+            {
+                if (index < 0)
+                {
+                    return;
+                }
+
+                job.Readings.RemoveAt(index);
+            }
+            else if (index < 0)
+            {
+                job.Readings.Add((reading, progress));
+            }
+            else
+            {
+                job.Readings[index] = (reading, progress);
+            }
+        }
+
+        OnChanged();
+    }
+
     private JobCounters? Find(Id<ProcessingJob> jobId) => jobs.Find(job => job.Job.Id == jobId);
 
     private void OnChanged() => Changed?.Invoke(this, EventArgs.Empty);
@@ -411,6 +449,8 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
         public ProcessingJob Job { get; } = job;
 
         public Throughput Throughput { get; } = new(since);
+
+        public DateTimeOffset Since { get; } = since;
 
         /// <summary>
         /// Gets or sets whether a finished work item reported the job finished since work was last added to it.
@@ -442,6 +482,11 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
         /// </summary>
         public HashSet<Id<WorkItem>> Retrying { get; } = [];
 
+        /// <summary>
+        /// Gets the long videos the job is reading, in the order they started.
+        /// </summary>
+        public List<(FrameReading Reading, FrameReadProgress Progress)> Readings { get; } = [];
+
         public bool IsEmpty => stages.All(stage => stage.Total == 0);
 
         public bool HasPending => stages.Any(stage => stage.Pending > 0);
@@ -468,9 +513,19 @@ public sealed class JobProgressTracker(TimeProvider clock, IThroughputHints? hin
                 null)
             {
                 Retrying = Retrying.Count,
+                Frames = Readings.Count > 0 ? Readings[0].Progress : null,
             };
             return progress.IsTotalGrowing ? progress : progress with { TimeRemaining = Throughput.Estimate(progress.Pending, now) ?? Seeded(progress.Pending, knownRate()) };
         }
+    }
+
+    private sealed class FrameReading(JobProgressTracker tracker, Id<ProcessingJob> jobId) : IFrameReading
+    {
+        public Id<ProcessingJob> JobId { get; } = jobId;
+
+        public void Report(FrameReadProgress value) => tracker.Report(this, value);
+
+        public void Dispose() => tracker.Report(this, null);
     }
 
     private static TimeSpan? Seeded(int pending, double? itemsPerSecond) =>

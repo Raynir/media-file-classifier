@@ -5,7 +5,8 @@ namespace MediaFileClassifier.Ui.Browser;
 
 /// <summary>
 /// Scrolling near the top or bottom edge while something is dragged over a scroll viewer (D702): a step on every drag-over
-/// event, faster the nearer the pointer is to the edge. The step is a pure function of the pointer, so it needs no timer.
+/// event, faster the nearer the pointer is to the edge. The step is a pure function of the pointer. A drag-over event
+/// repeats while the pointer is still; a plain pointer move doesn't, so a selection rectangle steps on a timer (E14-S11).
 /// </summary>
 public static class DragAutoScroll
 {
@@ -41,7 +42,8 @@ public static class DragAutoScroll
     /// </summary>
     /// <param name="scroller">The scroll viewer under the pointer.</param>
     /// <param name="pointerY">The pointer's distance from the top of the viewer.</param>
-    public static void Apply(ScrollViewer scroller, double pointerY)
+    /// <param name="maxStep">The most to scroll, for a pointer beyond an edge; no limit by default.</param>
+    public static void Apply(ScrollViewer scroller, double pointerY, double maxStep = double.PositiveInfinity)
     {
         var height = scroller.Viewport.Height;
         if (height <= 0)
@@ -49,7 +51,7 @@ public static class DragAutoScroll
             return;
         }
 
-        var step = StepFor(pointerY, height);
+        var step = Math.Clamp(StepFor(pointerY, height), -maxStep, maxStep);
         if (step != 0)
         {
             var max = Math.Max(0, scroller.Extent.Height - height);

@@ -16,6 +16,8 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
 
     public List<MediaItem> Items { get; } = [];
 
+    public Dictionary<Id<MediaItem>, TimeSpan> Durations { get; } = [];
+
     public int ChangedHandlerCount => Changed?.GetInvocationList().Length ?? 0;
 
     public void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
@@ -31,7 +33,7 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
     public Task<IReadOnlyList<MediaItemSummary>> GetSummariesByIdsAsync(IReadOnlyCollection<Id<MediaItem>> ids, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<MediaItemSummary>>(
             [.. Items.Where(item => ids.Contains(item.Id)).Select(item => new MediaItemSummary(
-                item.Id, item.FileName, item.FileFormat, item.MediaType, item.SizeBytes, item.FileModifiedAt, item.Status, item.StatusReason, null, false, item.IsFavorite))]);
+                item.Id, item.FileName, item.FileFormat, item.MediaType, item.SizeBytes, item.FileModifiedAt, item.Status, item.StatusReason, Durations.TryGetValue(item.Id, out var length) ? length : null, false, item.IsFavorite))]);
 
     public Task<IReadOnlyList<Id<MediaItem>>> GetFilteredIdsAsync(MediaItemFilter filter, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Id<MediaItem>>>([.. Enumerable.Reverse(Items).Select(item => item.Id)]);
@@ -39,7 +41,7 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
     public Task<int> CountNewerAsync(Id<MediaItem> id, CancellationToken cancellationToken = default) =>
         Task.FromResult(Items.Count - 1 - Items.FindIndex(item => item.Id == id));
 
-    public Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(int offset, int limit, Id<MediaItem>? newest = null, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(MediaItemFilter filter, int offset, int limit, Id<MediaItem>? newest = null, CancellationToken cancellationToken = default)
     {
         var start = newest is { } id ? Items.Count - 1 - Items.FindIndex(item => item.Id == id) : 0;
         return Task.FromResult<IReadOnlyList<Id<MediaItem>>>([.. Enumerable.Reverse(Items).Skip(start + offset).Take(limit).Select(item => item.Id)]);
@@ -145,6 +147,27 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
             .. Items.GroupBy(item => (item.MediaType, item.Status))
                 .Select(group => new ItemStatisticsCount(group.Key.MediaType, group.Key.Status, group.Count(), group.Sum(item => item.SizeBytes))),
         ]);
+
+    public Action? BeforeCountByDate { get; set; }
+
+    // The file dates as they are, without a time zone.
+    public Task<(DateTime First, DateTime Last)?> GetDateSpanAsync(DateTime before, CancellationToken cancellationToken = default)
+    {
+        var dates = Items.Select(item => item.FileModifiedAt.DateTime).Where(date => date < before).ToList();
+        return Task.FromResult<(DateTime First, DateTime Last)?>(dates.Count == 0 ? null : (dates.Min(), dates.Max()));
+    }
+
+    public Task<IReadOnlyList<int>> CountByDateAsync(IReadOnlyList<DateTime> bounds, CancellationToken cancellationToken = default)
+    {
+        BeforeCountByDate?.Invoke();
+        var counts = new int[bounds.Count + 1];
+        foreach (var item in Items)
+        {
+            counts[bounds.Count(bound => bound <= item.FileModifiedAt.DateTime)]++;
+        }
+
+        return Task.FromResult<IReadOnlyList<int>>(counts);
+    }
 
     public List<MediaItem[]> UpdatedRanges { get; } = [];
 

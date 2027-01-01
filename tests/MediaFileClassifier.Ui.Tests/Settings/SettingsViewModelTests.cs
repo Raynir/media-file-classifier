@@ -25,6 +25,7 @@ public sealed class SettingsViewModelTests : IDisposable
             .AddSingleton<Infrastructure.Abstractions.Jobs.IJobProgress>(new FakeJobProgress())
             .AddUseCases()
             .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Settings.ISettingsService>(new MediaFileClassifier.Ui.Tests.Shell.FakeSettingsService())
+            .AddSingleton<Infrastructure.Abstractions.Notifications.INotificationHistoryStore>(new MediaFileClassifier.Testing.Notifications.InMemoryNotificationHistoryStore())
             .AddUi()
             .AddSingleton(new CustomSettingsSection(SettingCategories.AiModels, "Setting_Theme", () => new FakeSectionViewModel()) { Order = 50 })
             .BuildServiceProvider();
@@ -76,8 +77,8 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Same(viewModel.Categories[0], viewModel.SelectedCategory);
         Assert.Equal("General", viewModel.Heading);
         var processing = viewModel.Categories.Single(category => category.Category == SettingCategories.Processing);
-        Assert.Equal(3, processing.Entries.Count);
-        Assert.Single(processing.Entries.OfType<CustomSettingsSectionViewModel>());
+        Assert.Equal(4, processing.Entries.Count);
+        Assert.Equal(2, processing.Entries.OfType<CustomSettingsSectionViewModel>().Count());
         Assert.Equal(
             [KeyframeSettings.DetectScenes, KeyframeSettings.FullDetectionMinutes],
             processing.Entries.OfType<SettingItemViewModel>().Select(entry => entry.Definition));

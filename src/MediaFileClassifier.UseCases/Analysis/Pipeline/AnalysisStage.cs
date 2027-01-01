@@ -1,5 +1,6 @@
 using System.Runtime.ExceptionServices;
 using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
@@ -58,6 +59,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
     private readonly TimeProvider clock;
     private readonly ILogger<AnalysisStage> logger;
     private readonly IReadOnlyDictionary<string, IItemAnalyzer> analyzers;
+    private readonly IFrameReadTracker? frameReads;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AnalysisStage"/> class.
@@ -77,6 +79,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
     /// <param name="audio">Reads videos' audio for their transcript (E06-S09), if registered.</param>
     /// <param name="settings">Gets the settings, for how keyframes are chosen (E06-S13); the defaults if <c>null</c>. A function,
     /// because the settings store depends on the job system and so on its stages (docs/testing.md, the DI-cycle rule).</param>
+    /// <param name="frameReads">Follows the reading of a long video's frames for the processing page, if registered.</param>
     public AnalysisStage(
         IMediaFileSource files,
         IMediaFormatRegistry formats,
@@ -91,8 +94,10 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         IKeyframeThumbnails? keyframeThumbnails = null,
         IPublisher? publisher = null,
         IAudioExtractor? audio = null,
-        Func<ISettingsStore>? settings = null)
+        Func<ISettingsStore>? settings = null,
+        IFrameReadTracker? frameReads = null)
     {
+        this.frameReads = frameReads;
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(formats);
         ArgumentNullException.ThrowIfNull(decoder);
@@ -173,79 +178,88 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
 
         var staged = AnalysisPayload.ReadStaged(context.WorkItem.Payload);
         var returnToReview = AnalysisPayload.ReadReturnToReview(context.WorkItem.Payload);
+        var maxFrames = AnalysisPayload.ReadMaxFrames(context.WorkItem.Payload);
         var analyzed = false;
         AnalysisInputs? inputs = null;
         var previous = (await library.AnalyzerStates.GetForItemAsync(itemId, cancellationToken).ConfigureAwait(false))
             .ToDictionary(state => state.Analyzer, StringComparer.Ordinal);
         var states = new Dictionary<string, AnalyzerState>(StringComparer.Ordinal);
         var failures = new List<(string Analyzer, Exception Exception, bool IsTransient)>();
-        foreach (var settings in requested)
+        try
         {
-            var key = settings.Analyzer;
-            if (previous.TryGetValue(key, out var earlier) && IsFinished(earlier, context.WorkItem))
+            foreach (var settings in requested)
             {
-                states[key] = earlier;
-                continue;
-            }
-
-            if (!settings.Enabled)
-            {
-                states[key] = await SetAsync(library, AnalyzerState.Skipped(itemId, key, AnalyzerReasons.Disabled, false, clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
-                continue;
-            }
-
-            // Logged before the inputs are decoded and the model runs, so if native code crashes the process (MFC-1038)
-            // the log names the item.
-            LogAnalyzerStarting(key, item.Path.Value);
-
-            // Prepared only when an analyzer runs, so a retry with nothing left to do doesn't touch the file. A file
-            // that can't be opened fails the whole item, not one analyzer.
-            inputs ??= await PrepareAsync(library, item, requested, cancellationToken).ConfigureAwait(false);
-            try
-            {
-                var result = await analyzers[key].RunAsync(new AnalyzerContext(library, item, inputs, settings) { Staged = staged, JobId = context.WorkItem.JobId }, cancellationToken).ConfigureAwait(false);
-                states[key] = result.IsStored ? result.State : await SetAsync(library, result.State, cancellationToken).ConfigureAwait(false);
-                if (result.Failure is { } failure)
+                var key = settings.Analyzer;
+                if (previous.TryGetValue(key, out var earlier) && IsFinished(earlier, context.WorkItem))
                 {
-                    failures.Add((key, Tag(failure, key), IsTransient(failure)));
+                    states[key] = earlier;
+                    continue;
                 }
-                else
+
+                if (!settings.Enabled)
                 {
-                    analyzed = true;
+                    states[key] = await SetAsync(library, AnalyzerState.Skipped(itemId, key, AnalyzerReasons.Disabled, false, clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
+                    continue;
                 }
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (AiProviderException exception) when (exception.Kind == AiFailureKind.ModelMissing)
-            {
-                // The model isn't installed (D037): retryable once it is. Without the embedding the item waits.
-                LogModelMissing(key, item.Path.Value, exception.Message);
-                var state = AnalyzerState.Skipped(itemId, key, AnalyzerReasons.ModelMissing, true, clock.GetUtcNow(), exception.Message);
-                states[key] = await SetAsync(library, state, cancellationToken).ConfigureAwait(false);
-                if (key == AnalyzerKeys.Embedding)
+
+                // Logged before the inputs are decoded and the model runs, so if native code crashes the process (MFC-1038)
+                // the log names the item.
+                LogAnalyzerStarting(key, item.Path.Value);
+
+                // Prepared only when an analyzer runs, so a retry with nothing left to do doesn't touch the file. A file
+                // that can't be opened fails the whole item, not one analyzer.
+                inputs ??= await PrepareAsync(library, item, requested, maxFrames, context.WorkItem.JobId, cancellationToken).ConfigureAwait(false);
+                try
                 {
-                    failures.Add((key, Tag(exception, key), false));
+                    var result = await analyzers[key].RunAsync(new AnalyzerContext(library, item, inputs, settings) { Staged = staged, JobId = context.WorkItem.JobId }, cancellationToken).ConfigureAwait(false);
+                    states[key] = result.IsStored ? result.State : await SetAsync(library, result.State, cancellationToken).ConfigureAwait(false);
+                    if (result.Failure is { } failure)
+                    {
+                        failures.Add((key, Tag(failure, key), IsTransient(failure)));
+                    }
+                    else
+                    {
+                        analyzed = true;
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (AiProviderException exception) when (exception.Kind == AiFailureKind.ModelMissing)
+                {
+                    // The model isn't installed (D037): retryable once it is. Without the embedding the item waits.
+                    LogModelMissing(key, item.Path.Value, exception.Message);
+                    var state = AnalyzerState.Skipped(itemId, key, AnalyzerReasons.ModelMissing, true, clock.GetUtcNow(), exception.Message);
+                    states[key] = await SetAsync(library, state, cancellationToken).ConfigureAwait(false);
+                    if (key == AnalyzerKeys.Embedding)
+                    {
+                        failures.Add((key, Tag(exception, key), false));
+                    }
+                }
+                catch (ImageDecoderUnavailableException exception)
+                {
+                    // The file may be fine, so this isn't a failure of the item: it stays Pending, like a video without
+                    // FFmpeg, and is analyzed once it's redone with the codec (E03-S08).
+                    LogDecoderUnavailable(key, item.Path.Value, exception.Capability.Id);
+                    states[key] = await SetAsync(
+                        library,
+                        AnalyzerState.Failed(itemId, key, AnalyzerReasons.DecoderUnavailable, exception.Message, null, isRetryable: true, clock.GetUtcNow()),
+                        cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception exception)
+                {
+                    var isTransient = IsTransient(exception);
+                    LogAnalyzerFailed(exception, key, item.Path.Value, isTransient);
+                    states[key] = await SetAsync(library, ToState(itemId, key, exception, isTransient), cancellationToken).ConfigureAwait(false);
+                    failures.Add((key, Tag(exception, key), isTransient));
                 }
             }
-            catch (ImageDecoderUnavailableException exception)
-            {
-                // The file may be fine, so this isn't a failure of the item: it stays Pending, like a video without
-                // FFmpeg, and is analyzed once it's redone with the codec (E03-S08).
-                LogDecoderUnavailable(key, item.Path.Value, exception.Capability.Id);
-                states[key] = await SetAsync(
-                    library,
-                    AnalyzerState.Failed(itemId, key, AnalyzerReasons.DecoderUnavailable, exception.Message, null, isRetryable: true, clock.GetUtcNow()),
-                    cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception exception)
-            {
-                var isTransient = IsTransient(exception);
-                LogAnalyzerFailed(exception, key, item.Path.Value, isTransient);
-                states[key] = await SetAsync(library, ToState(itemId, key, exception, isTransient), cancellationToken).ConfigureAwait(false);
-                failures.Add((key, Tag(exception, key), isTransient));
-            }
+        }
+        finally
+        {
+            // The frames of a long video are in a temporary file (MFC-1244).
+            inputs?.Dispose();
         }
 
         await UpdateItemStatusAsync(library, itemId, states, cancellationToken).ConfigureAwait(false);
@@ -402,7 +416,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         return AnalyzerState.Failed(itemId, analyzer, reason, exception.Message, kind, isRetryable, now);
     }
 
-    private async Task<AnalysisInputs> PrepareAsync(IOpenLibrary library, MediaItem item, List<AnalyzerSettings> requested, CancellationToken cancellationToken)
+    private async Task<AnalysisInputs> PrepareAsync(IOpenLibrary library, MediaItem item, List<AnalyzerSettings> requested, int? maxFrames, Id<ProcessingJob> jobId, CancellationToken cancellationToken)
     {
         var folder = await library.Folders.GetAsync(item.FolderId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("The item's folder isn't in the library.");
@@ -439,7 +453,11 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         };
         var size = requested.Where(settings => settings.Enabled)
             .Aggregate(new InputSize(0, 0), (union, settings) => union.Union(analyzers[settings.Analyzer].InputSize));
-        return new AnalysisInputs(decoder, keyframeSampler, library, content, format, metadata, size);
+        return new AnalysisInputs(decoder, keyframeSampler, library, content, format, metadata, size)
+        {
+            MaxFrames = maxFrames,
+            StartReading = frameReads is null ? null : () => frameReads.Start(jobId),
+        };
     }
 
     private async Task UpdateItemStatusAsync(

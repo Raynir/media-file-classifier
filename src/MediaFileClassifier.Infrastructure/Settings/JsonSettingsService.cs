@@ -89,6 +89,20 @@ public sealed class JsonSettingsService : ISettingsService
         }
 
         MoveProcessingIntoValues(root);
+        ReplaceConfirmQuit(root);
+    }
+
+    // "Ask before quitting while processing" became one value of "When I close the window" (D1339): off is Quit, and on
+    // is Ask, the default. It runs on every load, so no schema bump is needed.
+    private static void ReplaceConfirmQuit(JsonObject root)
+    {
+        if (root["values"] is JsonObject values
+            && values.Remove("processing.confirmQuitWhileProcessing", out var confirm)
+            && confirm is JsonValue value
+            && value.GetValueKind() == JsonValueKind.False)
+        {
+            values[KnownSettings.CloseWindow.Key] ??= "quit";
+        }
     }
 
     // The typed "processing" section (before the processing settings were registered) moves into the registered values,

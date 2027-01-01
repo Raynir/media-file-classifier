@@ -12,6 +12,23 @@
   <!-- A question with two answers, e.g. restoring a backup after a failed migration (provisional, D095). -->
   <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
     <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+    <!-- The long videos of an analysis, with the choice to read fewer frames of them (MFC-1246). -->
+    <StackPanel x:Name="LongVideosPanel" IsVisible="False" Spacing="{DynamicResource Space.S}">
+      <DockPanel>
+        <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{StaticResource Icon.Warning}"
+                  Foreground="{DynamicResource Brush.Status.Missing.Foreground}" VerticalAlignment="Top" Margin="{DynamicResource Margin.CardIconTop}"
+                  AutomationProperties.AccessibilityView="Raw" />
+        <TextBlock x:Name="LongVideosText" TextWrapping="Wrap" />
+      </DockPanel>
+      <ItemsControl x:Name="LongVideosList" Margin="{DynamicResource Margin.Indent}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Classes="Secondary" Text="{Binding}" TextTrimming="CharacterEllipsis" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <CheckBox x:Name="ReduceCheck" Margin="{DynamicResource Margin.Indent}" IsCheckedChanged="OnReduceChanged" />
+    </StackPanel>
     <!-- The link to where FFmpeg can be downloaded, for notices that say it is missing (MFC-1170). -->
     <c:FfmpegDownloadLink x:Name="FfmpegLink" HorizontalAlignment="Left" IsVisible="False" />
     <!-- An optional choice that goes with the answer, e.g. "Stage results for review" (E08-S06-T03). -->

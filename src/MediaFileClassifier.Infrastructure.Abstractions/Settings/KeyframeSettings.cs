@@ -17,6 +17,26 @@ public static class KeyframeSettings
     public const int MaxFullDetectionMinutes = 240;
 
     /// <summary>
+    /// The most frames read of a video unless the user changes it (D1385).
+    /// </summary>
+    public const int DefaultMaxVideoFrames = 16;
+
+    /// <summary>
+    /// The smallest limit of <see cref="MaxVideoFrames"/>.
+    /// </summary>
+    public const int SmallestMaxVideoFrames = 4;
+
+    /// <summary>
+    /// The largest limit of <see cref="MaxVideoFrames"/>; past it there is only <see cref="NoVideoFrameLimit"/>.
+    /// </summary>
+    public const int LargestMaxVideoFrames = 256;
+
+    /// <summary>
+    /// The value of <see cref="MaxVideoFrames"/> that reads as many frames as a video needs (D1383).
+    /// </summary>
+    public const int NoVideoFrameLimit = 0;
+
+    /// <summary>
     /// Whether keyframes are chosen at scene changes. When off, they are spread evenly.
     /// </summary>
     public static readonly BooleanSetting DetectScenes = new(
@@ -24,6 +44,26 @@ public static class KeyframeSettings
     {
         HelpKey = "Setting_DetectScenes_Help",
         Order = 220,
+    };
+
+    /// <summary>
+    /// The most frames read of a video or animated image for analysis (D1382, D1384):
+    /// <see cref="SmallestMaxVideoFrames"/> to <see cref="LargestMaxVideoFrames"/>, or <see cref="NoVideoFrameLimit"/>.
+    /// </summary>
+    public static readonly IntegerSetting MaxVideoFrames = new(
+        "processing.maxVideoFrames",
+        SettingScope.App,
+        SettingCategories.Processing,
+        "Setting_MaxVideoFrames",
+        DefaultMaxVideoFrames,
+        NoVideoFrameLimit,
+        LargestMaxVideoFrames)
+    {
+        HelpKey = "Setting_MaxVideoFrames_Help",
+        Order = 225,
+        Validator = value => value is NoVideoFrameLimit or >= SmallestMaxVideoFrames
+            ? null
+            : new SettingValidationError("SettingError_Range", SmallestMaxVideoFrames, LargestMaxVideoFrames),
     };
 
     /// <summary>

@@ -1,11 +1,15 @@
+using MediaFileClassifier.Desktop.Notifications;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Hardware;
 using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.NativeDependencies;
+using MediaFileClassifier.Infrastructure.Abstractions.Notifications;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
+using MediaFileClassifier.Infrastructure.Abstractions.Playback;
 using MediaFileClassifier.Infrastructure.Abstractions.Watching;
 using MediaFileClassifier.Infrastructure.Files;
 using MediaFileClassifier.Ui.Platform;
+using MediaFileClassifier.Ui.Shell.Tray;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -25,6 +29,7 @@ internal static class DesktopPlatformModule
     {
         services.TryAddSingleton<IPlatformServices, WindowsPlatformServices>();
         services.TryAddSingleton<IFileDialogs, WindowsFileDialogs>();
+        services.TryAddSingleton<IExternalPlayers, WindowsExternalPlayers>();
         services.TryAddSingleton<IMediaFileSource, FileSystemMediaFileSource>();
         services.TryAddSingleton<WindowsEjectNotifications>();
         services.TryAddSingleton<IEjectNotifications>(provider => provider.GetRequiredService<WindowsEjectNotifications>());
@@ -46,7 +51,15 @@ internal static class DesktopPlatformModule
         services.TryAddSingleton<WindowsUserActivityMonitor>();
         services.TryAddSingleton<IUserActivityMonitor>(provider => provider.GetRequiredService<WindowsUserActivityMonitor>());
         services.TryAddSingleton<IFullScreenMonitor, WindowsFullScreenMonitor>();
+        services.TryAddSingleton<WindowsAnimationSettings>();
+        services.TryAddSingleton<IAnimationSettings>(provider => provider.GetRequiredService<WindowsAnimationSettings>());
         services.TryAddSingleton<IShutdownBlocker, WindowsShutdownBlocker>();
+        services.TryAddSingleton<ITrayIcon, WindowsTrayIcon>();
+        services.TryAddSingleton<CopyRequestServer>();
+        services.TryAddSingleton<WindowsNotifications>();
+        services.TryAddSingleton<ISystemNotifications>(provider => provider.GetRequiredService<WindowsNotifications>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICopyRequestHandler, OpenNotificationHereRequest>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICopyRequestHandler, OpenNotificationRequest>());
         return services;
     }
 }

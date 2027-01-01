@@ -42,6 +42,30 @@ public sealed record NotificationAction(string Label, string CommandId)
     /// Gets the action run instead of a command, or <see langword="null"/> to run <see cref="CommandId"/>.
     /// </summary>
     public Func<Task>? Run { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the button still works after a restart, so the history saves it (D1348). Set it
+    /// only for a command that opens the current state, whatever ran before.
+    /// </summary>
+    public bool IsLasting { get; init; }
+
+    /// <summary>
+    /// Gets the file the button shows in the file manager instead of running anything, or <see langword="null"/>.
+    /// </summary>
+    public string? FilePath { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the history saves the button. An action of its own can't be saved.
+    /// </summary>
+    public bool CanBeSaved => IsLasting && Run is null && (FilePath is not null || CommandId.Length > 0);
+
+    /// <summary>
+    /// Makes a lasting button that shows a file in the file manager.
+    /// </summary>
+    /// <param name="label">The button's text, already localized.</param>
+    /// <param name="path">The file.</param>
+    /// <returns>The button.</returns>
+    public static NotificationAction ShowFile(string label, string path) => new(label, string.Empty) { FilePath = path, IsLasting = true };
 }
 
 /// <summary>
@@ -79,6 +103,56 @@ public sealed record Notification(
     /// Gets what to do when the user closes the toast without its action (× or Esc), or <see langword="null"/>.
     /// </summary>
     public Action? Closed { get; init; }
+
+    /// <summary>
+    /// Gets whether the history keeps the notification (D1345), or <see langword="null"/> for the default: warnings and
+    /// errors only. Set it for the end of background work and for update news.
+    /// </summary>
+    public bool? Kept { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the history keeps the notification.
+    /// </summary>
+    public bool IsKept => Kept ?? !IsInformational;
+
+    /// <summary>
+    /// Gets a value indicating whether the user has seen the result already, in the dialog that shows it. A kept one goes
+    /// into the history as read, and no toast shows. While the app isn't in front, the notification service doesn't count it as seen.
+    /// </summary>
+    public bool IsSeen { get; init; }
+
+    /// <summary>
+    /// Gets the library the notification is about, or <see langword="null"/> for the open one.
+    /// </summary>
+    public NotificationLibrary? Library { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the notification is about the app and not a library, e.g. an update.
+    /// </summary>
+    public bool IsAboutApp { get; init; }
+
+    /// <summary>
+    /// Gets the notification's entry in the history as it was added, with its ID and time, or <see langword="null"/> when
+    /// it isn't kept. The notification service sets it.
+    /// </summary>
+    public NotificationEntry? Entry { get; init; }
+
+    /// <summary>
+    /// Gets the first line of the notification when the operating system shows it (E15-S03), or <see langword="null"/> to
+    /// put <see cref="Message"/> there. Toasts and the history show only the message.
+    /// </summary>
+    public string? Title { get; init; }
+
+    /// <summary>
+    /// Gets the text below <see cref="Title"/>, or <see langword="null"/> for <see cref="Message"/>.
+    /// </summary>
+    public string? Details { get; init; }
+
+    /// <summary>
+    /// Gets how long the work took that the notification tells the end of, or <see langword="null"/> when it isn't known.
+    /// Results of short work stay in the app (D1350).
+    /// </summary>
+    public TimeSpan? Duration { get; init; }
 
     /// <summary>Gets a second button beside <see cref="Action"/>, e.g. Undo next to Try again (MFC-500).</summary>
     public NotificationAction? SecondAction { get; init; }

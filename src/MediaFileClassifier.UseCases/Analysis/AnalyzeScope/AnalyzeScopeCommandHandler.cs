@@ -1,4 +1,6 @@
+using MediaFileClassifier.UseCases.Analysis.Pipeline;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
+using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediatR;
 
 namespace MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
@@ -10,6 +12,9 @@ namespace MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
 /// <param name="sender">Sends the query and the job command.</param>
 public sealed class AnalyzeScopeCommandHandler(ISender sender) : IRequestHandler<AnalyzeScopeCommand, AnalyzeScopeResult>
 {
+    private const string OutdatedPrefix = "Re-index ";
+    private const string OutdatedSuffix = " outdated items";
+
     /// <inheritdoc />
     public async Task<AnalyzeScopeResult> Handle(AnalyzeScopeCommand request, CancellationToken cancellationToken)
     {
@@ -22,7 +27,12 @@ public sealed class AnalyzeScopeCommandHandler(ISender sender) : IRequestHandler
         }
 
         var description = request.Description ?? Describe(request.Scope, items.Count);
-        var command = new AnalyzeItemsCommand(items.ItemIds, request.Analyzers, description) { ItemAnalyzers = items.ItemAnalyzers, Staged = request.Staged };
+        var command = new AnalyzeItemsCommand(items.ItemIds, request.Analyzers, description)
+        {
+            ItemAnalyzers = request.ItemAnalyzers ?? items.ItemAnalyzers,
+            Staged = request.Staged,
+            ItemMaxFrames = request.ReduceLongVideos ? items.LongVideos.ToDictionary(video => video.ItemId, _ => VideoFrameLimit.ReducedFrames) : null,
+        };
         var jobId = await sender.Send(command, cancellationToken).ConfigureAwait(false);
         return new AnalyzeScopeResult(jobId, items.Count);
     }
@@ -38,8 +48,21 @@ public sealed class AnalyzeScopeCommandHandler(ISender sender) : IRequestHandler
         AnalysisScope.PendingScope => $"Analyze {count} pending items",
         AnalysisScope.SearchResultsScope => $"Analyze {count} search results",
         AnalysisScope.FolderScope => $"Analyze {count} items in a folder",
-        AnalysisScope.OutdatedScope => $"Re-index {count} outdated items",
+        AnalysisScope.OutdatedScope => $"{OutdatedPrefix}{count}{OutdatedSuffix}",
         AnalysisScope.LibraryScope => $"Re-index all {count} items",
         _ => null,
     };
+
+    /// <summary>
+    /// Tells whether a job is a re-analysis of outdated items, by the description <see cref="Describe"/> gave it.
+    /// </summary>
+    /// <param name="description">The job's description.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsOutdatedJob(string description)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+
+        var unstaged = AnalysisStages.IsStaged(description) ? description[..^AnalysisStages.StagedSuffix.Length] : description;
+        return unstaged.StartsWith(OutdatedPrefix, StringComparison.Ordinal) && unstaged.EndsWith(OutdatedSuffix, StringComparison.Ordinal);
+    }
 }

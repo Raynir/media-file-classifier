@@ -1,4 +1,5 @@
 using Avalonia.Input;
+using MediaFileClassifier.Ui.Viewer;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Commands;
@@ -25,6 +26,8 @@ public sealed class KeymapTests
             [
                 new ShellCommands(new ShellLayout(), new ThemeService(new InMemorySettingsStore()), localizer, new FakeAppPaths(), new FakeFolderLauncher()),
                 new ShortcutCommands(new ShortcutReferenceState()),
+                new MediaFileClassifier.Ui.Commands.Palette.PaletteCommands(new MediaFileClassifier.Ui.Commands.Palette.CommandPaletteState()),
+                new MediaFileClassifier.Ui.Notifications.NotificationCommands(new MediaFileClassifier.Ui.Notifications.NotificationPanelState()),
                 new MediaFileClassifier.Ui.Review.SingleReviewCommands(new Lazy<MediaFileClassifier.Ui.ViewModels.Review.SingleReviewViewModel>(() => throw new InvalidOperationException("No Single review in this test."))),
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Settings.SettingsCommands.OpenSettings, CommandGroups.Tools, 100, "Command_Settings", () => Task.CompletedTask)),
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Libraries.LibraryCommands.AddFolder, CommandGroups.Library, 115, "Command_AddFolder", () => Task.CompletedTask)),
@@ -43,6 +46,12 @@ public sealed class KeymapTests
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Search.FindSimilarCommands.FindSimilar, CommandGroups.Item, 300, "Command_FindSimilar", () => Task.CompletedTask)),
                 new MetadataEditorCommands(new SelectionModel(() => throw new InvalidOperationException("No results in this test.")), () => throw new InvalidOperationException("No panel in this test.")),
                 new BrowserCommands(() => throw new InvalidOperationException("No grid in this test."), new SelectionModel(() => throw new InvalidOperationException("No results in this test."))),
+                new ViewerCommands(
+                    new SelectionModel(() => throw new InvalidOperationException("No results in this test.")),
+                    new ShellRegions(),
+                    localizer,
+                    () => throw new InvalidOperationException("No viewer in this test."),
+                    () => throw new InvalidOperationException("No opener in this test.")),
                 new ItemCommands(
                     new SelectionModel(() => throw new InvalidOperationException("No results in this test.")),
                     null!,

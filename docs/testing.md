@@ -29,9 +29,11 @@ How tests are written, shared and run. xunit v3 on Microsoft.Testing.Platform (M
 | `FakeHardwareInfo` | `Testing` | `IHardwareInfo` with a preferred provider, optional GPU, cores, memory and parallelism |
 | `InMemoryModelStore`, `SingleEntryModelCatalog` | `Testing` | `IModelStore` and `IModelCatalog` without files |
 | `InMemorySettingsStore`, the fake AI providers, `SampleMedia` | `Testing` | Settings, AI providers and the sample media |
+| `InMemoryNotificationHistoryStore` | `Testing` | `INotificationHistoryStore` without files, for a container that calls `AddUi` without `AddInfrastructure` |
 | `FakeFileTrash` | `Testing` | `IFileTrash` that touches no file: reports every path as moved unless a result is set for it, and records the calls |
 | `TemporaryFolder`, `TemporaryLibrary` | `Testing` | Disposable temp folder, and a library in one |
 | `TestPerformance` | `Testing` | Whether performance bounds are asserted (`MFC_PERF_TESTS=1`), see [Timing tests](#timing-tests-and-parallelism) |
+| `FastCores` | `Testing` | Keeps a speed test on the CPU's fast cores with `MFC_PERF_TESTS=1`; the same work takes about twice as long on a slow core (MFC-1237) |
 | `TestWait`, `ManualClock` | `Testing` | Waiting for a condition, and the one fake `TimeProvider`; see [Waiting in tests](#waiting-in-tests) |
 | `UnloggedWriteExtensions` | `Testing` | The metadata writes without a `MetadataOperation`, for tests that only set values up. They are logged as edits; production code has to say what it does |
 | `HistoryCheck` | `Infrastructure.Tests` | Finds values that differ from what the edit history says. `LibraryTestBed` runs it on dispose; set `ChecksHistory = false` when a test writes rows straight into the tables |
@@ -293,17 +295,21 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `command <id>` | Runs an app command by ID, e.g. `view.details-expanded`, `view.theme-dark`, `item.open` (see `CommandRegistry` and the `*Commands` classes). Fails if it's disabled. |
 | `focus <control>` | Focuses a control by `x:Name` or type name, e.g. `focus SearchBox`; a control of the open dialog or settings window is found by `x:Name`. |
 | `scroll-to <control>` | Scrolls the control with that `x:Name` or type name into view in its scroll viewer, e.g. `scroll-to TagInput` for a panel longer than the window. |
-| `key <gesture>` | Presses a key on the focused control, e.g. `key Space`, `key Ctrl+2`, `key Ctrl+Shift+F`. When the control has a matching key binding (`KeyBindings`), the step runs its command instead, because Avalonia runs bindings only for real input. Bindings of its parents are not run. |
+| `key <gesture>` | Presses a key on the focused control, e.g. `key Space`, `key Ctrl+2`, `key Ctrl+Shift+F`. When the control has a matching key binding (`KeyBindings`), the step runs its command instead, because Avalonia runs bindings only for real input. Bindings of its parents are not run. When Windows has taken the keyboard focus off the window (another one was activated), the control that had it gets it back first. |
 | `type <text>` | Types text into the focused control. |
+| `pointer down\|move\|up <control> <x> <y> [Ctrl\|Shift]` | Presses, moves or releases the left mouse button at that point from the control's top left corner, without moving the real pointer, e.g. a selection rectangle: `pointer down Scroller 6 30`, `pointer move Scroller 420 260`, `shot dragging`, `pointer up Scroller 420 260` (MFC-212). `pointer hover <control> <x> <y>` moves with no button down, e.g. to rest on a tile for its preview (MFC-496). |
 | `wait <duration>` | Waits, e.g. `wait 500ms`, `wait 2s`. |
 | `wait-for <condition> [timeout]` | Waits for `idle` (no pending jobs), `items <n>`, `visible <control>` or `hidden <control>` (by `x:Name` or type name), `dialog-visible <control>` (in the newest dialog, e.g. a confirmation opened from the settings window), `dialog`, `no-dialog`, `popup` or `no-popup`; default 30 s. |
 | `shot <name>` | Saves `<name>.png`. |
+| `notify <severity> <text> [\| <command> <button>]` | Raises a notification (`info`, `success`, `warning` or `error`), with an optional lasting button. All but `info` are kept in the notification history, e.g. `notify warning Import failed \| view.toggle-status-bar Show`. |
+| `hide-window`, `show-window` | Hides the main window as closing to the tray does (a script run has no tray icon), and shows it again. |
 | `seed-duplicates` | Gives the first four items two shared content hashes and groups them, so the library has two Open duplicate groups (E12-S05): the library information window shows them, and the Has duplicates filter keeps those four items. |
 | `nav <key or label>` | Picks a navigation entry by its key (or its label, e.g. a collection's name), as a click does, e.g. `nav duplicates` or `nav favorites` (E12-S05-T03). Fails for an unknown key. |
 | `seed-visual-duplicates` | Gives the first two images perceptual hashes two bits apart and checks them, so the library has a visual near-duplicate group (E12-S02) for the Duplicates view. |
 | `seed-custom-fields` | Creates the fields Event (choice), Rating, Source (text) and Distance (number, km) with values on the first four items, and a deleted field Remarks, for the Custom fields dialog (`start library.customFields`; E07-S06). One Source value isn't a number, so changing Source to Number doesn't fit. |
 | `seed-history <edits> <days> <file name>` | Gives the item that many title edits dated that many days ago, so the History tab has older pages and a shorter history period has entries to delete. |
 | `seed-runs differ\|agree\|staged <file name>` | Applies two completed describer runs to the item, as the analysis does (that otherwise needs the AI model), keeping the first as its previous run, so Details offers Compare AI runs (E08-S06). `differ` changes the title, description, objects and tags between the runs and gives the title a user edit; `agree` gives both runs the same results; `staged` is `differ` with the second run staged (E08-S06-T03). The item is marked Indexed, so it is in the review and New suggestions queues. Seed before selecting the item. |
+| `seed-analyzed <file name>` | Marks the item as indexed for search now, as an analysis does (that otherwise needs the AI model), so a raised frame limit can offer to analyze it again (MFC-1246). |
 | `seed-keyframes <file name>` | Samples the item's video or animation and stores its keyframes and their pictures, as the analysis does (keyframes otherwise need the AI model). The item's details must be reloaded to show them: select another item, then this one. |
 | `details-tab overview\|technical\|transcript\|history` | Opens that tab of the details panel for the shown item (the tab strip can't take the focus); fails when the tab isn't offered for the item, e.g. Transcript for an image (E06-S09-T06). |
 | `seed-transcript speech\|nospeech\|noaudio <file name>` | Stores what the transcript analyzer stores for the video: an English transcript of six lines, or the no-speech or no-audio result, as the analysis does (that otherwise needs FFmpeg and a Whisper model; E06-S09-T06). Reload the details (select another item, then this one) to show the Transcript tab. |
@@ -353,6 +359,22 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `allow-error <logger>` | Errors logged by that logger (its full type name) no longer fail the run, e.g. the integrity check's report of the damage. |
 
 `tools/ui-smoke/sample.smoke` covers browsing, the details panel, an animated GIF and WebP, and a video; `tools/ui-smoke/keyframe-strip.smoke` the keyframe strip and the fallback (it opens the sample video in the default app); `tools/ui-smoke/library-maintenance.smoke` the regenerate thumbnails dialog, the integrity report and a backup restore; `tools/ui-smoke/offline-items.smoke` offline items in the grid, the list and the details panel, and a reconnected drive; `tools/ui-smoke/activity-log.smoke` the activity log window in both themes, with keyboard filtering. Write a short script of your own for the screen you changed, keep screenshots to the few that show it, and view them scaled down.
+
+### Windows notifications
+
+Windows shows notifications only for an app it knows, so a Debug build registers a test identity of its own, "Media File Classifier (dev)" (D1352):
+
+```powershell
+$app = 'src/MediaFileClassifier.Desktop/bin/Debug/net10.0-windows10.0.22000.0/MediaFileClassifier.Desktop.exe'
+& $app --windows-notifications test --data-dir D:\Throwaway    # sends a sample after 8 seconds; a click opens the app on that folder
+& $app --windows-notifications --data-dir D:\Throwaway         # the app sends its own
+& $app --windows-notifications demo --data-dir D:\Throwaway    # every 15 seconds a made-up result, then a made-up problem
+& $app --windows-notifications remove                          # removes the shortcut, the registration and the notifications
+```
+
+- Always give `--data-dir`: without it a click opens your own settings.
+- With `demo`, put the window in front, behind another one or in the tray to see where each kind appears (E15-S03-T02). Results made while the window is hidden only go into the history.
+- Use a PowerShell opened from the Start menu. Below a packaged app, such as the Claude desktop app, the registry and new AppData folders are private to that app, and Windows doesn't find the registration (MFC-1243).
 
 ## Pull requests
 

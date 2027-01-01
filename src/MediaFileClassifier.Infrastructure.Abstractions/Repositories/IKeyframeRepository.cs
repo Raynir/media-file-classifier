@@ -28,4 +28,11 @@ public interface IKeyframeRepository
     /// <returns>A task that completes when the keyframes are written.</returns>
     /// <exception cref="ArgumentException">A keyframe belongs to another item, or two have the same index.</exception>
     Task ReplaceAsync(Id<MediaItem> itemId, IReadOnlyList<Keyframe> keyframes, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets every item with keyframes whose search index or text recognition has run, with its number of keyframes.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The items.</returns>
+    Task<IReadOnlyList<AnalyzedKeyframes>> GetAnalyzedAsync(CancellationToken cancellationToken = default);
 }

@@ -73,6 +73,7 @@ public sealed partial class LibraryBackupRunner(
     private CancellationTokenSource? cancellation;
     private Task running = Task.CompletedTask;
     private readonly TimeProvider clock = clock ?? TimeProvider.System;
+    private long startedAt;
 
     // The failures of automatic backups already told in this app session; a success of the library takes them out.
     private readonly HashSet<(Id<Library> Library, BackUpLibraryFailure Failure)> told = [];
@@ -230,6 +231,7 @@ public sealed partial class LibraryBackupRunner(
         Fraction = null;
         Backup = null;
         MissingBytes = null;
+        startedAt = clock.GetTimestamp();
         State = BackupRunState.Running;
         cancellation = new CancellationTokenSource();
         RaiseChanged();
@@ -382,11 +384,7 @@ public sealed partial class LibraryBackupRunner(
         }
 
         RaiseChanged();
-        if (IsDialogOpen)
-        {
-            return;
-        }
-
+        // With the dialog open the result is only kept in the history (D1345).
         if (IsAutomatic && state == BackupRunState.Done)
         {
             // Silent, but an earlier "couldn't back up" isn't true any more.
@@ -401,9 +399,9 @@ public sealed partial class LibraryBackupRunner(
             notifications.Notify(new Notification(
                 localizer.Format("Backup_Done_Toast", LibraryName),
                 NotificationSeverity.Success,
-                new NotificationAction(localizer.Get("Backup_ShowInFolder"), RevealAsync),
+                NotificationAction.ShowFile(localizer.Get("Backup_ShowInFolder"), Backup!.Path),
                 KeyFor(library),
-                AlwaysShow: true));
+                AlwaysShow: true) { Kept = true, Library = NotificationLibrary.From(library), IsSeen = IsDialogOpen, Title = localizer.Get("SystemNotification_BackupDone"), Duration = clock.GetElapsedTime(startedAt) });
         }
         else if (state == BackupRunState.Failed)
         {
@@ -443,7 +441,7 @@ public sealed partial class LibraryBackupRunner(
     // Each library has its own toast, so a backup of one doesn't take back what was said about another.
     private static string KeyFor(IOpenLibrary? about) => about is null ? ToastKey : $"{ToastKey}.{about.Library.Id}";
 
-    private Attempt LastAttempt() => new(library?.Library.Id, KeyFor(library), LibraryName, Folder, IncludeThumbnails, IsAutomatic);
+    private Attempt LastAttempt() => new(library?.Library.Id, KeyFor(library), LibraryName, Folder, IncludeThumbnails, IsAutomatic, NotificationLibrary.From(library));
 
     // Try again repeats the backup the toast is about, though another may have run since.
     private void NotifyFailed(string reason, Attempt attempt) => notifications.Notify(new Notification(
@@ -451,7 +449,7 @@ public sealed partial class LibraryBackupRunner(
         NotificationSeverity.Warning,
         new NotificationAction(localizer.Get("Backup_TryAgain"), () => RetryAsync(attempt)),
         attempt.Key,
-        Sticky: true));
+        Sticky: true) { Library = attempt.About, IsSeen = IsDialogOpen, Title = localizer.Get("SystemNotification_BackupFailed"), Details = reason });
 
     private void OnBlockerChanged(object? sender, EventArgs e) => post(RaiseChanged);
 
@@ -479,7 +477,14 @@ public sealed partial class LibraryBackupRunner(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't show the backup in its folder")]
     private static partial void LogRevealFailed(ILogger logger, Exception exception);
 
-    private sealed record Attempt(Id<Library>? Library, string Key, string Name, string Folder, bool IncludeThumbnails, bool IsAutomatic);
+    private sealed record Attempt(
+        Id<Library>? Library,
+        string Key,
+        string Name,
+        string Folder,
+        bool IncludeThumbnails,
+        bool IsAutomatic,
+        NotificationLibrary? About);
 
     // Reports come on a background thread, many per second: only a new stage or a new percent is posted on.
     private sealed class ProgressPosts(LibraryBackupRunner owner, CancellationTokenSource source) : IProgress<LibraryBackupProgress>

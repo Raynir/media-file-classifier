@@ -470,7 +470,7 @@ public sealed class ExportMetadataViewModelTests
 
         Assert.Equal(ExportRunState.Idle, bed.Runner.State);
         Assert.True((await bed.OpenAsync()).IsOptions);
-        Assert.Empty(bed.Notifications.Sent);
+        Assert.True(Assert.Single(bed.Notifications.Sent).IsSeen);
     }
 
     [Fact]

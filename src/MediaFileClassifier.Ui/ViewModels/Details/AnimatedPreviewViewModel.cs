@@ -47,6 +47,11 @@ public sealed partial class AnimatedPreviewViewModel : ViewModelBase, IDisposabl
     public int FrameCount => timeline.FrameCount;
 
     /// <summary>
+    /// Gets how long one loop takes.
+    /// </summary>
+    public TimeSpan LoopDuration => timeline.Duration;
+
+    /// <summary>
     /// Gets a value indicating whether the animation is playing.
     /// </summary>
     [ObservableProperty]

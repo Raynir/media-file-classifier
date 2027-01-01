@@ -22,6 +22,9 @@ public sealed class NavigationCommands(IServiceProvider services, Localizer loca
     /// <summary>Command ID: open the New suggestions queue (E08-S06-T04), which the staged-results notification runs.</summary>
     public const string ShowNewSuggestions = "library.show-new-suggestions";
 
+    /// <summary>Command ID: open the dashboard (E15-S05-T01).</summary>
+    public const string ShowDashboard = "view.dashboard";
+
     /// <inheritdoc />
     public void Register(CommandRegistry registry)
     {
@@ -37,12 +40,18 @@ public sealed class NavigationCommands(IServiceProvider services, Localizer loca
             IconKey = "Icon.Provenance.NewSuggestion",
             WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
         });
+        var dashboard = registry.Add(new AppCommand(ShowDashboard, CommandGroups.View, 155, "Command_ShowDashboard", () => SelectEntry(LibraryNavigation.DashboardKey))
+        {
+            IconKey = "Icon.Dashboard",
+            WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
+        });
         if (session is not null)
         {
             session.CurrentChanged += (_, _) => UiDispatch.Post(() =>
             {
                 command.Refresh();
                 suggestions.Refresh();
+                dashboard.Refresh();
             });
         }
     }

@@ -2,10 +2,13 @@ using System.Reflection;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Tests.DataAccess;
 using MediaFileClassifier.Infrastructure.Tests.Search;
+using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
 using MediaFileClassifier.UseCases.Browsing;
@@ -219,6 +222,83 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
         Assert.Empty(sender.Queued);
     }
 
+    [Theory]
+    [InlineData(null, 16 + 16 + 12 + 1)]
+    [InlineData(4, 4 + 4 + 4 + 1)]
+    [InlineData(256, 256 + 256 + 12 + 1)]
+    public async Task Videos_CountTheFramesOfTheChosenLimit_AndNoneIsLong(int? limit, int expected)
+    {
+        await AddVideosAsync();
+        var settings = Limit(limit);
+
+        var items = await ResolveAsync(AnalysisScope.Pending, settings);
+
+        Assert.Equal(expected, items.VideoFrames);
+        Assert.Empty(items.LongVideos);
+    }
+
+    [Fact]
+    public async Task Videos_WithoutALimit_CountEveryFrame_AndTheLongOnesAreNamed_LongestFirst()
+    {
+        var (hour, edge, _, _) = await AddVideosAsync();
+
+        var items = await ResolveAsync(AnalysisScope.Pending, Limit(KeyframeSettings.NoVideoFrameLimit));
+
+        Assert.Equal(720 + 257 + 12 + 1, items.VideoFrames);
+        Assert.Equal([(hour.Id, 720), (edge.Id, 257)], items.LongVideos.Select(video => (video.ItemId, video.Frames)));
+        Assert.Equal((hour.FileName, TimeSpan.FromHours(1)), (items.LongVideos[0].FileName, items.LongVideos[0].Duration));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnalyzeScope_ReduceLongVideos_LimitsOnlyTheLongOnes(bool reduce)
+    {
+        var (hour, edge, _, _) = await AddVideosAsync();
+        var sender = new ScopeSender(bed, view, Limit(KeyframeSettings.NoVideoFrameLimit));
+
+        await sender.Send(new AnalyzeScopeCommand(AnalysisScope.Pending) { ReduceLongVideos = reduce }, Token);
+
+        var queued = Assert.Single(sender.Queued);
+        Assert.Equal(4, queued.ItemIds.Count);
+        if (reduce)
+        {
+            Assert.Equal(new Dictionary<Id<MediaItem>, int> { [hour.Id] = 16, [edge.Id] = 16 }, queued.ItemMaxFrames);
+        }
+        else
+        {
+            Assert.Null(queued.ItemMaxFrames);
+        }
+    }
+
+    private static InMemorySettingsStore Limit(int? value)
+    {
+        var settings = new InMemorySettingsStore();
+        if (value is { } limit)
+        {
+            settings.SetValue(KeyframeSettings.MaxVideoFrames, limit);
+        }
+
+        return settings;
+    }
+
+    // An hour, just past 256 frames, a minute, and one whose duration is unknown.
+    private async Task<(MediaItem Hour, MediaItem Edge, MediaItem Minute, MediaItem Unknown)> AddVideosAsync()
+    {
+        var minute = await AddVideoAsync(1, TimeSpan.FromMinutes(1));
+        var edge = await AddVideoAsync(2, TimeSpan.FromSeconds(257 * 5));
+        var hour = await AddVideoAsync(3, TimeSpan.FromHours(1));
+        return (hour, edge, minute, await AddAsync(4, MediaItemStatus.Pending, MediaType.Video));
+    }
+
+    private async Task<MediaItem> AddVideoAsync(int number, TimeSpan duration)
+    {
+        var item = await AddAsync(number, MediaItemStatus.Pending, MediaType.Video);
+        await bed.Library.Library.Items.ReplaceTechnicalMetadataAsync(
+            new TechnicalMetadata { ItemId = item.Id, ExtractedAt = LibraryTestBed.Start, Duration = duration }, Token);
+        return item;
+    }
+
     private async Task<MediaItem> AddAsync(int number, MediaItemStatus status, MediaType type = MediaType.Image, string? subfolder = null)
     {
         var item = Make(number, status, type, subfolder);
@@ -246,8 +326,8 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
         return item;
     }
 
-    private async Task<AnalysisScopeItems> ResolveAsync(AnalysisScope scope) =>
-        await new ResolveAnalysisScopeQueryHandler(bed.Session, view) { PageSize = PageSize }.Handle(new ResolveAnalysisScopeQuery(scope), Token);
+    private async Task<AnalysisScopeItems> ResolveAsync(AnalysisScope scope, ISettingsStore? settings = null) =>
+        await new ResolveAnalysisScopeQueryHandler(bed.Session, view, settings: settings) { PageSize = PageSize }.Handle(new ResolveAnalysisScopeQuery(scope), Token);
 
     private async Task<List<MediaItem>> AddManyAsync(int count, MediaItemStatus status)
     {
@@ -363,7 +443,7 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
         {
             // A fixed list, in the order shown, as the search keeps its hits for the length of a search.
             var page = shown is null
-                ? await bed.Library.Library.Items.GetIdsAsync(offset, limit, newest, cancellationToken)
+                ? await bed.Library.Library.Items.GetIdsAsync(MediaItemFilter.All, offset, limit, newest, cancellationToken)
                 : [.. shown.Skip(offset).Take(limit)];
             if (AfterIdPage is { } after)
             {
@@ -376,7 +456,7 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
         public Task<IReadOnlySet<Id<MediaItem>>> GetExistingIdsAsync(IReadOnlyCollection<Id<MediaItem>> ids, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 
-    private sealed class ScopeSender(SearchTestBed bed, ViewSource view) : ISender
+    private sealed class ScopeSender(SearchTestBed bed, ViewSource view, ISettingsStore? settings = null) : ISender
     {
         public List<AnalyzeItemsCommand> Queued { get; } = [];
 
@@ -384,7 +464,7 @@ public sealed class AnalyzeScopeTests : IAsyncLifetime
         {
             object? response = request switch
             {
-                ResolveAnalysisScopeQuery query => await new ResolveAnalysisScopeQueryHandler(bed.Session, view) { PageSize = PageSize }.Handle(query, cancellationToken),
+                ResolveAnalysisScopeQuery query => await new ResolveAnalysisScopeQueryHandler(bed.Session, view, settings: settings) { PageSize = PageSize }.Handle(query, cancellationToken),
                 AnalyzeScopeCommand command => await new AnalyzeScopeCommandHandler(this).Handle(command, cancellationToken),
                 AnalyzeItemsCommand command => Record(command),
                 _ => throw new NotSupportedException(request.GetType().Name),

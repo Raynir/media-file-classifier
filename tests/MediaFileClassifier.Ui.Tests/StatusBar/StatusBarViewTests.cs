@@ -76,7 +76,8 @@ public sealed class StatusBarViewTests
 
     private static IEnumerable<Button> Segments(Window window)
         => window.GetVisualDescendants().OfType<Button>()
-            .Where(button => button.Classes.Contains("StatusSegment") && button.IsEffectivelyVisible)
+            // Without the notification bell, which is always there (E15-S02).
+            .Where(button => button.Classes.Contains("StatusSegment") && button.IsEffectivelyVisible && button.Name != "Bell")
             .OrderBy(button => button.TranslatePoint(default, window)!.Value.X);
 
     private static string? Text(Button button) => button.GetVisualDescendants().OfType<TextBlock>().First().Text;
@@ -86,6 +87,7 @@ public sealed class StatusBarViewTests
         var segments = new TestSegments();
         using var services = new ServiceCollection()
             .AddSingleton<IAppPaths>(new FakeAppPaths())
+            .AddSingleton<Infrastructure.Abstractions.Notifications.INotificationHistoryStore>(new MediaFileClassifier.Testing.Notifications.InMemoryNotificationHistoryStore())
             .AddSingleton<IFolderLauncher>(new FakeFolderLauncher())
             .AddSingleton<ICapabilityGate>(new FakeCapabilityGate())
             .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Platform.IPlatformServices>(new FakePlatformServices())

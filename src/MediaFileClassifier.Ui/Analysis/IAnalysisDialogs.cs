@@ -30,4 +30,11 @@ public interface IAnalysisDialogs
     /// <param name="message">The message.</param>
     /// <returns>A task that completes when the user closes the notice.</returns>
     Task ShowAsync(string message);
+
+    /// <summary>
+    /// Asks before an analysis that includes long videos (D1386).
+    /// </summary>
+    /// <param name="prompt">The words of the question.</param>
+    /// <returns>The answer.</returns>
+    Task<LongVideoAnswer> ConfirmLongVideosAsync(LongVideoPrompt prompt);
 }

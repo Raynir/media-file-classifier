@@ -4,6 +4,50 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+## 1.11.0 — 2027-01-01
+
+### Added
+
+- **Command palette** (E13-S09): Ctrl+K, or View ▸ Command palette, finds any command by name and runs it. It lists recently used commands first, opens the collections list as a second step, and shows why a command is unavailable.
+- Dashboard (MFC-216), the first entry of the navigation panel and in the View menu: tiles for the library's items, how many are indexed, the size of the media files and of the library's own data, and under Needs attention the unavailable AI providers, offline folders, failed and missing items, items to review or with new suggestions, duplicates and outdated analysis; a chart of photos and videos by year or month; and the newest activity. Each opens its list, and Check now, Retry and Analyze act from the page. Results opened from it have "‹ Dashboard" to go back. Settings ▸ General ▸ Open the dashboard on startup; off by default.
+- External player (MFC-211): Settings ▸ General ▸ Video player picks the Windows default app, VLC, mpv, MPC-HC or a custom program. "Open in player" (Ctrl+Alt+O, also in the Item menu, context menu and full-screen viewer) opens a video at the moment you're looking at.
+- Settings ▸ Processing ▸ Most frames per video (MFC-1240): 4 to 256, or No limit; 16 by default. Long videos are warned about, and an analysis you start that would read more than 256 frames of a video asks first and offers 16 for this time (MFC-1246).
+- After the frame limit is raised, Settings shows how many analysed videos may get more frames and can analyse their search index and text again (MFC-1246).
+- Notification history (MFC-213): results of background work, every warning and error, and update news are kept for 30 days, at most 200 per library and 200 for the app, also while informational notifications are off. They are stored in the app data folder, not in the library. A bell at the right end of the status bar counts the unread ones; it, View ▸ Notifications or Ctrl+Shift+N opens a panel with their buttons, removing, and Clear all with Undo.
+- Keep processing in the system tray (MFC-195): closing the window while work remains asks whether to keep running, quit or stay. A hidden app has an icon in the notification area with its progress, Open, Pause or Resume, and Quit, and starting the app again brings its window back.
+- Settings ▸ General ▸ When I close the window: Ask, Quit, Keep running while work remains, or Always keep running. It replaces "Ask before quitting while processing", whose off value becomes Quit (MFC-610).
+- Windows notifications (MFC-214): while the app isn't in front, results of work that took 10 seconds or longer appear in Windows, and warnings and errors appear there and stay in the app. A click brings the app to the front or starts it, opens the notification's library and its view, and marks it as read. Needs the installed app; Settings ▸ General ▸ Show Windows notifications turns them off.
+- Quit when the work is done (MFC-612), in Settings ▸ General and in the tray icon's menu, off by default: a hidden app quits once nothing has been left to do for 30 seconds. Downloads, library maintenance and bulk actions hold it back too. Windows then says "All work is done" with the totals, and the first time the app is hidden it says where to find it.
+- "Library updated" offers Show imported items when a quick sync found new files (MFC-854).
+- The app has an icon of its own, a provisional one until the icon set is designed (MFC-609).
+- Full-screen viewer (MFC-209): double-click an item, or press F11, to see a picture, video or animation over the whole screen; F11 switches between the screen and the app window, and Esc leaves. A double-click no longer only shows the details preview; Enter still does. The arrows go through the results, or the selected items, in their order, with the position shown; the metadata can be shown beside the item. A slideshow (S) goes through them with 3 to 30 seconds per picture and videos to their end, pauses while the window is minimized or in the tray, and keeps the screen on while it runs, as a playing video does (MFC-484, MFC-487, MFC-490).
+- Select items by dragging a rectangle from empty space in the grid or the list (MFC-212): Ctrl or Shift adds to the selection, Esc cancels, and the view scrolls at its edges.
+- Figures for the coming dashboard (MFC-216): the size of the media files by media type, and the number of items by year or month, which match the Date filter.
+- Rest the pointer on a tile in the grid and it plays, without sound (MFC-210): a video shows its keyframes one after another (up to 16 of them; the video needs to be analyzed first), and an animated image plays unless it would take more than 64 MB of memory. **Play previews on hover** in Settings > Appearance turns this off. While Windows' animation effects are off, nothing plays and the full-screen viewer doesn't fade.
+
+### Changed
+
+- The keyframe strip and the video timeline stay usable with a thousand keyframes: the strip builds and loads only the frames on screen and is one Tab stop (arrow keys, Home and End move), and timeline markers closer than 6 px are drawn as one. The processing page shows how far a long video's frames are read (MFC-1246).
+- Pages that take the browser's place, and the links that open the browser with a filter, share one implementation each. Nothing visible changes; prepares the dashboard (MFC-1242).
+- A click on empty space in the browser deselects when the button is released, not when it is pressed (MFC-212).
+- Rows of the browser's list touch, without the gap between them (MFC-212).
+- Analysing a video keeps at most 80 MB of its frames in memory. A video with more has them in a temporary file, deleted afterwards. Prepares the choice of more frames per video (MFC-1244).
+- The time estimate before a large analysis includes the time to read the frames of videos, 0.3 s each, so it is longer than before for libraries with videos (MFC-1245).
+- Analysing a very long video stops with an error before its temporary file leaves less than 1 GB free on the drive, instead of filling it (MFC-1245).
+- Reading a damaged video that claims a far too long duration stops after 20 positions in a row without a frame; the frames read so far are used (MFC-1245).
+
+### Fixed
+
+- "Looking for duplicates in the background..." on the Duplicates page now goes away when the run ends, is cancelled or fails (MFC-1252).
+- The Outdated analysis filter also finds the videos that can be transcribed since speech recognition became available, as re-analysis does.
+- Cancelling "Find duplicates now", or closing the library meanwhile, no longer waits for up to 200 videos to be compared, which could take half a minute or more when the videos have many keyframes (MFC-1251).
+- Rotated videos, such as many portrait phone videos, showed no picture in the details preview. They play upright now, there and in the full-screen viewer (MFC-484).
+- Starting the app again, or quitting one of two open copies, no longer installs a downloaded update while another copy runs, which closed that copy. The update waits for the last copy to quit or a later start, and Restart now says so (MFC-1249).
+- Scrolling to the focused row and dropping items between rows in the list view counted rows closer together than they were drawn (MFC-212).
+- Large bulk edits no longer let the database log file (`library.db-wal`) grow to several GB: it is emptied past 128 MB. A single very large change can still take it further until it is saved (MFC-1236).
+- Closing the app while an import is being undone could leave it open, with processing stopped, when the undo ended just before the window closed (MFC-1241).
+- Shift+click ranges, Select all and rectangle selection could pick items outside the shown folder, collection, Favorites or Recently imported when sorted by Date imported without filters, so that Remove and other bulk commands acted on them. Excluded items and the hidden RAW file of a pair could be picked the same way, also in the whole library (MFC-1247).
+
 ## 1.10.0 — 2026-12-29
 
 ### Added

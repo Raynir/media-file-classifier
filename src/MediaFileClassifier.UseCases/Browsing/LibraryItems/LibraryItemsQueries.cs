@@ -33,7 +33,8 @@ public sealed record GetLibraryItemPositionQuery(Id<MediaItem> ItemId, MediaItem
 /// <param name="Offset">Number of IDs to skip, counted from <paramref name="Newest"/> when it's given.</param>
 /// <param name="Limit">Maximum number of IDs.</param>
 /// <param name="Newest">If given, only this item and older ones.</param>
-public sealed record GetLibraryItemIdsQuery(int Offset, int Limit, Id<MediaItem>? Newest) : IRequest<IReadOnlyList<Id<MediaItem>>>;
+/// <param name="Filter">The items to read.</param>
+public sealed record GetLibraryItemIdsQuery(int Offset, int Limit, Id<MediaItem>? Newest, MediaItemFilter Filter) : IRequest<IReadOnlyList<Id<MediaItem>>>;
 
 /// <summary>
 /// Finds which of the given items still exist (E14-S03).
@@ -81,7 +82,7 @@ public sealed class LibraryItemsQueryHandlers(ILibrarySession session)
     /// <inheritdoc />
     public Task<IReadOnlyList<Id<MediaItem>>> Handle(GetLibraryItemIdsQuery request, CancellationToken cancellationToken) =>
         session.Current is { } library
-            ? library.Items.GetIdsAsync(request.Offset, request.Limit, request.Newest, cancellationToken)
+            ? library.Items.GetIdsAsync(request.Filter, request.Offset, request.Limit, request.Newest, cancellationToken)
             : Task.FromResult<IReadOnlyList<Id<MediaItem>>>([]);
 
     /// <inheritdoc />

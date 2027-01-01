@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
@@ -10,6 +11,7 @@ using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.CustomFields;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
@@ -51,13 +53,14 @@ public enum ReviewDecision
 /// Single-item review (E08-S02, D627 to D629): one item at a time from the review queue with a large preview, the AI
 /// result pane and the action bar, with Accept, Edit, Skip, Re-analyze, Reject and Undo.
 /// </summary>
-public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
+public sealed partial class SingleReviewViewModel : ViewModelBase, IBrowserPage, IDisposable
 {
     /// <summary>
     /// The number of upcoming items that are prepared (D021, E08-S02-T04).
     /// </summary>
     internal const int PreparedAhead = 3;
 
+    private readonly LongVideoQuestion? longVideos;
     private readonly ISender sender;
     private readonly PreviewLoader previews;
     private readonly Localizer localizer;
@@ -85,6 +88,7 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
     /// <param name="logger">Logs what could not be loaded.</param>
     /// <param name="commands">The command registry, refreshed as the state changes so the shortcuts follow it, or <see langword="null"/>.</param>
     /// <param name="settings">Remembers whether the "My fields" section is open.</param>
+    /// <param name="longVideos">Asks about long videos before a re-analysis.</param>
     public SingleReviewViewModel(
         ISender sender,
         PreviewLoader previews,
@@ -94,7 +98,8 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         KeyframeStripViewModel? strip = null,
         ILogger<SingleReviewViewModel>? logger = null,
         CommandRegistry? commands = null,
-        ISettingsService? settings = null)
+        ISettingsService? settings = null,
+        LongVideoQuestion? longVideos = null)
     {
         ArgumentNullException.ThrowIfNull(localizer);
 
@@ -102,6 +107,7 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         this.previews = previews;
         this.localizer = localizer;
         this.guard = guard;
+        this.longVideos = longVideos;
         this.logger = logger ?? (ILogger)NullLogger.Instance;
         Video = video;
         Strip = strip;
@@ -388,6 +394,9 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
     /// </summary>
     public ReviewQueuePosition? CurrentPosition => cursor >= 0 && cursor < history.Count ? history[cursor].Position : null;
 
+    /// <inheritdoc />
+    public bool AsksBeforeLeaving => true;
+
     /// <summary>
     /// Leaves Single review without asking (the caller has asked), and lets go of what was prepared.
     /// </summary>
@@ -410,6 +419,9 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         guardRegistration?.Dispose();
         guardRegistration = null;
     }
+
+    /// <inheritdoc />
+    Task<bool> IBrowserPage.ConfirmLeaveAsync() => ConfirmLeaveItemAsync();
 
     /// <summary>
     /// Asks what to do with staged edits, when there are any (D407).
@@ -586,7 +598,13 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         ActionError = null;
         try
         {
-            var result = await sender.Send(new ReanalyzeItemsCommand([item.Id]));
+            var answer = longVideos is null ? null : await longVideos.AskForItemsAsync([item.Id]);
+            if (answer is { Confirmed: false })
+            {
+                return;
+            }
+
+            var result = await sender.Send(new ReanalyzeItemsCommand([item.Id]) { ReduceLongVideos = answer?.Reduce ?? false });
             if (result.JobId is null)
             {
                 ActionError = localizer.Get("Single_SaveFailed");

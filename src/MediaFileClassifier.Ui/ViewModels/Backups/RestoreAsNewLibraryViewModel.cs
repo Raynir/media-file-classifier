@@ -61,6 +61,7 @@ public enum RestoreAsNewState
 /// <param name="post">Runs progress on the UI thread.</param>
 /// <param name="logger">The log.</param>
 /// <param name="setup">The setup wizard, which a restored library ends.</param>
+/// <param name="clock">Times the work, or <see langword="null"/> for the system clock.</param>
 public sealed partial class RestoreAsNewLibraryViewModel(
     ISender sender,
     ILibrarySession session,
@@ -76,13 +77,15 @@ public sealed partial class RestoreAsNewLibraryViewModel(
     LibrarySwitchNotices? notices = null,
     Action<Action>? post = null,
     ILogger<RestoreAsNewLibraryViewModel>? logger = null,
-    SetupWizardHost? setup = null) : ViewModelBase
+    SetupWizardHost? setup = null,
+    TimeProvider? clock = null) : ViewModelBase
 {
     private const string ToastKey = "restore";
 
     private readonly LibraryLocationFieldsViewModel fields = new(sender, platform, locations, localizer);
     private readonly Action<Action> post = post ?? (action => UiDispatch.Post(action));
     private readonly ILogger log = logger ?? NullLogger<RestoreAsNewLibraryViewModel>.Instance;
+    private readonly TimeProvider clock = clock ?? TimeProvider.System;
     private CancellationTokenSource? cancellation;
     private string backupPath = string.Empty;
     private string libraryName = string.Empty;
@@ -387,6 +390,7 @@ public sealed partial class RestoreAsNewLibraryViewModel(
 
         stage = RestoreLibraryStage.Unpacking;
         fraction = null;
+        var startedAt = this.clock.GetTimestamp();
         State = RestoreAsNewState.Running;
         RaiseProgress();
         using var source = new CancellationTokenSource();
@@ -400,7 +404,7 @@ public sealed partial class RestoreAsNewLibraryViewModel(
             {
                 EndSetupWizard();
                 notices?.Opened(result.Left, null);
-                notifications.Notify(new Notification(localizer.Format("RestoreNew_Done_Toast", name), NotificationSeverity.Success, Key: ToastKey, AlwaysShow: true));
+                notifications.Notify(new Notification(localizer.Format("RestoreNew_Done_Toast", name), NotificationSeverity.Success, Key: ToastKey, AlwaysShow: true) { Kept = true, Duration = this.clock.GetElapsedTime(startedAt) });
                 State = RestoreAsNewState.Form;
                 Close();
             }

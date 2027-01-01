@@ -302,7 +302,13 @@ public sealed partial class ReviewGridViewModel
         {
             if (action == ReviewUndoAction.Reanalyze)
             {
-                var result = await sender.Send(new ReanalyzeItemsCommand(ids), cancellation.Token);
+                var answer = longVideos is null ? null : await longVideos.AskForItemsAsync(ids);
+                if (answer is { Confirmed: false })
+                {
+                    return;
+                }
+
+                var result = await sender.Send(new ReanalyzeItemsCommand(ids) { ReduceLongVideos = answer?.Reduce ?? false }, cancellation.Token);
                 if (result.JobId is null)
                 {
                     ActionError = localizer.Get("Single_SaveFailed");

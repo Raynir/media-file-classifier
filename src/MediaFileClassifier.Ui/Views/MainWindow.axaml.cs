@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Shortcuts;
+using MediaFileClassifier.Ui.ViewModels;
 
 namespace MediaFileClassifier.Ui.Views;
 
@@ -17,6 +19,9 @@ public partial class MainWindow : Window
     private PixelPoint normalPosition;
     private Size normalSize;
     private bool isPlacementRestored;
+    private ShellRegions? regions;
+    private WindowState stateBeforeFullScreen;
+    private bool isFullScreen;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MainWindow"/> class. Used by the XAML designer only.
@@ -49,6 +54,7 @@ public partial class MainWindow : Window
             layoutStore.Flush();
         };
         quitGuard.Attach(this);
+        DataContextChanged += (_, _) => FollowViewer();
     }
 
     /// <inheritdoc />
@@ -59,6 +65,59 @@ public partial class MainWindow : Window
         {
             RememberPlacement();
         }
+    }
+
+    // The full-screen viewer asks for the whole screen (E14-S08); leaving puts the window back as it was.
+    private void FollowViewer()
+    {
+        if (regions is not null)
+        {
+            regions.PropertyChanged -= OnRegionsChanged;
+        }
+
+        regions = (DataContext as MainWindowViewModel)?.Regions;
+        if (regions is not null)
+        {
+            regions.PropertyChanged += OnRegionsChanged;
+        }
+    }
+
+    private void OnRegionsChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ShellRegions.IsViewerFullScreen))
+        {
+            SetFullScreen(regions!.IsViewerFullScreen);
+        }
+    }
+
+    private void SetFullScreen(bool fullScreen)
+    {
+        if (fullScreen == isFullScreen)
+        {
+            return;
+        }
+
+        if (fullScreen)
+        {
+            stateBeforeFullScreen = WindowState;
+            isFullScreen = true;
+            WindowState = WindowState.FullScreen;
+            return;
+        }
+
+        // Still set while the state changes, so the screen-sized bounds are never remembered as the window's own.
+        var position = normalPosition;
+        var size = normalSize;
+        WindowState = stateBeforeFullScreen;
+        if (stateBeforeFullScreen == WindowState.Normal)
+        {
+            Position = position;
+            Width = size.Width;
+            Height = size.Height;
+        }
+
+        isFullScreen = false;
+        RememberPlacement();
     }
 
     private void RestorePlacement(WindowPlacement? placement)
@@ -114,7 +173,7 @@ public partial class MainWindow : Window
 
     private void RememberPlacement()
     {
-        if (layoutStore is null || !isPlacementRestored)
+        if (layoutStore is null || !isPlacementRestored || isFullScreen)
         {
             return;
         }

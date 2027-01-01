@@ -115,6 +115,16 @@ public sealed class ImportMetadataViewModelTests
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task Finished_WithTheDialogOpen_IsAlreadySeen() => TestApp.RunAsync(async () =>
+    {
+        using var dialog = await bed.StartAsync();
+
+        bed.Finish(new PackageImportOutcome(Package, new PackageImportResult(Guid.NewGuid(), 5, 0, 1, 0)));
+
+        Assert.True(Assert.Single(bed.Notifications.Sent).IsSeen);
+    });
+
     [Theory]
     [InlineData(0, 0, NotificationSeverity.Success, false)]
     [InlineData(2, 0, NotificationSeverity.Warning, true)]

@@ -27,7 +27,7 @@
   <Panel>
     <c:VideoSurface Source="{Binding Frames}" />
 
-    <Border Classes="PreviewOverlay"
+    <Border Classes="PreviewOverlay PlayerFailure"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
             Padding="{DynamicResource Padding.Panel}"

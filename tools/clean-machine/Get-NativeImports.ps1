@@ -88,4 +88,6 @@ $summary = $rows | Where-Object Kind -ne 'system' | Group-Object Import | ForEac
 if ($summary) { Write-Host "Imports the build doesn't carry (not Windows system DLLs):`n  $($summary -join "`n  ")" } else { Write-Host 'Every import is in the build or is a Windows system DLL.' }
 
 # Rows the caller can use: returned as output objects only when dot-sourced is not needed; exit status for scripts.
-if ($rows | Where-Object { $_.Kind -in 'unknown', 'unreadable' -or ($_.Kind -eq 'MISSING' -and $_.Library -ne 'onnxruntime.dll' -and $_.Library -ne 'onnxruntime_providers_shared.dll') }) { exit 2 }
+# The Visual C++ runtime is a known prerequisite of ONNX Runtime and the Whisper libraries: Setup installs it (MFC-863).
+$needsRuntime = '^(onnxruntime(_providers_shared)?|runtimes[\\/][^\\/]+[\\/](ggml(-\w+)?-)?whisper)\.dll$'
+if ($rows | Where-Object { $_.Kind -in 'unknown', 'unreadable' -or ($_.Kind -eq 'MISSING' -and $_.Library -notmatch $needsRuntime) }) { exit 2 }

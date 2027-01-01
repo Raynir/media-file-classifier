@@ -214,6 +214,27 @@ public sealed class ThumbnailGridTests
     });
 
     [Fact]
+    public Task DoubleClick_ShowsTheItemFullScreen_AndEnterStillOpensTheDetails() => TestApp.RunAsync(() =>
+    {
+        var opener = new FakeItemOpener();
+        var (grid, _, source, _) = Create(Count, opener: opener);
+        var (window, view) = Show(grid);
+        var tile = view.GetVisualDescendants().OfType<Control>().First(control => ReferenceEquals(control.DataContext, grid.Rows[0].Tiles[3]));
+        var point = tile.TranslatePoint(new Point(tile.Bounds.Width / 2, tile.Bounds.Height / 2), window)!.Value;
+        for (var click = 0; click < 2; click++)
+        {
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+        }
+
+        grid.OpenAsync(null).GetAwaiter().GetResult();
+
+        Assert.Equal([source.Ids[3]], opener.Viewed);
+        Assert.Equal([source.Ids[3]], opener.Opened);
+        window.Close();
+    });
+
+    [Fact]
     public Task PreviousAndNext_FollowTheResultOrder_AndTheGridTakesTheFocusBack() => TestApp.RunAsync(() =>
     {
         var (grid, _, _, _) = Create(Count);

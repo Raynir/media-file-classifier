@@ -290,6 +290,29 @@ public sealed class VisualDuplicateDetectorTests : IAsyncLifetime
         Assert.Equal(["cat, cat-thumb"], await bed.GroupsAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CancelWithinABatch_StopsAtOnceAndKeepsTheQueue(bool loose)
+    {
+        // Strict cancels in the first comparison of an item with two matches, loose in the first item's vector search.
+        await SetSensitivityAsync(loose ? VisualDuplicateSensitivity.Loose : VisualDuplicateSensitivity.Strict);
+        var video = Features.Single(feature => feature.Name == "video-short");
+        await bed.AddAsync([video, video with { Name = "copy-1", Content = "copy-1" }, video with { Name = "copy-2", Content = "copy-2" }]);
+        using var cancel = new CancellationTokenSource();
+        var vectors = new CancellingVectors(cancel);
+        using var detector = new VisualDuplicateDetector(bed.Library.Clock, vectors);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => detector.ReconcileAsync(bed.Library.Library, VisualDuplicateDetector.BatchSize, cancel.Token));
+
+        Assert.Equal(1, vectors.Calls);
+        Assert.Equal(3, await bed.Library.Library.VisualDuplicates.CountQueuedAsync(Token));
+        Assert.Empty(await bed.GroupsAsync());
+
+        await bed.ReconcileAllAsync();
+        Assert.Equal(["copy-1, copy-2, video-short"], await bed.GroupsAsync());
+    }
+
     private static async Task DropQueueAsync(VisualDuplicateTestBed target)
     {
         var queued = await target.Library.Library.VisualDuplicates.PeekQueueAsync(int.MaxValue, Token);
@@ -299,6 +322,27 @@ public sealed class VisualDuplicateDetectorTests : IAsyncLifetime
 
     private Task SetSensitivityAsync(VisualDuplicateSensitivity sensitivity) =>
         bed.Library.Library.UpdateSettingsAsync(settings => settings with { VisualDuplicateSensitivity = sensitivity }, Token);
+
+    private sealed class CancellingVectors(CancellationTokenSource cancel) : IItemVectorSimilarity
+    {
+        public int Calls { get; private set; }
+
+        public VectorIndexState GetState(Abstractions.Libraries.IOpenLibrary library) => VectorIndexState.Ready;
+
+        public IReadOnlyList<ItemSimilarity>? FindNearest(Abstractions.Libraries.IOpenLibrary library, Domain.Identity.Id<Domain.Analysis.ModelRegistration> modelId, Domain.Identity.Id<MediaItem> itemId, int count, float minSimilarity)
+        {
+            Calls++;
+            cancel.Cancel();
+            return [];
+        }
+
+        public float? GetSimilarity(Abstractions.Libraries.IOpenLibrary library, Domain.Identity.Id<Domain.Analysis.ModelRegistration> modelId, Domain.Identity.Id<MediaItem> first, Domain.Identity.Id<MediaItem> second)
+        {
+            Calls++;
+            cancel.Cancel();
+            return 1;
+        }
+    }
 
     private sealed class NotReadyVectors(VectorIndexState state) : IItemVectorSimilarity
     {

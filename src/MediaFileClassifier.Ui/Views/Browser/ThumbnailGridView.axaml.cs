@@ -23,10 +23,19 @@ public partial class ThumbnailGridView : UserControl
     // How far the pointer moves with the button down before a drag of the selection starts, in pixels.
     private const double DragDistance = 6;
 
+    // How often a selection rectangle held at an edge scrolls on, about as often as a system drag repeats.
+    private static readonly TimeSpan BandScrollInterval = TimeSpan.FromMilliseconds(50);
+
     private ThumbnailGridViewModel? viewModel;
     private Point? dragOrigin;
     private PointerPressedEventArgs? dragTrigger;
     private int? deferredClick;
+
+    // A left press on empty space: a click that deselects on release, or the start of a selection rectangle (E14-S11).
+    private EmptyPress? emptyPress;
+    private Point bandPointer;
+    private UiTimer? bandScrollTimer;
+    private Window? window;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ThumbnailGridView"/> class.
@@ -34,10 +43,12 @@ public partial class ThumbnailGridView : UserControl
     public ThumbnailGridView()
     {
         InitializeComponent();
+        InitializeHoverPreview();
         Scroller.ScrollChanged += (_, _) =>
         {
             ReportViewport();
             AlignHeader();
+            MoveRubberBand();
         };
         Scroller.SizeChanged += (_, _) => ReportViewport();
         AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
@@ -46,6 +57,7 @@ public partial class ThumbnailGridView : UserControl
         Scroller.AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Bubble, handledEventsToo: true);
         Scroller.AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Bubble, handledEventsToo: true);
         Scroller.AddHandler(PointerCaptureLostEvent, (_, _) => CancelPendingDrag(), RoutingStrategies.Bubble, handledEventsToo: true);
+        RowsControl.AddHandler(PointerCaptureLostEvent, OnPointerCaptureLost, RoutingStrategies.Direct, handledEventsToo: true);
         Scroller.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         Scroller.LostFocus += (_, _) => viewModel?.IsFocusVisible = false;
         Scroller.AddHandler(ContextRequestedEvent, OnContextRequested, RoutingStrategies.Tunnel);
@@ -138,9 +150,15 @@ public partial class ThumbnailGridView : UserControl
             viewModel.ScrollRequested -= OnScrollRequested;
             viewModel.FocusRequested -= OnFocusRequested;
             viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+            viewModel.CancelRubberBand();
+            EndRubberBandView();
         }
 
+        emptyPress = null;
+        bandScrollTimer = null;
+
         viewModel = DataContext as ThumbnailGridViewModel;
+        HookPreviews(viewModel?.HoverPreviews);
         if (viewModel is not null)
         {
             viewModel.ScrollRequested += OnScrollRequested;
@@ -155,14 +173,50 @@ public partial class ThumbnailGridView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        window = TopLevel.GetTopLevel(this) as Window;
+        if (window is not null)
+        {
+            window.Deactivated += OnWindowDeactivated;
+            HookPreviewWindow(window);
+        }
+
+        HookPreviews(viewModel?.HoverPreviews);
         ReportViewport();
     }
 
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        if (window is not null)
+        {
+            window.Deactivated -= OnWindowDeactivated;
+            UnhookPreviewWindow(window);
+            window = null;
+        }
+
+        CancelRubberBand();
+        HookPreviews(null);
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnWindowDeactivated(object? sender, EventArgs e) => CancelRubberBand();
+
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        // Each of these moves or covers the tiles.
+        if (e.PropertyName is nameof(ThumbnailGridViewModel.IsListView) or nameof(ThumbnailGridViewModel.TileSize)
+            || (e.PropertyName == nameof(ThumbnailGridViewModel.IsRubberBandSelecting) && viewModel?.IsRubberBandSelecting == true))
+        {
+            StopHoverPreview();
+        }
+
         if (e.PropertyName == nameof(ThumbnailGridViewModel.IsListView))
         {
             ApplyViewMode();
+        }
+        else if (e.PropertyName == nameof(ThumbnailGridViewModel.IsRubberBandSelecting) && viewModel?.IsRubberBandSelecting == false)
+        {
+            EndRubberBandView();
         }
     }
 
@@ -172,6 +226,7 @@ public partial class ThumbnailGridView : UserControl
     private void ApplyViewMode()
     {
         var list = viewModel?.IsListView == true;
+        RowsControl.Classes.Set("List", list);
         RowsControl.TileTemplate = (IDataTemplate)Resources[list ? "ListRowTemplate" : "ThumbnailTileTemplate"]!;
         Scroller.HorizontalScrollBarVisibility = list ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
         if (!list)
@@ -221,7 +276,8 @@ public partial class ThumbnailGridView : UserControl
 
     private void OnWheel(object? sender, PointerWheelEventArgs e)
     {
-        if (viewModel is null || (e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0)
+        // During a selection rectangle's drag Ctrl+wheel scrolls like the wheel, and the tile size stays (E14-S11).
+        if (viewModel is null || viewModel.IsRubberBandSelecting || (e.KeyModifiers & KeyModifiers.Control) == 0 || e.Delta.Y == 0)
         {
             return;
         }
@@ -242,7 +298,7 @@ public partial class ThumbnailGridView : UserControl
     {
         if (viewModel is not null && TileOf(e.Source) is { } tile)
         {
-            _ = viewModel.OpenAsync(tile);
+            _ = viewModel.ViewAsync(tile);
         }
     }
 
@@ -253,6 +309,15 @@ public partial class ThumbnailGridView : UserControl
         {
             return;
         }
+
+        if (viewModel.IsRubberBandSelecting)
+        {
+            // Another button during the rectangle's drag does nothing.
+            e.Handled = true;
+            return;
+        }
+
+        emptyPress = null;
 
         Scroller.Focus(NavigationMethod.Pointer);
         if (point.Properties.IsRightButtonPressed)
@@ -307,16 +372,126 @@ public partial class ThumbnailGridView : UserControl
                 _ = viewModel.ClickAsync(tile.Index, gesture);
             }
         }
-        else if (!control && !shift)
+        else
         {
-            // A click on the space between tiles deselects everything, as in Windows Explorer.
-            viewModel.IsFocusVisible = false;
-            viewModel.ClearSelection();
+            PressEmptySpace(e, point.Position, control || shift);
+        }
+    }
+
+    // A drag from here draws a selection rectangle; a click deselects on release (D1367). A finger scrolls instead,
+    // and picking a collection's cover draws nothing.
+    private void PressEmptySpace(PointerPressedEventArgs e, Point position, bool add)
+    {
+        var draws = e.Pointer.Type != PointerType.Touch && viewModel!.Header is not { IsPicking: true };
+        if (draws)
+        {
+            // A pen draws instead of scrolling. The capture goes to the rows as a whole, as a row under the pointer can
+            // be reused, and stays inside the scroll viewer's content, so the wheel still scrolls.
+            e.PreventGestureRecognition();
+            e.Pointer.Capture(RowsControl);
+        }
+
+        emptyPress = new EmptyPress(e.Pointer, position, e.GetPosition(RowsControl), add, draws);
+    }
+
+    private void UpdateEmptyPress(PointerEventArgs e, EmptyPress press)
+    {
+        var point = e.GetCurrentPoint(Scroller);
+        if (!point.Properties.IsLeftButtonPressed)
+        {
+            emptyPress = null;
+            viewModel!.CancelRubberBand();
+            return;
+        }
+
+        bandPointer = point.Position;
+        if (viewModel!.IsRubberBandSelecting)
+        {
+            MoveRubberBand();
+            return;
+        }
+
+        var offset = point.Position - press.Origin;
+        if (Math.Abs(offset.X) < DragDistance && Math.Abs(offset.Y) < DragDistance)
+        {
+            return;
+        }
+
+        if (!press.Draws)
+        {
+            emptyPress = null;
+            return;
+        }
+
+        viewModel.IsFocusVisible = false;
+        viewModel.BeginRubberBand(press.Start, press.Add);
+
+        // Esc belongs to the rectangle, not to the window's "Select none".
+        Shortcuts.Shortcuts.SetOwnKeys(Scroller, "Escape");
+        bandScrollTimer ??= CreateBandScrollTimer();
+        bandScrollTimer.Start();
+        MoveRubberBand();
+    }
+
+    private UiTimer CreateBandScrollTimer()
+    {
+        var timer = new UiTimer(viewModel!.Clock, BandScrollInterval);
+        timer.Tick += (_, _) => DragAutoScroll.Apply(Scroller, bandPointer.Y, 2 * DragAutoScroll.MaxStep);
+        return timer;
+    }
+
+    // Follows the pointer, or the content as it scrolls under a still pointer.
+    private void MoveRubberBand()
+    {
+        if (emptyPress is not { } press || viewModel is not { IsRubberBandSelecting: true })
+        {
+            return;
+        }
+
+        var end = Scroller.TranslatePoint(bandPointer, RowsControl) ?? press.Start;
+        viewModel.UpdateRubberBand(end);
+        var area = new Rect(press.Start, end).Normalize();
+        var origin = RowsControl.TranslatePoint(area.TopLeft, GridHost) ?? default;
+        Canvas.SetLeft(RubberBandBox, origin.X);
+        Canvas.SetTop(RubberBandBox, origin.Y);
+        RubberBandBox.Width = area.Width;
+        RubberBandBox.Height = area.Height;
+        RubberBandBox.IsVisible = true;
+    }
+
+    private void CancelRubberBand()
+    {
+        emptyPress = null;
+        viewModel?.CancelRubberBand();
+    }
+
+    // Takes the rectangle off the screen, however it ended.
+    private void EndRubberBandView()
+    {
+        bandScrollTimer?.Stop();
+        RubberBandBox.IsVisible = false;
+        Scroller.ClearValue(Shortcuts.Shortcuts.OwnKeysProperty);
+        var pointer = emptyPress?.Pointer;
+        emptyPress = null;
+        pointer?.Capture(null);
+    }
+
+    private void OnPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        if (emptyPress is { } press && press.Pointer == e.Pointer && !ReferenceEquals(e.Pointer.Captured, RowsControl))
+        {
+            CancelRubberBand();
         }
     }
 
     private void OnPointerMoved(object? sender, PointerEventArgs e)
     {
+        if (viewModel is not null && emptyPress is { } press && press.Pointer == e.Pointer)
+        {
+            UpdateEmptyPress(e, press);
+            return;
+        }
+
         if (dragOrigin is not { } origin || viewModel is null)
         {
             return;
@@ -366,6 +541,12 @@ public partial class ThumbnailGridView : UserControl
 
     private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
+        if (viewModel is not null && emptyPress is { } press && press.Pointer == e.Pointer)
+        {
+            ReleaseEmptySpace(e, press);
+            return;
+        }
+
         dragOrigin = null;
         if (deferredClick is { } index && viewModel is not null)
         {
@@ -374,8 +555,38 @@ public partial class ThumbnailGridView : UserControl
         }
     }
 
+    private void ReleaseEmptySpace(PointerReleasedEventArgs e, EmptyPress press)
+    {
+        if (e.InitialPressMouseButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        if (viewModel!.IsRubberBandSelecting)
+        {
+            bandPointer = e.GetPosition(Scroller);
+            MoveRubberBand();
+            _ = viewModel.CompleteRubberBandAsync();
+            return;
+        }
+
+        emptyPress = null;
+        if (!press.Add)
+        {
+            // A click on the space between tiles deselects everything, as in Windows Explorer.
+            viewModel.IsFocusVisible = false;
+            viewModel.ClearSelection();
+        }
+    }
+
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
     {
+        if (viewModel?.IsRubberBandSelecting == true)
+        {
+            e.Handled = true;
+            return;
+        }
+
         // Right-click or the Menu key: fill the menu before it opens, and keep it shut when nothing applies.
         var entries = viewModel?.BuildContextMenu() ?? [];
         ItemMenu.ItemsSource = entries;
@@ -386,6 +597,22 @@ public partial class ThumbnailGridView : UserControl
     {
         if (viewModel is null || e.Handled)
         {
+            return;
+        }
+
+        if (viewModel.IsRubberBandSelecting)
+        {
+            // Esc drops the rectangle, and the keys that move the focus wait until it's released.
+            if (e.Key == Key.Escape)
+            {
+                CancelRubberBand();
+                e.Handled = true;
+            }
+            else if (MoveFor(e.Key) is not null || e.Key == Key.Space)
+            {
+                e.Handled = true;
+            }
+
             return;
         }
 
@@ -410,4 +637,6 @@ public partial class ThumbnailGridView : UserControl
             e.Handled = true;
         }
     }
+
+    private sealed record EmptyPress(IPointer Pointer, Point Origin, Point Start, bool Add, bool Draws);
 }

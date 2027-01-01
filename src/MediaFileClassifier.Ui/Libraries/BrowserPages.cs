@@ -4,6 +4,7 @@ using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Browser;
+using MediaFileClassifier.Ui.ViewModels.Dashboard;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
 using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.Ui.ViewModels.Review;
@@ -16,6 +17,10 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// (E12-S05-T03), the Review page (E08-S01-T04) and the re-analysis comparison (E08-S06-T01). The navigation panel
 /// picks the page; picking a scope entry, or opening another library, brings the browser back.
 /// </summary>
+/// <remarks>
+/// To add a page, let its view model implement <see cref="IBrowserPage"/> and add a method here that calls
+/// <see cref="ShowPage"/>. Leaving it needs no code here.
+/// </remarks>
 /// <param name="regions">The shell's regions.</param>
 /// <param name="duplicates">The Duplicates view model.</param>
 /// <param name="grid">Gets the media browser.</param>
@@ -23,6 +28,7 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="runComparison">Creates a re-analysis comparison, or <see langword="null"/> when it isn't offered.</param>
 /// <param name="importReport">The metadata import's report page, or <see langword="null"/> where there's none.</param>
 /// <param name="tags">The Tags page (E07-S05), or <see langword="null"/> where there's none.</param>
+/// <param name="dashboard">The dashboard (E15-S05), or <see langword="null"/> where there's none.</param>
 /// <param name="singleReview">Single-item review (E08-S02), or <see langword="null"/> when it isn't offered.</param>
 public sealed class BrowserPages(
     ShellRegions regions,
@@ -32,7 +38,8 @@ public sealed class BrowserPages(
     Func<RunComparisonViewModel>? runComparison = null,
     Lazy<SingleReviewViewModel>? singleReview = null,
     Lazy<ImportReportViewModel>? importReport = null,
-    Lazy<TagsViewModel>? tags = null)
+    Lazy<TagsViewModel>? tags = null,
+    Lazy<DashboardViewModel>? dashboard = null)
     : IRunComparisonHost
 {
     private ViewModelBase? beforeSingleReview;
@@ -48,7 +55,12 @@ public sealed class BrowserPages(
     /// <summary>
     /// Gets a value indicating whether the Tags page is in the main content area.
     /// </summary>
-    public bool IsTagsShown => tags is { IsValueCreated: true } created && ReferenceEquals(regions.Browser, created.Value);
+    public bool IsTagsShown => regions.Browser is TagsViewModel;
+
+    /// <summary>
+    /// Gets a value indicating whether the dashboard is in the main content area.
+    /// </summary>
+    public bool IsDashboardShown => regions.Browser is DashboardViewModel;
 
     /// <summary>
     /// Gets a value indicating whether the Review page is in the main content area.
@@ -63,7 +75,12 @@ public sealed class BrowserPages(
     /// <summary>
     /// Gets a value indicating whether Single review fills the window (E08-S02, D627).
     /// </summary>
-    public bool IsSingleReviewShown => singleReview is { IsValueCreated: true } created && ReferenceEquals(regions.Browser, created.Value);
+    public bool IsSingleReviewShown => regions.Browser is SingleReviewViewModel;
+
+    /// <summary>
+    /// Gets a value indicating whether the page in the main content area has its own entry in the navigation panel.
+    /// </summary>
+    public bool IsPageWithEntryShown => regions.Browser is IBrowserPage { HasNavigationEntry: true };
 
     /// <summary>
     /// Raised when the re-analysis comparison or the New suggestions queue closed, so the navigation panel can show
@@ -74,39 +91,17 @@ public sealed class BrowserPages(
     /// <summary>
     /// Gets a value indicating whether the report of the last metadata import is shown.
     /// </summary>
-    public bool IsImportReportShown => importReport is { IsValueCreated: true } created && ReferenceEquals(regions.Browser, created.Value);
+    public bool IsImportReportShown => regions.Browser is ImportReportViewModel;
 
     /// <summary>
     /// Shows the report of the last metadata import in the place of the item view.
     /// </summary>
     public void ShowImportReport()
     {
-        if (importReport is null || !LeaveRunComparison(ShowImportReport))
+        if (importReport is not null)
         {
-            return;
+            ShowPage(importReport.Value, importReport.Value.ActivateAsync, ShowImportReport);
         }
-
-        LeaveTags();
-        var page = importReport.Value;
-        if (!IsImportReportShown)
-        {
-            if (IsReviewShown)
-            {
-                review.Deactivate();
-            }
-            else if (IsDuplicatesShown)
-            {
-                duplicates.Deactivate();
-            }
-            else
-            {
-                replaced = regions.Browser;
-            }
-
-            regions.Browser = page;
-        }
-
-        _ = page.ActivateAsync();
     }
 
     /// <summary>
@@ -120,58 +115,13 @@ public sealed class BrowserPages(
             review.StartRequested += (_, request) => ShowSingleReview(request);
         }
 
-        if (!LeaveRunComparison(ShowReview))
-        {
-            return;
-        }
-
-        LeaveImportReport();
-        LeaveTags();
-        if (!IsReviewShown)
-        {
-            if (IsDuplicatesShown)
-            {
-                duplicates.Deactivate();
-            }
-            else
-            {
-                replaced = regions.Browser;
-            }
-
-            regions.Browser = review;
-        }
-
-        _ = review.ActivateAsync();
+        ShowPage(review, () => review.ActivateAsync(), ShowReview);
     }
 
     /// <summary>
     /// Shows the Duplicates view in place of the media browser, and loads it.
     /// </summary>
-    public void ShowDuplicates()
-    {
-        if (!LeaveRunComparison(ShowDuplicates))
-        {
-            return;
-        }
-
-        LeaveImportReport();
-        LeaveTags();
-        if (!IsDuplicatesShown)
-        {
-            if (IsReviewShown)
-            {
-                review.Deactivate();
-            }
-            else
-            {
-                replaced = regions.Browser;
-            }
-
-            regions.Browser = duplicates;
-        }
-
-        _ = duplicates.ActivateAsync();
-    }
+    public void ShowDuplicates() => ShowPage(duplicates, duplicates.ActivateAsync, ShowDuplicates);
 
     /// <summary>
     /// Shows the Tags page, then runs what needs it there. Leaving a comparison may ask first; Stay runs nothing.
@@ -180,7 +130,7 @@ public sealed class BrowserPages(
     public void ShowTags(Action shown)
     {
         ArgumentNullException.ThrowIfNull(shown);
-        if (tags is null || !LeaveRunComparison(() => ShowTags(shown)))
+        if (tags is null || !TryLeave(() => ShowTags(shown)))
         {
             return;
         }
@@ -194,32 +144,21 @@ public sealed class BrowserPages(
     /// </summary>
     public void ShowTags()
     {
-        if (tags is null || !LeaveRunComparison(ShowTags))
+        if (tags is not null)
         {
-            return;
+            ShowPage(tags.Value, tags.Value.ActivateAsync, ShowTags);
         }
+    }
 
-        LeaveImportReport();
-        var page = tags.Value;
-        if (!IsTagsShown)
+    /// <summary>
+    /// Shows the dashboard in place of the media browser, and loads it.
+    /// </summary>
+    public void ShowDashboard()
+    {
+        if (dashboard is not null)
         {
-            if (IsReviewShown)
-            {
-                review.Deactivate();
-            }
-            else if (IsDuplicatesShown)
-            {
-                duplicates.Deactivate();
-            }
-            else
-            {
-                replaced = regions.Browser;
-            }
-
-            regions.Browser = page;
+            ShowPage(dashboard.Value, dashboard.Value.ActivateAsync, ShowDashboard);
         }
-
-        _ = page.ActivateAsync();
     }
 
     /// <summary>
@@ -227,34 +166,10 @@ public sealed class BrowserPages(
     /// </summary>
     public void ShowBrowser()
     {
-        if (!LeaveRunComparison(ShowBrowser))
+        if (TryLeave(ShowBrowser))
         {
-            return;
+            PutBrowserBack();
         }
-
-        if (IsReviewShown)
-        {
-            review.Deactivate();
-        }
-        else if (IsDuplicatesShown)
-        {
-            duplicates.Deactivate();
-        }
-        else if (IsImportReportShown)
-        {
-            importReport!.Value.Deactivate();
-        }
-        else if (IsTagsShown)
-        {
-            tags!.Value.Deactivate();
-        }
-        else
-        {
-            return;
-        }
-
-        regions.Browser = replaced ?? grid();
-        replaced = null;
     }
 
     /// <inheritdoc />
@@ -265,7 +180,7 @@ public sealed class BrowserPages(
             return;
         }
 
-        if (!LeaveRunComparison(() => ShowRunComparison(itemId)))
+        if (!TryLeave(() => ShowRunComparison(itemId)))
         {
             return;
         }
@@ -294,7 +209,7 @@ public sealed class BrowserPages(
             return;
         }
 
-        if (!LeaveRunComparison(ShowNewSuggestions))
+        if (!TryLeave(ShowNewSuggestions))
         {
             return;
         }
@@ -329,65 +244,90 @@ public sealed class BrowserPages(
         }
 
         CloseRunComparison();
-        ShowBrowser();
+        PutBrowserBack();
     }
 
     /// <summary>
-    /// Leaves the comparison before something else takes its place. A comparison with choices not applied asks Save /
-    /// Discard / Stay first (D407), and a running bulk action asks whether to stop it; what replaces it comes once the
-    /// user chose to go on. Stay keeps the comparison.
+    /// Makes way for something else in the main content area. A page that asks before it is left, such as a comparison
+    /// with choices not applied (D407) or Single review, asks first; what replaces it comes once the user chose to go
+    /// on, and Stay keeps the page. A comparison with nothing to ask about closes now.
     /// </summary>
-    /// <param name="then">What runs once the comparison is left after asking.</param>
+    /// <param name="then">What runs once the page is left after asking.</param>
     /// <returns><see langword="true"/> if nothing had to be asked, so the caller can go on now.</returns>
-    public bool LeaveRunComparison(Action then)
+    public bool TryLeave(Action then)
     {
         ArgumentNullException.ThrowIfNull(then);
-        if (IsSingleReviewShown)
+        if (regions.Browser is IBrowserPage { AsksBeforeLeaving: true } page)
         {
-            _ = LeaveSingleReviewAsync(then);
+            _ = LeaveAsync(page, then);
             return false;
         }
 
-        if (regions.Browser is not RunComparisonViewModel page || !(page.HasPendingChoices || page.IsBulkRunning))
-        {
-            CloseRunComparison();
-            return true;
-        }
-
-        _ = LeaveAsync(page, then);
-        return false;
+        CloseRunComparison();
+        return true;
     }
 
-    // Another page takes the report's place: what the report replaced stays remembered.
-    private void LeaveImportReport()
+    // Shows a page in the browser's place and loads it. What the first page replaced stays remembered while pages take
+    // each other's place. `again` shows the page once the user agreed to leave the one that asked.
+    private void ShowPage<TPage>(TPage page, Func<Task> activate, Action again)
+        where TPage : ViewModelBase, IBrowserPage
     {
-        if (IsImportReportShown)
+        if (!TryLeave(again))
         {
-            importReport!.Value.Deactivate();
-            regions.Browser = replaced;
-            replaced = null;
+            return;
         }
+
+        if (!ReferenceEquals(regions.Browser, page))
+        {
+            if (regions.Browser is IBrowserPage shown)
+            {
+                shown.Deactivate();
+            }
+            else
+            {
+                replaced = regions.Browser;
+            }
+
+            regions.Browser = page;
+        }
+
+        _ = activate();
     }
 
-    // Another page takes the Tags page's place: what it replaced stays remembered.
-    private void LeaveTags()
+    private void PutBrowserBack()
     {
-        if (IsTagsShown)
+        if (regions.Browser is not IBrowserPage shown)
         {
-            tags!.Value.Deactivate();
-            regions.Browser = replaced;
-            replaced = null;
+            return;
         }
+
+        shown.Deactivate();
+        regions.Browser = replaced ?? grid();
+        replaced = null;
     }
 
-    // Single review fills the window; a command that opens another page leaves it first, asking about staged edits.
-    private async Task LeaveSingleReviewAsync(Action then)
+    private async Task LeaveAsync(IBrowserPage page, Action then)
     {
-        if (singleReview is not null && await singleReview.Value.ConfirmLeaveItemAsync() && IsSingleReviewShown)
+        if (!await page.ConfirmLeaveAsync() || !ReferenceEquals(regions.Browser, page))
         {
-            CloseSingleReview();
-            then();
+            return;
         }
+
+        // Single review and a comparison bring back the page they covered; another page makes way for the browser.
+        switch (page)
+        {
+            case SingleReviewViewModel:
+                CloseSingleReview();
+                break;
+            case RunComparisonViewModel:
+                CloseRunComparison();
+                break;
+            default:
+                PutBrowserBack();
+                break;
+        }
+
+        then();
     }
 
     private void ShowSingleReview(ReviewStartRequest request)
@@ -422,15 +362,6 @@ public sealed class BrowserPages(
         }
     }
 
-    private async Task LeaveAsync(RunComparisonViewModel page, Action then)
-    {
-        if (await page.ConfirmLeaveAsync() && ReferenceEquals(regions.Browser, page))
-        {
-            CloseRunComparison();
-            then();
-        }
-    }
-
     private void CloseRunComparison()
     {
         if (regions.Browser is not RunComparisonViewModel page)
@@ -440,7 +371,7 @@ public sealed class BrowserPages(
 
         regions.Browser = beforeComparison ?? grid();
         beforeComparison = null;
-        page.Dispose();
+        page.Deactivate();
 
         // The comparison may have changed what the Review page lists.
         if (IsReviewShown)

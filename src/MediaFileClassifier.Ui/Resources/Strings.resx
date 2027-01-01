@@ -595,24 +595,88 @@
   <data name="QuitUndo_Reason" xml:space="preserve">
     <value>Finishing an undo</value>
   </data>
-  <data name="QuitConfirmation_Title" xml:space="preserve">
-    <value>Quit while processing?</value>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>Open Media File Classifier</value>
   </data>
-  <data name="QuitConfirmation_Message" xml:space="preserve">
-    <value>{0} items are still processing. They will continue the next time you open this library.</value>
-    <comment>{0} is a number of work items, formatted for the current culture. Shown when it isn't 1.</comment>
-  </data>
-  <data name="QuitConfirmation_MessageOne" xml:space="preserve">
-    <value>1 item is still processing. It will continue the next time you open this library.</value>
-  </data>
-  <data name="QuitConfirmation_DontAskAgain" xml:space="preserve">
-    <value>Don't ask again</value>
-  </data>
-  <data name="QuitConfirmation_Quit" xml:space="preserve">
+  <data name="Tray_Quit" xml:space="preserve">
     <value>Quit</value>
   </data>
-  <data name="QuitConfirmation_Cancel" xml:space="preserve">
+  <data name="Tray_BackingUp" xml:space="preserve">
+    <value>Backing up the library</value>
+  </data>
+  <data name="Tray_Done" xml:space="preserve">
+    <value>All work is done</value>
+  </data>
+  <data name="Tray_DoneFailed" xml:space="preserve">
+    <value>Done. {0} items failed.</value>
+  </data>
+  <data name="Tray_DoneFailedOne" xml:space="preserve">
+    <value>Done. 1 item failed.</value>
+  </data>
+  <data name="Tray_Ready" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="Tray_QuitWhenDone" xml:space="preserve">
+    <value>Quit when the work is done</value>
+  </data>
+  <data name="Tray_Downloading" xml:space="preserve">
+    <value>Downloading</value>
+  </data>
+  <data name="Tray_Working" xml:space="preserve">
+    <value>Working</value>
+  </data>
+  <data name="CloseQuestion_Title" xml:space="preserve">
+    <value>Keep working in the background?</value>
+  </data>
+  <data name="CloseQuestion_Processing" xml:space="preserve">
+    <value>{0} items are still processing.</value>
+    <comment>{0}: the number of unfinished items.</comment>
+  </data>
+  <data name="CloseQuestion_ProcessingOne" xml:space="preserve">
+    <value>1 item is still processing.</value>
+  </data>
+  <data name="CloseQuestion_Paused" xml:space="preserve">
+    <value>{0} items are paused.</value>
+    <comment>{0}: the number of unfinished items.</comment>
+  </data>
+  <data name="CloseQuestion_PausedOne" xml:space="preserve">
+    <value>1 item is paused.</value>
+  </data>
+  <data name="CloseQuestion_Backup" xml:space="preserve">
+    <value>A backup is running.</value>
+  </data>
+  <data name="CloseQuestion_Restore" xml:space="preserve">
+    <value>A restore is running.</value>
+  </data>
+  <data name="CloseQuestion_Undo" xml:space="preserve">
+    <value>An undo is running.</value>
+  </data>
+  <data name="CloseQuestion_KeepRunningHelp" xml:space="preserve">
+    <value>Keep running: the window closes and the app goes on working. You'll find it in the notification area of the taskbar.</value>
+  </data>
+  <data name="CloseQuestion_QuitHelp" xml:space="preserve">
+    <value>Quit: the items continue the next time you open this library.</value>
+  </data>
+  <data name="CloseQuestion_QuitHelpBackup" xml:space="preserve">
+    <value>Quit: the backup is cancelled.</value>
+  </data>
+  <data name="CloseQuestion_QuitHelpBackupItems" xml:space="preserve">
+    <value>Quit: the backup is cancelled. The items continue the next time you open this library.</value>
+  </data>
+  <data name="CloseQuestion_QuitHelpWaits" xml:space="preserve">
+    <value>Quit: the app closes when it's done.</value>
+  </data>
+  <data name="CloseQuestion_Remember" xml:space="preserve">
+    <value>Remember my choice</value>
+  </data>
+  <data name="CloseQuestion_Cancel" xml:space="preserve">
     <value>Cancel</value>
+  </data>
+  <data name="CloseQuestion_Quit" xml:space="preserve">
+    <value>Quit</value>
+  </data>
+  <data name="CloseQuestion_KeepRunning" xml:space="preserve">
+    <value>Keep running</value>
   </data>
   <data name="Editor_Notice_Changed" xml:space="preserve">
     <value>{0} changed elsewhere. Your edit is kept; saving replaces the new value.</value>
@@ -1297,6 +1361,15 @@
   <data name="StatusBar_Selected_Other" xml:space="preserve">
     <value>{0} selected</value>
   </data>
+  <data name="StatusBar_Selecting_One" xml:space="preserve">
+    <value>Selecting 1 item</value>
+  </data>
+  <data name="StatusBar_Selecting_Other" xml:space="preserve">
+    <value>Selecting {0} items</value>
+  </data>
+  <data name="Browser_SelectFailed" xml:space="preserve">
+    <value>Couldn't select the items.</value>
+  </data>
   <data name="StatusBar_Selected_ToolTip" xml:space="preserve">
     <value>Selected items. Esc deselects them.</value>
   </data>
@@ -1307,6 +1380,9 @@
   <data name="Progress_CountGrowing" xml:space="preserve">
     <value>{0}: {1} of {2}+ so far</value>
     <comment>Like Progress_Count, while the job is still finding more work, so the total grows.</comment>
+  </data>
+  <data name="Progress_ReadingFrames" xml:space="preserve">
+    <value>Reading frames: {0} of {1}</value>
   </data>
   <data name="Progress_Working" xml:space="preserve">
     <value>{0}…</value>
@@ -2459,17 +2535,82 @@
   <data name="Setting_KeepPaused_Help" xml:space="preserve">
     <value>When on, processing, pools and jobs you paused stay paused the next time the library opens. When off, everything starts again.</value>
   </data>
-  <data name="Setting_ConfirmQuit" xml:space="preserve">
-    <value>Ask before quitting while processing</value>
+  <data name="Setting_CloseWindow" xml:space="preserve">
+    <value>When I close the window</value>
   </data>
-  <data name="Setting_ConfirmQuit_Help" xml:space="preserve">
-    <value>When on, closing the app while work is pending asks first. The work continues the next time the library opens.</value>
+  <data name="Setting_CloseWindow_Help" xml:space="preserve">
+    <value>What to do while the app still has work. Unfinished items always continue the next time you open the library.</value>
+  </data>
+  <data name="Setting_CloseWindow_Ask" xml:space="preserve">
+    <value>Ask</value>
+  </data>
+  <data name="Setting_CloseWindow_Quit" xml:space="preserve">
+    <value>Quit</value>
+  </data>
+  <data name="Setting_CloseWindow_KeepRunningWhileWorkRemains" xml:space="preserve">
+    <value>Keep running while work remains</value>
+  </data>
+  <data name="Setting_CloseWindow_AlwaysKeepRunning" xml:space="preserve">
+    <value>Always keep running</value>
+  </data>
+  <data name="Setting_QuitWhenDone" xml:space="preserve">
+    <value>Quit when the work is done</value>
+  </data>
+  <data name="Setting_QuitWhenDone_Help" xml:space="preserve">
+    <value>Only while the app runs in the notification area.</value>
   </data>
   <data name="Setting_DetectScenes" xml:space="preserve">
     <value>Choose video keyframes by scene</value>
   </data>
   <data name="Setting_DetectScenes_Help" xml:space="preserve">
-    <value>Analysis looks at every scene it finds in a video, up to 16, instead of evenly spaced moments. Finding scenes takes extra time. Videos already analyzed keep their keyframes until you analyze them again.</value>
+    <value>Analysis looks at every scene it finds in a video, up to the number of frames below, instead of evenly spaced moments. Finding scenes takes extra time. Videos already analyzed keep their keyframes until you analyze them again.</value>
+  </data>
+  <data name="Setting_MaxVideoFrames" xml:space="preserve">
+    <value>Most frames per video</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_Help" xml:space="preserve">
+    <value>Analysis looks at every scene it finds, up to this number. More frames help search and text recognition find more moments. Descriptions don't change.</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_NoLimit" xml:space="preserve">
+    <value>No limit</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_NoLimit_Name" xml:space="preserve">
+    <value>No limit on frames per video</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_Range" xml:space="preserve">
+    <value>Enter a number from {0} to {1}.</value>
+    <comment>{0} and {1} are the smallest and largest allowed numbers.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Note" xml:space="preserve">
+    <value>Long videos take longer to analyze: about {0} to read {1} frames, before the AI steps.</value>
+    <comment>{0} is a duration such as "1 min"; {1} is a number of frames.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Warning" xml:space="preserve">
+    <value>Long videos can take very long. A 2-hour film has at least {0} frames, about {1} to read before the AI steps. Videos analyzed after an import don't ask first.</value>
+    <comment>{0} is a number of frames; {1} is a duration such as "7 min".</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Seconds" xml:space="preserve">
+    <value>{0} s</value>
+    <comment>{0} is a number of seconds.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Minutes" xml:space="preserve">
+    <value>{0} min</value>
+    <comment>{0} is a number of minutes.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_MoreOne" xml:space="preserve">
+    <value>{0} video may get more frames.</value>
+    <comment>{0} is 1.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_More" xml:space="preserve">
+    <value>{0} videos may get more frames.</value>
+    <comment>{0} is a number of videos.</comment>
+  </data>
+  <data name="Setting_MaxVideoFrames_Analyze" xml:space="preserve">
+    <value>Analyze again…</value>
+  </data>
+  <data name="Setting_MaxVideoFrames_AnalyzeName" xml:space="preserve">
+    <value>Analyze {0} videos again with more frames</value>
+    <comment>{0} is a number of videos.</comment>
   </data>
   <data name="Setting_FullSceneDetectionMinutes" xml:space="preserve">
     <value>Check every frame for scenes in videos up to (minutes)</value>
@@ -2477,17 +2618,104 @@
   <data name="Setting_FullSceneDetectionMinutes_Help" xml:space="preserve">
     <value>Longer videos get a faster check that can miss some scenes. A higher limit finds more scenes in long videos but takes longer. 0 uses the faster check for every video.</value>
   </data>
+  <data name="Setting_HoverPreviews" xml:space="preserve">
+    <value>Play previews on hover</value>
+  </data>
+  <data name="Setting_HoverPreviews_Help" xml:space="preserve">
+    <value>Videos and animated images play silently in the grid while the pointer rests on them. Videos need to be analysed first.</value>
+  </data>
+  <data name="Setting_HoverPreviews_AnimationsOff" xml:space="preserve">
+    <value>Off now, because animation effects are turned off in Windows.</value>
+  </data>
+  <data name="Setting_HoverPreviews_Open" xml:space="preserve">
+    <value>Open Windows settings</value>
+  </data>
   <data name="Setting_ShowFileNames" xml:space="preserve">
     <value>Show file names under tiles</value>
   </data>
   <data name="Setting_ShowFileNames_Help" xml:space="preserve">
     <value>When off, tiles show only the type and size under the thumbnail.</value>
   </data>
+  <data name="Setting_WindowsNotifications" xml:space="preserve">
+    <value>Show Windows notifications</value>
+  </data>
+  <data name="Setting_WindowsNotifications_Help" xml:space="preserve">
+    <value>When the app isn't in front or runs in the notification area.</value>
+  </data>
+  <data name="Setting_WindowsNotifications_NotInstalled" xml:space="preserve">
+    <value>Windows notifications work only in the installed app.</value>
+  </data>
+  <data name="Setting_WindowsNotifications_TurnedOff" xml:space="preserve">
+    <value>They are turned off in Windows.</value>
+  </data>
+  <data name="Setting_WindowsNotifications_Open" xml:space="preserve">
+    <value>Open Windows settings</value>
+  </data>
+  <data name="SystemNotification_ImportDone" xml:space="preserve">
+    <value>Import finished</value>
+  </data>
+  <data name="SystemNotification_ImportFailed" xml:space="preserve">
+    <value>Import failed</value>
+  </data>
+  <data name="SystemNotification_AnalysisDone" xml:space="preserve">
+    <value>Analysis finished</value>
+  </data>
+  <data name="SystemNotification_AnalysisFailed" xml:space="preserve">
+    <value>Analysis failed</value>
+  </data>
+  <data name="SystemNotification_StagedReady" xml:space="preserve">
+    <value>Results ready to review</value>
+  </data>
+  <data name="SystemNotification_LibraryUpdated" xml:space="preserve">
+    <value>Library updated</value>
+  </data>
+  <data name="SystemNotification_MonitoringNew" xml:space="preserve">
+    <value>New items imported</value>
+  </data>
+  <data name="SystemNotification_BackupDone" xml:space="preserve">
+    <value>Backup finished</value>
+  </data>
+  <data name="SystemNotification_BackupFailed" xml:space="preserve">
+    <value>Backup failed</value>
+  </data>
+  <data name="SystemNotification_ExportDone" xml:space="preserve">
+    <value>Export finished</value>
+  </data>
+  <data name="SystemNotification_ExportFailed" xml:space="preserve">
+    <value>Export failed</value>
+  </data>
+  <data name="SystemNotification_UpdateAvailable" xml:space="preserve">
+    <value>Update available</value>
+  </data>
+  <data name="SystemNotification_WorkDone" xml:space="preserve">
+    <value>All work is done</value>
+  </data>
+  <data name="SystemNotification_StillWorking" xml:space="preserve">
+    <value>Media File Classifier is still working</value>
+  </data>
+  <data name="SystemNotification_StillWorking_Details" xml:space="preserve">
+    <value>Open it from the notification area of the taskbar.</value>
+  </data>
+  <data name="SystemNotification_Part_Import" xml:space="preserve">
+    <value>{0} imported</value>
+  </data>
+  <data name="SystemNotification_Part_Analysis" xml:space="preserve">
+    <value>{0} analysed</value>
+  </data>
+  <data name="SystemNotification_Part_Failed" xml:space="preserve">
+    <value>{0} failed</value>
+  </data>
+  <data name="SystemNotification_QuickSync" xml:space="preserve">
+    <value>{0} new, {1} moved, {2} missing, {3} changed</value>
+  </data>
+  <data name="SystemNotification_Export" xml:space="preserve">
+    <value>{0} items, {1}</value>
+  </data>
   <data name="Setting_InformationalNotifications" xml:space="preserve">
     <value>Show informational notifications</value>
   </data>
   <data name="Setting_InformationalNotifications_Help" xml:space="preserve">
-    <value>Short messages such as "Analysis finished". Errors and warnings always show.</value>
+    <value>Short messages such as "Analysis finished". Errors and warnings always show. Results are kept in Notifications either way.</value>
   </data>
   <data name="Setting_MonitoringIgnorePatterns" xml:space="preserve">
     <value>Files to ignore while watching folders</value>
@@ -3155,6 +3383,26 @@
   </data>
   <data name="Analyze_Cancel" xml:space="preserve">
     <value>Cancel</value>
+  </data>
+  <data name="Analyze_LongVideo" xml:space="preserve">
+    <value>{0} long video may need about {1} frames.</value>
+    <comment>{0} is 1; {1} is a number of frames.</comment>
+  </data>
+  <data name="Analyze_LongVideos" xml:space="preserve">
+    <value>{0} long videos may need about {1} frames.</value>
+    <comment>{0} is a number of videos; {1} is a number of frames.</comment>
+  </data>
+  <data name="Analyze_LongVideosMore" xml:space="preserve">
+    <value>and {0} more</value>
+    <comment>{0} is a number of videos.</comment>
+  </data>
+  <data name="Analyze_ReduceLongVideo" xml:space="preserve">
+    <value>Use at most {0} frames for it this time</value>
+    <comment>{0} is a number of frames.</comment>
+  </data>
+  <data name="Analyze_ReduceLongVideos" xml:space="preserve">
+    <value>Use at most {0} frames for these this time</value>
+    <comment>{0} is a number of frames.</comment>
   </data>
   <data name="Analyze_Stage" xml:space="preserve">
     <value>Stage results for review</value>
@@ -5995,6 +6243,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   </data>
   <data name="Update_Countdown" xml:space="preserve">
     <value>Restarting to update in {0} s</value>
+  </data>
+  <data name="Update_OtherCopyRunning" xml:space="preserve">
+    <value>Another copy of Media File Classifier is running, maybe hidden in the system tray. Quit it, then restart to update.</value>
   </data>
   <data name="Update_UpToDate" xml:space="preserve">
     <value>You're up to date.</value>
@@ -9978,5 +10229,667 @@ Destination: {2}</value>
   </data>
   <data name="Editor_Error_TooManyChoices" xml:space="preserve">
     <value>A choice field can have up to {0} choices.</value>
+  </data>
+  <data name="Command_Notifications" xml:space="preserve">
+    <value>_Notifications</value>
+  </data>
+  <data name="Notifications_Title" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Notifications_ClearAll" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="Notifications_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Notifications_Cleared_One" xml:space="preserve">
+    <value>Cleared 1 notification.</value>
+  </data>
+  <data name="Notifications_Cleared_Many" xml:space="preserve">
+    <value>Cleared {0} notifications.</value>
+  </data>
+  <data name="Notifications_Removed" xml:space="preserve">
+    <value>Removed.</value>
+  </data>
+  <data name="Notifications_Undo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="Notifications_Empty" xml:space="preserve">
+    <value>No notifications</value>
+  </data>
+  <data name="Notifications_EmptyHint" xml:space="preserve">
+    <value>Results of imports, analysis and backups show up here for 30 days.</value>
+  </data>
+  <data name="Notifications_Unread_One" xml:space="preserve">
+    <value>1 unread notification</value>
+  </data>
+  <data name="Notifications_Unread_Many" xml:space="preserve">
+    <value>{0} unread notifications</value>
+  </data>
+  <data name="Notifications_Errors_One" xml:space="preserve">
+    <value>, 1 error</value>
+  </data>
+  <data name="Notifications_Errors_Many" xml:space="preserve">
+    <value>, {0} errors</value>
+  </data>
+  <data name="Notifications_Warnings_One" xml:space="preserve">
+    <value>, 1 warning</value>
+  </data>
+  <data name="Notifications_Warnings_Many" xml:space="preserve">
+    <value>, {0} warnings</value>
+  </data>
+  <data name="Notifications_FileMissing" xml:space="preserve">
+    <value>The file no longer exists.</value>
+  </data>
+  <data name="Notifications_Name_Unread" xml:space="preserve">
+    <value>Unread</value>
+  </data>
+  <data name="Notifications_Name_Information" xml:space="preserve">
+    <value>Information</value>
+  </data>
+  <data name="Notifications_Name_Success" xml:space="preserve">
+    <value>Success</value>
+  </data>
+  <data name="Notifications_Name_Warning" xml:space="preserve">
+    <value>Warning</value>
+  </data>
+  <data name="Notifications_Name_Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Notifications_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Command_ViewFullScreen" xml:space="preserve">
+    <value>View f_ull screen</value>
+  </data>
+  <data name="Command_ViewerFillWindow" xml:space="preserve">
+    <value>Fill the window or full screen</value>
+  </data>
+  <data name="Command_ViewerClose" xml:space="preserve">
+    <value>Close viewer</value>
+  </data>
+  <data name="Command_ViewerPlay" xml:space="preserve">
+    <value>Play or pause</value>
+  </data>
+  <data name="Command_ViewerMute" xml:space="preserve">
+    <value>Mute or unmute</value>
+  </data>
+  <data name="Command_ViewerPreviousFrame" xml:space="preserve">
+    <value>Previous frame</value>
+  </data>
+  <data name="Command_ViewerNextFrame" xml:space="preserve">
+    <value>Next frame</value>
+  </data>
+  <data name="Command_ViewerSkipBack" xml:space="preserve">
+    <value>Back 5 seconds</value>
+  </data>
+  <data name="Command_ViewerSkipForward" xml:space="preserve">
+    <value>Forward 5 seconds</value>
+  </data>
+  <data name="Viewer_FillWindow" xml:space="preserve">
+    <value>Fill the window</value>
+  </data>
+  <data name="Viewer_FullScreen" xml:space="preserve">
+    <value>Full screen</value>
+  </data>
+  <data name="Viewer_Name" xml:space="preserve">
+    <value>Full-screen viewer</value>
+  </data>
+  <data name="Viewer_Counter" xml:space="preserve">
+    <value>{0:N0} of {1:N0}</value>
+  </data>
+  <data name="Viewer_CounterSelected" xml:space="preserve">
+    <value>{0:N0} of {1:N0} selected</value>
+  </data>
+  <data name="Viewer_FirstItem" xml:space="preserve">
+    <value>First item</value>
+  </data>
+  <data name="Viewer_LastItem" xml:space="preserve">
+    <value>Last item</value>
+  </data>
+  <data name="Viewer_ShowMetadata" xml:space="preserve">
+    <value>Show metadata</value>
+  </data>
+  <data name="Viewer_HideMetadata" xml:space="preserve">
+    <value>Hide metadata</value>
+  </data>
+  <data name="Viewer_Metadata" xml:space="preserve">
+    <value>Metadata</value>
+  </data>
+  <data name="Viewer_AddFavorite" xml:space="preserve">
+    <value>Add to favorites</value>
+  </data>
+  <data name="Viewer_RemoveFavorite" xml:space="preserve">
+    <value>Remove from favorites</value>
+  </data>
+  <data name="Viewer_Previous" xml:space="preserve">
+    <value>Previous item</value>
+  </data>
+  <data name="Viewer_Next" xml:space="preserve">
+    <value>Next item</value>
+  </data>
+  <data name="Viewer_More" xml:space="preserve">
+    <value>More</value>
+  </data>
+  <data name="Viewer_ShowInBrowser" xml:space="preserve">
+    <value>Show in browser</value>
+  </data>
+  <data name="Viewer_Fit" xml:space="preserve">
+    <value>Fit</value>
+  </data>
+  <data name="Viewer_ActualSize" xml:space="preserve">
+    <value>Actual size</value>
+  </data>
+  <data name="Viewer_ZoomIn" xml:space="preserve">
+    <value>Zoom in</value>
+  </data>
+  <data name="Viewer_ZoomOut" xml:space="preserve">
+    <value>Zoom out</value>
+  </data>
+  <data name="Viewer_FolderOffline" xml:space="preserve">
+    <value>The folder is offline.</value>
+  </data>
+  <data name="Viewer_FileMissing" xml:space="preserve">
+    <value>The file is missing.</value>
+  </data>
+  <data name="Viewer_CantShow" xml:space="preserve">
+    <value>This file can't be shown.</value>
+  </data>
+  <data name="Viewer_Collections" xml:space="preserve">
+    <value>Collections</value>
+  </data>
+  <data name="Viewer_Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="Viewer_Dimensions_Value" xml:space="preserve">
+    <value>{0} × {1}</value>
+  </data>
+  <data name="Viewer_Loading" xml:space="preserve">
+    <value>Loading</value>
+  </data>
+  <data name="Viewer_Announcement" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="Command_ViewerFirst" xml:space="preserve">
+    <value>First item</value>
+  </data>
+  <data name="Command_ViewerLast" xml:space="preserve">
+    <value>Last item</value>
+  </data>
+  <data name="Command_ViewerMoveLeft" xml:space="preserve">
+    <value>Move picture left</value>
+  </data>
+  <data name="Command_ViewerMoveRight" xml:space="preserve">
+    <value>Move picture right</value>
+  </data>
+  <data name="Command_ViewerMoveUp" xml:space="preserve">
+    <value>Move picture up</value>
+  </data>
+  <data name="Command_ViewerMoveDown" xml:space="preserve">
+    <value>Move picture down</value>
+  </data>
+  <data name="Command_ViewerFavorite" xml:space="preserve">
+    <value>Favorite</value>
+  </data>
+  <data name="Viewer_Close" xml:space="preserve">
+    <value>Close viewer</value>
+  </data>
+  <data name="Shortcuts_Scope_Fullscreen" xml:space="preserve">
+    <value>Full-screen viewer</value>
+  </data>
+  <data name="Viewer_StartSlideshow" xml:space="preserve">
+    <value>Start slideshow</value>
+  </data>
+  <data name="Viewer_StopSlideshow" xml:space="preserve">
+    <value>Stop slideshow</value>
+  </data>
+  <data name="Viewer_PauseSlideshow" xml:space="preserve">
+    <value>Pause slideshow</value>
+  </data>
+  <data name="Viewer_Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="Viewer_SlideshowInterval" xml:space="preserve">
+    <value>Slideshow interval</value>
+  </data>
+  <data name="Viewer_Interval" xml:space="preserve">
+    <value>Every {0} s</value>
+  </data>
+  <data name="Viewer_NothingToShow" xml:space="preserve">
+    <value>Nothing in this slideshow can be shown.</value>
+  </data>
+  <data name="Command_OpenInPlayer" xml:space="preserve">
+    <value>Open video in player</value>
+  </data>
+  <data name="Player_OpenIn" xml:space="preserve">
+    <value>Open in {0}</value>
+  </data>
+  <data name="Player_Noun" xml:space="preserve">
+    <value>player</value>
+  </data>
+  <data name="Player_OpenAtName" xml:space="preserve">
+    <value>Open in {0} at {1}, opens another app</value>
+  </data>
+  <data name="Player_OpenName" xml:space="preserve">
+    <value>Open in {0}, opens another app</value>
+  </data>
+  <data name="Player_NotFound" xml:space="preserve">
+    <value>{0} wasn't found.</value>
+  </data>
+  <data name="Player_CouldNotStart" xml:space="preserve">
+    <value>{0} couldn't be started.</value>
+  </data>
+  <data name="Player_UseDefault" xml:space="preserve">
+    <value>Use default app</value>
+  </data>
+  <data name="Player_Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Setting_VideoPlayer" xml:space="preserve">
+    <value>Video player</value>
+  </data>
+  <data name="Setting_VideoPlayer_Help" xml:space="preserve">
+    <value>Opens a video at the moment you're looking at.</value>
+  </data>
+  <data name="Setting_VideoPlayer_Default" xml:space="preserve">
+    <value>Windows default app (copies the time)</value>
+  </data>
+  <data name="Setting_VideoPlayer_Vlc" xml:space="preserve">
+    <value>VLC</value>
+  </data>
+  <data name="Setting_VideoPlayer_Mpv" xml:space="preserve">
+    <value>mpv</value>
+  </data>
+  <data name="Setting_VideoPlayer_Mpchc" xml:space="preserve">
+    <value>MPC-HC</value>
+  </data>
+  <data name="Setting_VideoPlayer_Custom" xml:space="preserve">
+    <value>Custom…</value>
+  </data>
+  <data name="Setting_VideoPlayerPath" xml:space="preserve">
+    <value>Player program</value>
+  </data>
+  <data name="Setting_VideoPlayerName" xml:space="preserve">
+    <value>Player name</value>
+  </data>
+  <data name="Setting_VideoPlayerArguments" xml:space="preserve">
+    <value>Player arguments</value>
+  </data>
+  <data name="Player_OptionNotFound" xml:space="preserve">
+    <value>{0} (not found)</value>
+  </data>
+  <data name="Player_ChooseProgram" xml:space="preserve">
+    <value>Choose program…</value>
+  </data>
+  <data name="Player_Test" xml:space="preserve">
+    <value>Test…</value>
+  </data>
+  <data name="Player_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Player_Program" xml:space="preserve">
+    <value>Program</value>
+  </data>
+  <data name="Player_Browse" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
+  <data name="Player_Arguments" xml:space="preserve">
+    <value>Arguments</value>
+  </data>
+  <data name="Player_Placeholders" xml:space="preserve">
+    <value>{file}: the video · {seconds}: the time in seconds · {time}: the time as 00:01:24</value>
+  </data>
+  <data name="Player_Runs" xml:space="preserve">
+    <value>Runs: {0}</value>
+  </data>
+  <data name="Player_NeedsFile" xml:space="preserve">
+    <value>The arguments need {file}.</value>
+  </data>
+  <data name="Player_NoTime" xml:space="preserve">
+    <value>The video will open at the start: the arguments have no {seconds} or {time}.</value>
+  </data>
+  <data name="Player_UnknownPlaceholder" xml:space="preserve">
+    <value>"{0}" isn't a placeholder. Use {{file}}, {{seconds}} or {{time}}.</value>
+  </data>
+  <data name="Player_MissingQuote" xml:space="preserve">
+    <value>A quotation mark is missing.</value>
+  </data>
+  <data name="Player_NotExe" xml:space="preserve">
+    <value>Choose a program (.exe).</value>
+  </data>
+  <data name="Player_TestName" xml:space="preserve">
+    <value>Test the video player</value>
+  </data>
+  <data name="Player_BrowseName" xml:space="preserve">
+    <value>Browse for the program</value>
+  </data>
+  <data name="Player_PickVideoTitle" xml:space="preserve">
+    <value>Choose a video to test</value>
+  </data>
+  <data name="Player_PickProgramTitle" xml:space="preserve">
+    <value>Choose the player program</value>
+  </data>
+  <data name="Player_Videos" xml:space="preserve">
+    <value>Videos</value>
+  </data>
+  <data name="Player_Programs" xml:space="preserve">
+    <value>Programs</value>
+  </data>
+  <data name="SettingError_PlayerArguments" xml:space="preserve">
+    <value>The arguments aren't valid.</value>
+  </data>
+  <data name="SettingError_TooLong" xml:space="preserve">
+    <value>That is too long.</value>
+  </data>
+  <data name="Navigation_Dashboard" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Command_ShowDashboard" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Command_NoDetailsHere" xml:space="preserve">
+    <value>The dashboard has no details panel.</value>
+  </data>
+  <data name="Setting_StartOnDashboard" xml:space="preserve">
+    <value>Open the dashboard on startup</value>
+  </data>
+  <data name="Setting_StartOnDashboard_Help" xml:space="preserve">
+    <value>When off, the app opens in the media browser.</value>
+  </data>
+  <data name="Dashboard_Title" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Dashboard_Library" xml:space="preserve">
+    <value>Your library</value>
+  </data>
+  <data name="Dashboard_Items" xml:space="preserve">
+    <value>Items</value>
+    <comment>A dashboard tile: how many images and videos the library has.</comment>
+  </data>
+  <data name="Dashboard_Images_One" xml:space="preserve">
+    <value>{0} image</value>
+  </data>
+  <data name="Dashboard_Images_Other" xml:space="preserve">
+    <value>{0} images</value>
+  </data>
+  <data name="Dashboard_Animated_One" xml:space="preserve">
+    <value>{0} animated</value>
+    <comment>Short for animated images.</comment>
+  </data>
+  <data name="Dashboard_Animated_Other" xml:space="preserve">
+    <value>{0} animated</value>
+    <comment>Short for animated images.</comment>
+  </data>
+  <data name="Dashboard_Videos_One" xml:space="preserve">
+    <value>{0} video</value>
+  </data>
+  <data name="Dashboard_Videos_Other" xml:space="preserve">
+    <value>{0} videos</value>
+  </data>
+  <data name="Dashboard_Attention" xml:space="preserve">
+    <value>Needs attention</value>
+  </data>
+  <data name="Dashboard_NothingNeedsAttention" xml:space="preserve">
+    <value>Nothing needs attention</value>
+  </data>
+  <data name="Dashboard_Missing" xml:space="preserve">
+    <value>Missing files</value>
+  </data>
+  <data name="Dashboard_MissingFiles_One" xml:space="preserve">
+    <value>{0} missing file</value>
+  </data>
+  <data name="Dashboard_MissingFiles_Other" xml:space="preserve">
+    <value>{0} missing files</value>
+  </data>
+  <data name="Dashboard_Opens_All" xml:space="preserve">
+    <value>Opens all media.</value>
+    <comment>Read by screen readers after a tile's figures.</comment>
+  </data>
+  <data name="Dashboard_Opens_List" xml:space="preserve">
+    <value>Opens the list.</value>
+    <comment>Read by screen readers after a row's text.</comment>
+  </data>
+  <data name="Dashboard_Indexed" xml:space="preserve">
+    <value>Indexed</value>
+  </data>
+  <data name="Dashboard_Pending_One" xml:space="preserve">
+    <value>{0} pending</value>
+  </data>
+  <data name="Dashboard_Pending_Other" xml:space="preserve">
+    <value>{0} pending</value>
+  </data>
+  <data name="Dashboard_Percent" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="Dashboard_TimeLeft" xml:space="preserve">
+    <value>{0} left</value>
+  </data>
+  <data name="Dashboard_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="Dashboard_MediaFiles" xml:space="preserve">
+    <value>Media files</value>
+  </data>
+  <data name="Dashboard_LibraryData" xml:space="preserve">
+    <value>Library data</value>
+  </data>
+  <data name="Dashboard_DataParts" xml:space="preserve">
+    <value>database, thumbnails, backups</value>
+  </data>
+  <data name="Dashboard_Opens_Indexed" xml:space="preserve">
+    <value>Opens the indexed items.</value>
+  </data>
+  <data name="Dashboard_Opens_Information" xml:space="preserve">
+    <value>Opens Library information.</value>
+  </data>
+  <data name="Dashboard_Providers" xml:space="preserve">
+    <value>AI providers</value>
+  </data>
+  <data name="Dashboard_ProviderUnavailable_One" xml:space="preserve">
+    <value>{0} unavailable</value>
+  </data>
+  <data name="Dashboard_ProviderUnavailable_Other" xml:space="preserve">
+    <value>{0} AI providers unavailable</value>
+  </data>
+  <data name="Dashboard_CheckNow" xml:space="preserve">
+    <value>Check now</value>
+  </data>
+  <data name="Dashboard_Folders" xml:space="preserve">
+    <value>Offline folders</value>
+  </data>
+  <data name="Dashboard_FoldersOffline_One" xml:space="preserve">
+    <value>{0} folder offline</value>
+  </data>
+  <data name="Dashboard_FoldersOffline_Other" xml:space="preserve">
+    <value>{0} folders offline</value>
+  </data>
+  <data name="Dashboard_Failed" xml:space="preserve">
+    <value>Failed items</value>
+  </data>
+  <data name="Dashboard_FailedItems_One" xml:space="preserve">
+    <value>{0} item failed</value>
+  </data>
+  <data name="Dashboard_FailedItems_Other" xml:space="preserve">
+    <value>{0} items failed</value>
+  </data>
+  <data name="Dashboard_Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Dashboard_Review" xml:space="preserve">
+    <value>Items to review</value>
+  </data>
+  <data name="Dashboard_ToReview_One" xml:space="preserve">
+    <value>{0} item to review</value>
+  </data>
+  <data name="Dashboard_ToReview_Other" xml:space="preserve">
+    <value>{0} items to review</value>
+  </data>
+  <data name="Dashboard_Suggestions" xml:space="preserve">
+    <value>New suggestions</value>
+  </data>
+  <data name="Dashboard_WithSuggestions_One" xml:space="preserve">
+    <value>{0} item with new suggestions</value>
+  </data>
+  <data name="Dashboard_WithSuggestions_Other" xml:space="preserve">
+    <value>{0} items with new suggestions</value>
+  </data>
+  <data name="Dashboard_Duplicates" xml:space="preserve">
+    <value>Duplicates</value>
+  </data>
+  <data name="Dashboard_DuplicateGroups_One" xml:space="preserve">
+    <value>{0} duplicate group</value>
+  </data>
+  <data name="Dashboard_DuplicateGroups_Other" xml:space="preserve">
+    <value>{0} duplicate groups</value>
+  </data>
+  <data name="Dashboard_CouldBeFreed" xml:space="preserve">
+    <value>{0} could be freed</value>
+  </data>
+  <data name="Dashboard_Outdated" xml:space="preserve">
+    <value>Outdated analysis</value>
+  </data>
+  <data name="Dashboard_OutdatedItems_One" xml:space="preserve">
+    <value>{0} item with outdated analysis</value>
+  </data>
+  <data name="Dashboard_OutdatedItems_Other" xml:space="preserve">
+    <value>{0} items with outdated analysis</value>
+  </data>
+  <data name="Dashboard_Analyze" xml:space="preserve">
+    <value>Analyze</value>
+  </data>
+  <data name="Dashboard_Opens_Folders" xml:space="preserve">
+    <value>Opens the indexed folders.</value>
+  </data>
+  <data name="Dashboard_Opens_ModelSettings" xml:space="preserve">
+    <value>Opens the AI model settings.</value>
+  </data>
+  <data name="Dashboard_AnalysisQueued" xml:space="preserve">
+    <value>Re-analysis is already queued.</value>
+  </data>
+  <data name="Dashboard_Empty_Title" xml:space="preserve">
+    <value>Your library is empty</value>
+  </data>
+  <data name="Dashboard_Empty_Body" xml:space="preserve">
+    <value>Add a folder to see its photos and videos here.</value>
+  </data>
+  <data name="Dashboard_AddFolder" xml:space="preserve">
+    <value>Add folder…</value>
+  </data>
+  <data name="Dashboard_LoadFailed" xml:space="preserve">
+    <value>Couldn't load.</value>
+  </data>
+  <data name="Dashboard_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Dashboard_TryAgain_Name" xml:space="preserve">
+    <value>Try again: {0}</value>
+    <comment>{0} is the title of what could not be loaded.</comment>
+  </data>
+  <data name="Dashboard_Chart_Years" xml:space="preserve">
+    <value>Photos and videos by year</value>
+  </data>
+  <data name="Dashboard_Chart_Months" xml:space="preserve">
+    <value>Photos and videos by month</value>
+  </data>
+  <data name="Dashboard_Chart_Earlier" xml:space="preserve">
+    <value>Earlier</value>
+  </data>
+  <data name="Dashboard_Chart_Later" xml:space="preserve">
+    <value>Later</value>
+    <comment>The last bar: items dated after the current year.</comment>
+  </data>
+  <data name="Dashboard_Chart_Bar_One" xml:space="preserve">
+    <value>{0}: {1} item</value>
+    <comment>{0} is a year, a month, Earlier or Later; {1} is 1.</comment>
+  </data>
+  <data name="Dashboard_Chart_Bar_Other" xml:space="preserve">
+    <value>{0}: {1} items</value>
+    <comment>{0} is a year, a month, Earlier or Later.</comment>
+  </data>
+  <data name="Dashboard_Chart_Bar_Name" xml:space="preserve">
+    <value>{0}. Opens them.</value>
+    <comment>{0} is the bar, e.g. "2024: 3,120 items".</comment>
+  </data>
+  <data name="Dashboard_Chart_Note" xml:space="preserve">
+    <value>Items without a date taken are placed by their file date.</value>
+  </data>
+  <data name="Dashboard_Recent" xml:space="preserve">
+    <value>Recent activity</value>
+  </data>
+  <data name="Dashboard_OpenActivityLog" xml:space="preserve">
+    <value>Open activity log</value>
+  </data>
+  <data name="Dashboard_Back" xml:space="preserve">
+    <value>‹ Dashboard</value>
+    <comment>The link above the results that a click on the dashboard opened.</comment>
+  </data>
+  <data name="Command_CommandPalette" xml:space="preserve">
+    <value>Command _palette…</value>
+  </data>
+  <data name="Palette_Search" xml:space="preserve">
+    <value>Search commands</value>
+  </data>
+  <data name="Palette_SearchStep" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="Palette_Title" xml:space="preserve">
+    <value>Command palette</value>
+  </data>
+  <data name="Palette_List" xml:space="preserve">
+    <value>Commands</value>
+  </data>
+  <data name="Palette_RecentlyUsed" xml:space="preserve">
+    <value>Recently used</value>
+  </data>
+  <data name="Palette_Collections" xml:space="preserve">
+    <value>Collections</value>
+  </data>
+  <data name="Palette_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="Palette_NoResults" xml:space="preserve">
+    <value>No commands found</value>
+  </data>
+  <data name="Palette_TryAnother" xml:space="preserve">
+    <value>Try another word.</value>
+  </data>
+  <data name="Palette_Loading" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="Palette_LoadFailed" xml:space="preserve">
+    <value>Couldn't load the list.</value>
+  </data>
+  <data name="Palette_Retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Palette_OneCommand" xml:space="preserve">
+    <value>1 command</value>
+  </data>
+  <data name="Palette_Commands" xml:space="preserve">
+    <value>{0} commands</value>
+  </data>
+  <data name="Palette_Checked" xml:space="preserve">
+    <value>checked</value>
+  </data>
+  <data name="Palette_Submenu" xml:space="preserve">
+    <value>submenu</value>
+  </data>
+  <data name="Palette_Unavailable" xml:space="preserve">
+    <value>unavailable</value>
+  </data>
+  <data name="Palette_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Palette_RenameCollection" xml:space="preserve">
+    <value>Rename collection…</value>
+  </data>
+  <data name="Palette_DeleteCollection" xml:space="preserve">
+    <value>Delete collection…</value>
+  </data>
+  <data name="Palette_ReanalyzeReview" xml:space="preserve">
+    <value>Re-analyze review item</value>
+  </data>
+  <data name="Setting_RecentCommands" xml:space="preserve">
+    <value>Recently used commands</value>
   </data>
 </root>

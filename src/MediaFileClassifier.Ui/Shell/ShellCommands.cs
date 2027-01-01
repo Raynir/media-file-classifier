@@ -74,6 +74,7 @@ public sealed class ShellCommands : ICommandContributor
     private readonly Localizer localizer;
     private readonly IAppPaths paths;
     private readonly IFolderLauncher folderLauncher;
+    private readonly ShellRegions? regions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ShellCommands"/> class.
@@ -83,8 +84,10 @@ public sealed class ShellCommands : ICommandContributor
     /// <param name="localizer">UI strings.</param>
     /// <param name="paths">App folders.</param>
     /// <param name="folderLauncher">Opens folders in the file manager.</param>
-    public ShellCommands(ShellLayout layout, ThemeService theme, Localizer localizer, IAppPaths paths, IFolderLauncher folderLauncher)
+    /// <param name="regions">Tells whether the page shown goes with the details panel, or <c>null</c> for always.</param>
+    public ShellCommands(ShellLayout layout, ThemeService theme, Localizer localizer, IAppPaths paths, IFolderLauncher folderLauncher, ShellRegions? regions = null)
     {
+        this.regions = regions;
         this.layout = layout;
         this.theme = theme;
         this.localizer = localizer;
@@ -104,7 +107,7 @@ public sealed class ShellCommands : ICommandContributor
         AppCommand[] layoutCommands =
         [
             .. AddPanelCommands(registry, layout.Navigation, 100, "Navigation", "Icon.PanelLeftOpen", "Icon.Menu"),
-            .. AddPanelCommands(registry, layout.Details, 110, "Details", "Icon.PanelRightOpen", "Icon.PanelRightClose"),
+            .. AddPanelCommands(registry, layout.Details, 110, "Details", "Icon.PanelRightOpen", "Icon.PanelRightClose", WhyNoDetails),
             registry.Add(new AppCommand(ToggleStatusBar, CommandGroups.View, 140, "Command_ToggleStatusBar", () => layout.IsStatusBarVisible = !layout.IsStatusBarVisible)
             {
                 ToggleType = MenuItemToggleType.CheckBox,
@@ -112,13 +115,25 @@ public sealed class ShellCommands : ICommandContributor
             }),
         ];
         registry.Add(new AppCommand(ResetLayout, CommandGroups.View, 150, "Command_ResetLayout", layout.Reset));
-        layout.StateChanged += (_, _) =>
+        void RefreshLayoutCommands()
         {
             foreach (var command in layoutCommands)
             {
                 command.Refresh();
             }
-        };
+        }
+
+        layout.StateChanged += (_, _) => RefreshLayoutCommands();
+        if (regions is not null)
+        {
+            regions.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ShellRegions.HasDetails))
+                {
+                    RefreshLayoutCommands();
+                }
+            };
+        }
 
         var themeCommands = new[]
         {
@@ -172,11 +187,14 @@ public sealed class ShellCommands : ICommandContributor
         return false;
     }
 
+    // On a page without details, such as the dashboard, the panel is hidden whatever its state.
+    private string? WhyNoDetails() => regions?.HasDetails == false ? localizer.Get("Command_NoDetailsHere") : null;
+
     // Each side panel gets: show or hide, collapse or expand, and a choice of Expanded, Collapsed and Hidden,
     // all in the panel's View submenu. Their shortcuts are in DefaultKeymap. IDs and keys follow the panel's name,
     // e.g. view.toggle-navigation, Command_ToggleNavigation and Menu_NavigationPanel.
     private static AppCommand[] AddPanelCommands(
-        CommandRegistry registry, SidePanel panel, int order, string name, string toggleIcon, string collapseIcon)
+        CommandRegistry registry, SidePanel panel, int order, string name, string toggleIcon, string collapseIcon, Func<string?>? whyDisabled = null)
     {
         var id = name.ToLowerInvariant();
         var submenu = $"Menu_{name}Panel";
@@ -187,6 +205,7 @@ public sealed class ShellCommands : ICommandContributor
                 Submenu = submenu,
                 ToggleType = MenuItemToggleType.Radio,
                 IsCheckedRule = isChecked,
+                WhyDisabled = whyDisabled,
             });
 
         return
@@ -198,11 +217,13 @@ public sealed class ShellCommands : ICommandContributor
             {
                 Submenu = submenu,
                 IconKey = toggleIcon,
+                WhyDisabled = whyDisabled,
             }),
             registry.Add(new AppCommand($"view.collapse-{id}", CommandGroups.View, order + 6, $"Command_Collapse{name}", panel.ToggleCollapsed)
             {
                 Submenu = submenu,
                 IconKey = collapseIcon,
+                WhyDisabled = whyDisabled,
             }),
         ];
     }

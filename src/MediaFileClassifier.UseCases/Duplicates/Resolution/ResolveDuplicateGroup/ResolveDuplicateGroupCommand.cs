@@ -6,6 +6,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.UseCases.Duplicates.MergeMetadata;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -86,13 +87,15 @@ public sealed record ResolveDuplicateGroupResult(
 /// <param name="logger">Logs what was resolved.</param>
 /// <param name="trash">Moves files to the system trash; <see langword="null"/> on a platform without one, and then every
 /// file to trash is skipped.</param>
+/// <param name="work">Keeps the hidden app from quitting by itself meanwhile.</param>
 public sealed class ResolveDuplicateGroupCommandHandler(
     ILibrarySession session,
     ISender sender,
     IPublisher publisher,
     TimeProvider clock,
     ILogger<ResolveDuplicateGroupCommandHandler> logger,
-    IFileTrash? trash = null) : IRequestHandler<ResolveDuplicateGroupCommand, ResolveDuplicateGroupResult>
+    IFileTrash? trash = null,
+    LibraryWorkRegistry? work = null) : IRequestHandler<ResolveDuplicateGroupCommand, ResolveDuplicateGroupResult>
 {
     /// <summary>
     /// Resolves the group.
@@ -105,6 +108,7 @@ public sealed class ResolveDuplicateGroupCommandHandler(
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Options);
 
+        using var running = work?.Hold();
         if (session.Current is not { } library
             || await library.Duplicates.GetAsync(request.GroupId, cancellationToken).ConfigureAwait(false) is not { State: DuplicateGroupState.Open } group)
         {

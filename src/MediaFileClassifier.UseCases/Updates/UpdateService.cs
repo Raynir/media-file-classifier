@@ -49,6 +49,7 @@ public sealed partial class UpdateService : IDisposable
     private readonly IAppUpdater updater;
     private readonly ISettingsStore settings;
     private readonly TimeProvider clock;
+    private readonly IRunningAppCopies? copies;
     private readonly ILogger log;
     private ITimer? timer;
     private CancellationTokenSource? download;
@@ -60,12 +61,15 @@ public sealed partial class UpdateService : IDisposable
     /// <param name="updater">The updater.</param>
     /// <param name="settings">The settings.</param>
     /// <param name="clock">The clock.</param>
+    /// <param name="copies">Finds other running copies; without it (a head that has only one) there are none.</param>
     /// <param name="logger">The log.</param>
-    public UpdateService(IAppUpdater updater, ISettingsStore settings, TimeProvider clock, ILogger<UpdateService>? logger = null)
+    public UpdateService(
+        IAppUpdater updater, ISettingsStore settings, TimeProvider clock, IRunningAppCopies? copies = null, ILogger<UpdateService>? logger = null)
     {
         this.updater = updater;
         this.settings = settings;
         this.clock = clock;
+        this.copies = copies;
         log = (ILogger?)logger ?? NullLogger.Instance;
     }
 
@@ -273,6 +277,12 @@ public sealed partial class UpdateService : IDisposable
     }
 
     /// <summary>
+    /// Tells whether another copy of the app runs, which installing an update would close (MFC-1249).
+    /// </summary>
+    /// <returns><see langword="true"/> when the update has to wait.</returns>
+    public bool IsAnotherCopyRunning() => copies?.IsAnotherRunning() ?? false;
+
+    /// <summary>
     /// Undoes <see cref="RequestRestart"/>, e.g. when closing the app was cancelled.
     /// </summary>
     public void CancelRestart() => IsRestartRequested = false;
@@ -281,12 +291,19 @@ public sealed partial class UpdateService : IDisposable
     /// Hands the downloaded update to the installer, which applies it once this process has exited, and restarts the
     /// app when <see cref="RequestRestart"/> asked for it. The desktop entry point calls it last, after the clean exit
     /// (D851). An update downloaded while the app was quit with jobs running is applied too: quitting already stopped
-    /// them, and their work resumes at the next start.
+    /// them, and their work resumes at the next start. While another copy runs the update stays, for the last copy to
+    /// quit or a later start, also when that copy was started after Restart now (MFC-1249).
     /// </summary>
     public void ApplyAfterExit()
     {
         if (!updater.CanUpdate || updater.Downloaded is not { } update)
         {
+            return;
+        }
+
+        if (IsAnotherCopyRunning())
+        {
+            LogApplyPostponed(log, update.Version);
             return;
         }
 
@@ -514,6 +531,9 @@ public sealed partial class UpdateService : IDisposable
     }
 
     private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Update {Version} isn't installed now: another copy of the app is running")]
+    private static partial void LogApplyPostponed(ILogger logger, string version);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The update to apply couldn't be recorded")]
     private static partial void LogApplyNotRecorded(ILogger logger, Exception exception);

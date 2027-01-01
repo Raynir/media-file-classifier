@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.ViewModels;
 
 namespace MediaFileClassifier.Ui.Shell;
@@ -27,6 +28,7 @@ public sealed partial class ShellRegions : ObservableObject
     /// Gets or sets the media browser in the centre (E14).
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDetails), nameof(IsDetailsVisible))]
     public partial ViewModelBase? Browser { get; set; }
 
     /// <summary>
@@ -40,13 +42,42 @@ public sealed partial class ShellRegions : ObservableObject
     /// details panel are hidden, and the menu bar and status bar stay (Single review, D627).
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsChromeVisible), nameof(IsToolbarShown))]
+    [NotifyPropertyChangedFor(nameof(IsChromeVisible), nameof(IsToolbarShown), nameof(IsDetailsVisible))]
     public partial bool IsFullWindow { get; set; }
+
+    /// <summary>
+    /// Gets or sets the full-screen viewer (E14-S08): a layer over the whole window while set. The rest of the window
+    /// stays loaded behind it, hidden and out of reach of the keyboard.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsViewerClosed))]
+    public partial ViewModelBase? Viewer { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the window covers its screen for the viewer. The window applies it.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsViewerFullScreen { get; set; }
+
+    /// <summary>
+    /// Gets a value indicating whether no viewer is open, so the window's own content shows.
+    /// </summary>
+    public bool IsViewerClosed => Viewer is null;
 
     /// <summary>
     /// Gets a value indicating whether the side panels and the toolbar may show.
     /// </summary>
     public bool IsChromeVisible => !IsFullWindow;
+
+    /// <summary>
+    /// Gets a value indicating whether the browser area's content goes with the details panel; the dashboard doesn't.
+    /// </summary>
+    public bool HasDetails => Browser is not IBrowserPage { HasDetails: false };
+
+    /// <summary>
+    /// Gets a value indicating whether the details panel may show. Its own state, such as its width, stays as it is.
+    /// </summary>
+    public bool IsDetailsVisible => IsChromeVisible && HasDetails;
 
     /// <summary>
     /// Gets a value indicating whether the toolbar shows: something fills it and the window is not full-window.

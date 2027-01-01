@@ -20,6 +20,10 @@
       <Setter Property="Spacing" Value="{DynamicResource Space.L}" />
       <Setter Property="Margin" Value="{DynamicResource Padding.TileRow}" />
     </Style>
+    <!-- List rows touch, so each takes ListRowHeight, which scrolling, dropping and selecting count with. -->
+    <Style Selector="ItemsControl.List views|ThumbnailRowPanel">
+      <Setter Property="Margin" Value="0" />
+    </Style>
     <Style Selector="Border.ThumbnailTile">
       <Setter Property="Background" Value="{DynamicResource Brush.Surface.Tile}" />
       <Setter Property="CornerRadius" Value="{DynamicResource Radius.Tile}" />
@@ -221,7 +225,8 @@
                          FontSize="{DynamicResource FontSize.Caption}"
                          TextTrimming="CharacterEllipsis" />
             </StackPanel>
-            <Panel Height="{Binding ImageHeight}">
+            <!-- A hover preview (E14-S09) goes in above the thumbnail, under the badges. -->
+            <Panel x:Name="TileImage" Height="{Binding ImageHeight}">
               <controls:MediaThumbnail Source="{Binding Thumbnail}"
                                        MediaType="{Binding MediaType}"
                                        IsFailed="{Binding IsThumbnailFailed}"
@@ -469,6 +474,13 @@
       <Panel DockPanel.Dock="Right" IsVisible="{Binding Sort, Converter={x:Static ObjectConverters.IsNotNull}}">
         <searchViews:SortBarView DataContext="{Binding Sort}" />
       </Panel>
+      <HyperlinkButton DockPanel.Dock="Left"
+                       x:Name="DashboardBackLink"
+                       Content="{l:Loc Dashboard_Back}"
+                       Command="{Binding DashboardLink.GoBackCommand}"
+                       IsVisible="{Binding DashboardLink.IsShown, FallbackValue=False}"
+                       Margin="{DynamicResource Padding.Compact}"
+                       VerticalAlignment="Top" />
       <Border IsVisible="{Binding Filters.IsVisible, FallbackValue=False}">
         <searchViews:FilterBarView DataContext="{Binding Filters}" />
       </Border>
@@ -518,7 +530,7 @@
             BorderBrush="{DynamicResource Brush.Border.Divider}">
       <views:ListHeaderView x:Name="ListHeader" DataContext="{Binding ListColumns}" HorizontalAlignment="Left" />
     </Border>
-    <Panel x:Name="GridHost">
+    <Panel x:Name="GridHost" ClipToBounds="True">
       <ScrollViewer x:Name="Scroller"
                     HorizontalScrollBarVisibility="Disabled"
                     Focusable="True"
@@ -539,6 +551,23 @@
           </views:ThumbnailRowsControl.ItemsPanel>
         </views:ThumbnailRowsControl>
       </ScrollViewer>
+
+      <!-- The selection rectangle (E14-S11), over the tiles; decoration only. -->
+      <Canvas IsHitTestVisible="False">
+        <Border x:Name="RubberBandBox"
+                IsVisible="False"
+                BorderThickness="1"
+                Background="{DynamicResource Brush.Selection.Rectangle.Fill}"
+                BorderBrush="{DynamicResource Brush.Selection.Rectangle.Border}"
+                AutomationProperties.AccessibilityView="Raw" />
+      </Canvas>
+
+      <!-- Tells a screen reader how many items a rectangle selected, once. -->
+      <TextBlock x:Name="SelectionAnnouncement"
+                 Height="0"
+                 VerticalAlignment="Bottom"
+                 Text="{Binding Announcement}"
+                 AutomationProperties.LiveSetting="Polite" />
 
       <!-- The insertion line of a drag in the manual order (D702): 2 px, in the selection border colour. -->
       <Border x:Name="InsertionLine"

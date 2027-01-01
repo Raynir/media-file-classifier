@@ -7,7 +7,9 @@ using System.Reflection;
 using System.Text.Json;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.LogicalTree;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -22,6 +24,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.CustomFields;
+using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
 using MediaFileClassifier.Domain.Transcripts;
@@ -79,6 +82,8 @@ namespace MediaFileClassifier.Desktop.Smoke;
 /// <param name="log">Collects log entries that fail the run.</param>
 internal sealed class SmokeRunner(IServiceProvider services, Window window, SmokeOptions options, SmokeLogWatch log)
 {
+    private object? pointerDevice;
+
     /// <summary>
     /// The files <c>library sample</c> copies from <c>tests/SampleMedia</c>: still images, an animated GIF and WebP,
     /// and videos.
@@ -100,6 +105,9 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         .Where(group => group.Key != Key.None)
         .ToDictionary(group => group.Key, group => group.First());
 
+    private InputElement? lastFocused;
+    private bool deactivated;
+
     /// <summary>
     /// Gets the report lines so far.
     /// </summary>
@@ -112,6 +120,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     /// <returns>The failed step and why, or <see langword="null"/> when every step passed.</returns>
     public async Task<string?> RunAsync(IReadOnlyList<SmokeStep> steps)
     {
+        TrackFocus();
         // Backups are suggested in Documents, which a run must not write to.
         services.GetRequiredService<LibraryBackupSettings>().Documents = Path.Combine(options.DataDirectory, "documents");
 
@@ -221,6 +230,16 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return null;
             case "select":
                 return await SelectAsync(step.Argument);
+            case "notify":
+                SmokeScript.TryParseNotification(step.Argument, out var notification);
+                services.GetRequiredService<INotificationService>().Notify(notification!);
+                return null;
+            case "hide-window":
+                window.Hide();
+                return null;
+            case "show-window":
+                window.Show();
+                return null;
             case "seed-crash":
                 return await SeedCrashAsync();
             case "seed-activity":
@@ -233,6 +252,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return await SeedVisualDuplicatesAsync();
             case "seed-keyframes":
                 return await SeedKeyframesAsync(step.Argument);
+            case "seed-analyzed":
+                return await SeedAnalyzedAsync(step.Argument);
             case "seed-match":
                 return await SeedMatchAsync(step.Argument);
             case "seed-review":
@@ -476,6 +497,8 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 // Scrolls the control into view in its scroll viewer, for a panel longer than the window (E08-S05).
                 (FindVisible(step.Argument) ?? throw new SmokeStepException($"no visible control '{step.Argument}'")).BringIntoView();
                 return null;
+            case "pointer":
+                return DrivePointer(step.Argument);
             case "key":
                 return PressKey(step.Argument, FocusedOrWindow());
             case "dialog-key":
@@ -1122,6 +1145,19 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         throw new SmokeStepException("the visual duplicate queue didn't empty");
     }
 
+    // Marks an item as indexed for search now, as an analysis does, which otherwise needs the AI model (MFC-1246).
+    private async Task<string> SeedAnalyzedAsync(string fileName)
+    {
+        var source = services.GetRequiredService<IMediaResultSource>();
+        var page = await source.GetPageAsync(0, await source.CountAsync(CancellationToken.None), CancellationToken.None);
+        var summary = page.FirstOrDefault(item => string.Equals(item.FileName, fileName, StringComparison.OrdinalIgnoreCase))
+            ?? throw new SmokeStepException($"no item named '{fileName}'");
+        var library = services.GetRequiredService<ILibrarySession>().Current ?? throw new SmokeStepException("no library is open");
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+        await library.AnalyzerStates.SetAsync([AnalyzerState.Done(summary.Id, AnalyzerKeys.Embedding, null, now)]);
+        return $"marked {fileName} as analyzed";
+    }
+
     // Keyframes exist only after AI analysis, which needs the model. This does what the analysis does for them: it
     // samples the real video, stores the keyframes and writes their pictures (E14-S13), so the strip shows.
     private async Task<string> SeedKeyframesAsync(string fileName)
@@ -1140,7 +1176,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             format = await services.GetRequiredService<IMediaFormatRegistry>().DetectAsync(stream, fileName, CancellationToken.None);
         }
 
-        var sample = await services.GetRequiredService<IFrameSampler>().SampleAsync(content, format, metadata, FrameSamplingOptions.Default, CancellationToken.None);
+        using var sample = await services.GetRequiredService<IFrameSampler>().SampleAsync(content, format, metadata, FrameSamplingOptions.Default, CancellationToken.None);
         if (sample.Frames.Count == 0)
         {
             throw new SmokeStepException($"no frames were sampled ({string.Join(", ", sample.Warnings.Select(warning => warning.Code))})");
@@ -1580,7 +1616,37 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         return $"{gesture.Key}/{PhysicalKeys.GetValueOrDefault(gesture.Key)} {gesture.KeyModifiers} to {target.GetType().Name}";
     }
 
-    private Interactive FocusedOrWindow() => window.FocusManager?.GetFocusedElement() as Interactive ?? window;
+    // Windows takes the keyboard focus off the window when another one is activated, and a key then goes to the menu.
+    // A script types on while somebody uses the computer, so the last focused control gets the focus back (MFC-517).
+    private Interactive FocusedOrWindow()
+    {
+        if (window.FocusManager?.GetFocusedElement() is Interactive focused)
+        {
+            return focused;
+        }
+
+        if (deactivated && lastFocused is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }
+            && TopLevel.GetTopLevel(lastFocused) == window)
+        {
+            lastFocused.Focus();
+            return lastFocused;
+        }
+
+        return window;
+    }
+
+    private void TrackFocus()
+    {
+        window.Deactivated += (_, _) => deactivated = true;
+        window.AddHandler(
+            InputElement.GotFocusEvent,
+            (_, e) =>
+            {
+                lastFocused = e.Source as InputElement;
+                deactivated = false;
+            },
+            handledEventsToo: true);
+    }
 
     private async Task WaitForAsync(SmokeStep step)
     {
@@ -1716,6 +1782,36 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     private Control? FindVisibleInDialog(string name) => Dialog()?.GetVisualDescendants()
         .OfType<Control>()
         .FirstOrDefault(control => (control.Name == name || control.GetType().Name == name) && control.IsEffectivelyVisible);
+
+    // Feeds the window the input a mouse would, at a point of a control, so a drag can be driven without moving the
+    // user's pointer. The left button stays down between "down" and "up"; "hover" moves with no button. The input types are Avalonia's private API,
+    // reached by reflection, as this is Debug-only test tooling.
+    private string? DrivePointer(string argument)
+    {
+        var parts = argument.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var control = FindVisible(parts[1]) ?? throw new SmokeStepException($"no visible control '{parts[1]}'");
+        var local = new Point(double.Parse(parts[2], CultureInfo.InvariantCulture), double.Parse(parts[3], CultureInfo.InvariantCulture));
+        var position = control.TranslatePoint(local, window) ?? throw new SmokeStepException($"'{parts[1]}' isn't in the window");
+        var modifiers = parts.Length < 5 ? RawInputModifiers.None : parts[4] == "Ctrl" ? RawInputModifiers.Control : RawInputModifiers.Shift;
+        var (type, held) = parts[0] switch
+        {
+            "down" => (RawPointerEventType.LeftButtonDown, RawInputModifiers.LeftMouseButton),
+            "up" => (RawPointerEventType.LeftButtonUp, RawInputModifiers.None),
+            "hover" => (RawPointerEventType.Move, RawInputModifiers.None),
+            _ => (RawPointerEventType.Move, RawInputModifiers.LeftMouseButton),
+        };
+
+        const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        var platform = typeof(TopLevel).GetProperty("PlatformImpl", Any)!.GetValue(window)!;
+        var input = (Delegate)platform.GetType().GetProperty("Input", Any)!.GetValue(platform)!;
+        var device = typeof(MouseDevice).GetConstructors(Any).OrderBy(candidate => candidate.GetParameters().Length).First();
+        pointerDevice ??= device.Invoke([.. device.GetParameters().Select(parameter => parameter.HasDefaultValue ? parameter.DefaultValue : null)]);
+        var root = typeof(TopLevel).GetProperty("InputRoot", Any)?.GetValue(window) ?? window;
+        var constructor = typeof(RawPointerEventArgs).GetConstructors(Any)
+            .Single(candidate => candidate.GetParameters() is { Length: 6 } all && all[4].ParameterType == typeof(Point));
+        input.DynamicInvoke(constructor.Invoke([pointerDevice, (ulong)Environment.TickCount64, root, type, position, modifiers | held]));
+        return null;
+    }
 
     /// <summary>
     /// Finds a shown control by its <c>x:Name</c> or its type name.

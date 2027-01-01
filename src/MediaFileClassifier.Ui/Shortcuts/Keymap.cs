@@ -62,9 +62,21 @@ public sealed partial class Keymap
     /// <param name="scopes">The scopes around the focused element, innermost first. <see cref="ShortcutScopes.Global"/>
     /// is tried after them.</param>
     /// <returns>The visible command bound to the keys in the innermost matching scope where it applies, or <c>null</c>.</returns>
-    public AppCommand? Find(KeyChord chord, IEnumerable<string> scopes)
+    public AppCommand? Find(KeyChord chord, IEnumerable<string> scopes) =>
+        FindIn(chord, scopes.Append(ShortcutScopes.Global));
+
+    /// <summary>
+    /// Finds the command that a key press runs in one scope only, without the global ones: for a layer over the whole
+    /// window, such as the full-screen viewer.
+    /// </summary>
+    /// <param name="chord">The keys pressed.</param>
+    /// <param name="scope">The layer's scope.</param>
+    /// <returns>The command, or <c>null</c>.</returns>
+    public AppCommand? FindOnly(KeyChord chord, string scope) => FindIn(chord, [scope]);
+
+    private AppCommand? FindIn(KeyChord chord, IEnumerable<string> scopes)
     {
-        foreach (var scope in scopes.Append(ShortcutScopes.Global))
+        foreach (var scope in scopes)
         {
             var binding = Bindings.FirstOrDefault(candidate => candidate.Scope == scope && candidate.Chord == chord);
             if (binding is not null && commands[binding.CommandId] is { IsVisible: true } command

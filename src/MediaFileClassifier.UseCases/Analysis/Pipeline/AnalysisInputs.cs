@@ -3,6 +3,8 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
+using MediaFileClassifier.Infrastructure.Abstractions.Frames;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.UseCases.Analysis.Keyframes;
@@ -15,8 +17,9 @@ namespace MediaFileClassifier.UseCases.Analysis.Pipeline;
 /// A still image is read and decoded on first use, at the size every enabled analyzer needs together, and each
 /// analyzer gets a copy shrunk to its own size. A video or animated image is sampled and its keyframes stored once,
 /// through <see cref="ItemKeyframeSampler"/> (E06-S02). Analyzers of one item run one after another, so this isn't thread-safe.
+/// Dispose it after the last analyzer: the frames of a long video are in a temporary file (MFC-1244).
 /// </summary>
-public sealed class AnalysisInputs
+public sealed class AnalysisInputs : IDisposable
 {
     private readonly IAnalysisImageDecoder decoder;
     private readonly ItemKeyframeSampler keyframeSampler;
@@ -62,6 +65,17 @@ public sealed class AnalysisInputs
         Format = format;
         Metadata = metadata;
     }
+
+    /// <summary>
+    /// Gets the most frames of this one analysis, which only ever lowers the setting's limit; <see langword="null"/>
+    /// for none (D1386).
+    /// </summary>
+    public int? MaxFrames { get; init; }
+
+    /// <summary>
+    /// Gets what starts following the reading of the frames, for the processing page; <see langword="null"/> for none.
+    /// </summary>
+    public Func<IFrameReading>? StartReading { get; init; }
 
     /// <summary>
     /// Gets the item's content.
@@ -149,7 +163,7 @@ public sealed class AnalysisInputs
     /// Gets the keyframes, sampled and stored once. With a sampling warning there may be none.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The keyframes, with their pixels, and the sampling warnings.</returns>
+    /// <returns>The keyframes, whose pixels are readable until this is disposed, and the sampling warnings.</returns>
     public async Task<FrameInputs> GetFramesAsync(CancellationToken cancellationToken)
     {
         if (!HasFrames)
@@ -162,17 +176,26 @@ public sealed class AnalysisInputs
             return frames;
         }
 
-        frames = await keyframeSampler.SampleAndStoreAsync(library, Content, Format, Metadata, cancellationToken).ConfigureAwait(false);
+        using var reading = StartReading?.Invoke();
+        frames = await keyframeSampler.SampleAndStoreAsync(library, Content, Format, Metadata, MaxFrames, reading, cancellationToken).ConfigureAwait(false);
         return frames;
     }
+
+    /// <inheritdoc />
+    public void Dispose() => frames?.Dispose();
 }
 
 /// <summary>
 /// An item's keyframes, ready for the analyzers.
 /// </summary>
-/// <param name="Frames">The stored keyframes and their pixels, in time order.</param>
+/// <param name="Frames">The stored keyframes, in time order. Their pixels are read one by one, until this is disposed.</param>
 /// <param name="Warnings">Sampling warnings, e.g. FFmpeg missing.</param>
-public sealed record FrameInputs(IReadOnlyList<KeyframeImage> Frames, IReadOnlyList<ExtractionWarning> Warnings);
+/// <param name="Sample">The sample the frames come from, disposed with this.</param>
+public sealed record FrameInputs(IReadOnlyList<KeyframeImage> Frames, IReadOnlyList<ExtractionWarning> Warnings, FrameSample Sample) : IDisposable
+{
+    /// <inheritdoc />
+    public void Dispose() => Sample.Dispose();
+}
 
 /// <summary>
 /// How large a decoded still image must be. A decode meets every enabled analyzer's size together.

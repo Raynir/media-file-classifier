@@ -118,6 +118,27 @@ public interface IMediaItemRepository
     Task<IReadOnlyList<ItemStatisticsCount>> CountByTypeAndStatusAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets the earliest and the latest date of the items before a day (MFC-868). The date is the Date filter's: the
+    /// date taken, else the file date, in local time. Excluded items and the hidden files of pairs don't count.
+    /// </summary>
+    /// <param name="before">The local day that ends the range; items from its start on don't count.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The two local clock times, or <see langword="null"/> when there are no such items.</returns>
+    Task<(DateTime First, DateTime Last)?> GetDateSpanAsync(DateTime before, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Counts the items between local days, by the date of <see cref="GetDateSpanAsync"/>, in one aggregate query
+    /// (MFC-868). Each count is the number of items the Date filter finds for the same range.
+    /// </summary>
+    /// <param name="bounds">The local days that separate the ranges, ascending, at least one.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// One count more than there are bounds: the items before the first bound, those from each bound to the next, and
+    /// those from the last bound on.
+    /// </returns>
+    Task<IReadOnlyList<int>> CountByDateAsync(IReadOnlyList<DateTime> bounds, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets the exact duplicate candidates: groups of items that share a full content hash (E03-S07-T06). Duplicate
     /// review and resolution build on them (E12).
     /// </summary>
@@ -172,15 +193,17 @@ public interface IMediaItemRepository
     Task<IReadOnlyList<MediaItemSummary>> GetSummariesAsync(int offset, int limit, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets item IDs in the newest-first order of <see cref="GetSummariesAsync(int, int, CancellationToken)"/>, without loading the items
-    /// (E14-S03): for range selection and for resolving Select all.
+    /// Gets the IDs of the items a filter shows, in the order of
+    /// <see cref="GetSummariesAsync(MediaItemFilter, int, int, CancellationToken)"/>, without loading the items (E14-S03):
+    /// for range selection and for resolving Select all.
     /// </summary>
+    /// <param name="filter">The items to read, the same as for the counts and pages.</param>
     /// <param name="offset">Number of IDs to skip, counted from <paramref name="newest"/> when it's given.</param>
     /// <param name="limit">Maximum number of IDs to return.</param>
     /// <param name="newest">If given, only this item and older ones, so items added later are left out.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The IDs.</returns>
-    Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(int offset, int limit, Id<MediaItem>? newest = null, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Id<MediaItem>>> GetIdsAsync(MediaItemFilter filter, int offset, int limit, Id<MediaItem>? newest = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Marks or unmarks items as favorites (E11-S01), in batches of one transaction each and without loading the items,

@@ -133,7 +133,7 @@ public sealed class WriteConcurrencyTests
         var database = new FileInfo(Path.Combine(folder.Path, "library.db"));
         var clock = new ManualClock();
         var connections = new LibraryConnectionFactory(database.FullName);
-        var writer = await LibraryWriter.StartAsync(connections, clock, Token);
+        var writer = await LibraryWriter.StartAsync(connections, clock, WalCheckpointer.LogSizeLimit, Token);
         try
         {
             // The first request checkpoints at once, then the checkpointer waits out the interval on the clock.

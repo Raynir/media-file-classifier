@@ -29,6 +29,7 @@ public sealed class LibrarySettingsPageTests : IDisposable
         .AddSingleton<Infrastructure.Abstractions.Formats.IMediaFormatRegistry>(new Infrastructure.Media.Formats.MediaFormatRegistry([]))
         .AddLogging()
         .AddUseCases()
+        .AddSingleton<Infrastructure.Abstractions.Notifications.INotificationHistoryStore>(new MediaFileClassifier.Testing.Notifications.InMemoryNotificationHistoryStore())
         .AddUi()
         .BuildServiceProvider();
 

@@ -31,7 +31,7 @@ public sealed class GetLibraryStatisticsTests
 
         var statistics = await new GetLibraryStatisticsQueryHandler(session).Handle(new GetLibraryStatisticsQuery(), Token);
 
-        Assert.Equal(LibraryStatistics.Empty with { Videos = 1, Pending = 1, MediaSizeBytes = 50 }, statistics);
+        Assert.Equal(LibraryStatistics.Empty with { Videos = 1, Pending = 1, VideosSizeBytes = 50 }, statistics);
     }
 
     [Theory]
@@ -44,7 +44,24 @@ public sealed class GetLibraryStatisticsTests
     {
         var statistics = GetLibraryStatisticsQueryHandler.Summarize([new(MediaType.Image, status, 1, 10)]);
 
-        Assert.Equal(new LibraryStatistics(1, 0, 0, indexed, pending, errors, missing, size), statistics);
+        Assert.Equal(new LibraryStatistics(1, 0, 0, indexed, pending, errors, missing, size, 0, 0), statistics);
+    }
+
+    [Fact]
+    public void Summarize_SplitsTheSizeByMediaType()
+    {
+        var statistics = GetLibraryStatisticsQueryHandler.Summarize(
+        [
+            new(MediaType.Image, MediaItemStatus.Indexed, 2, 10),
+            new(MediaType.Image, MediaItemStatus.Error, 1, 5),
+            new(MediaType.Image, MediaItemStatus.Missing, 1, 1000),
+            new(MediaType.AnimatedImage, MediaItemStatus.Pending, 1, 200),
+            new(MediaType.Video, MediaItemStatus.Discovered, 1, 3000),
+            new(MediaType.Video, MediaItemStatus.Excluded, 1, 40_000),
+        ]);
+
+        Assert.Equal((15, 200, 3000), (statistics.ImagesSizeBytes, statistics.AnimatedImagesSizeBytes, statistics.VideosSizeBytes));
+        Assert.Equal(3215, statistics.MediaSizeBytes);
     }
 
     [Fact]

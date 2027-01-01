@@ -202,9 +202,16 @@ public sealed partial class VideoPlayerSettingViewModel : ViewModelBase
         isLoading = true;
         try
         {
-            Options = [.. Enum.GetValues<VideoPlayerKind>()
+            VideoPlayerOption[] options = [.. Enum.GetValues<VideoPlayerKind>()
                 .Where(kind => kind == VideoPlayerKind.Default || players is not null)
                 .Select(kind => new VideoPlayerOption(kind, Label(kind)))];
+
+            // The same list stays, so the box doesn't lose its choice while it is being made.
+            if (!Options.SequenceEqual(options))
+            {
+                Options = options;
+            }
+
             Selected = Options.FirstOrDefault(option => option.Kind == Kind) ?? Options[0];
 
             // A field with an error keeps what was typed.

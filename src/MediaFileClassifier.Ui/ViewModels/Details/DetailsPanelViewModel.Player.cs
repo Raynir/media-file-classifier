@@ -44,7 +44,7 @@ public sealed partial class DetailsPanelViewModel
                 return video.Position > TimeSpan.Zero ? video.Position : null;
             }
 
-            if (Strip?.Moment is { } chosen)
+            if (Strip?.ChosenMoment is { } chosen)
             {
                 return chosen;
             }

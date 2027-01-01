@@ -177,6 +177,12 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
     public partial TimeSpan? Moment { get; private set; }
 
     /// <summary>
+    /// Gets the moment the user chose, or <see langword="null"/>: unlike <see cref="Moment"/>, not the best match the
+    /// strip selected by itself.
+    /// </summary>
+    public TimeSpan? ChosenMoment { get; private set; }
+
+    /// <summary>
     /// Gets a value indicating whether the chosen time is on the clipboard.
     /// </summary>
     [ObservableProperty]
@@ -213,6 +219,7 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
         Clear();
         IsLoaded = false;
         Moment = null;
+        ChosenMoment = null;
         IsMomentCopied = false;
         IsVisible = item is { MediaType: MediaType.Video or MediaType.AnimatedImage };
         shown = IsVisible ? item : null;
@@ -274,6 +281,7 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
 
         IsMomentCopied = false;
         Moment = keyframe.Timestamp;
+        ChosenMoment = keyframe.Timestamp;
         Chosen?.Invoke(this, keyframe.Timestamp);
     }
 
@@ -289,7 +297,8 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
             return;
         }
 
-        var opening = MomentToOpen?.Invoke() ?? Moment;
+        var selected = Moment;
+        var opening = MomentToOpen?.Invoke() ?? selected;
         OpenPlayer?.Invoke();
         if (opening is { } moment && clipboard is not null)
         {
@@ -297,7 +306,9 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
             {
                 await clipboard.SetTextAsync(Format.Timestamp(moment));
                 CopiedMoment = moment;
-                IsMomentCopied = Moment is null || Moment == moment;
+
+                // Not when another frame was chosen while the clipboard was busy.
+                IsMomentCopied = Moment == selected;
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
             {

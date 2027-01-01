@@ -152,7 +152,10 @@
             <DockPanel.IsVisible>
               <MultiBinding Converter="{x:Static BoolConverters.Or}">
                 <Binding Path="Layout.Navigation.NeedsOpenButton" />
-                <Binding Path="Layout.Details.NeedsOpenButton" />
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="Layout.Details.NeedsOpenButton" />
+                  <Binding Path="Regions.HasDetails" />
+                </MultiBinding>
               </MultiBinding>
             </DockPanel.IsVisible>
             <Button DockPanel.Dock="Left"
@@ -165,10 +168,15 @@
             </Button>
             <Button DockPanel.Dock="Right"
                     Classes="Icon"
-                    IsVisible="{Binding Layout.Details.NeedsOpenButton}"
                     Command="{Binding Commands[view.toggle-details]}"
                     ToolTip.Tip="{Binding Commands[view.toggle-details].ToolTip}"
                     AutomationProperties.Name="{Binding Commands[view.toggle-details].PlainLabel}">
+              <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="Layout.Details.NeedsOpenButton" />
+                  <Binding Path="Regions.HasDetails" />
+                </MultiBinding>
+              </Button.IsVisible>
               <PathIcon Data="{StaticResource Icon.PanelRightOpen}" />
             </Button>
             <Panel />
@@ -204,7 +212,7 @@
         <Panel.IsVisible>
           <MultiBinding Converter="{x:Static BoolConverters.And}">
             <Binding Path="Layout.Details.IsShown" />
-            <Binding Path="Regions.IsChromeVisible" />
+            <Binding Path="Regions.IsDetailsVisible" />
           </MultiBinding>
         </Panel.IsVisible>
         <Border x:Name="DetailsPanel" Classes="Panel" BorderThickness="1,0,0,0">

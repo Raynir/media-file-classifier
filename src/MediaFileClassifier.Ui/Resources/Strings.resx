@@ -10581,4 +10581,246 @@ Destination: {2}</value>
   <data name="SettingError_TooLong" xml:space="preserve">
     <value>That is too long.</value>
   </data>
+  <data name="Navigation_Dashboard" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Command_ShowDashboard" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Command_NoDetailsHere" xml:space="preserve">
+    <value>The dashboard has no details panel.</value>
+  </data>
+  <data name="Setting_StartOnDashboard" xml:space="preserve">
+    <value>Open the dashboard on startup</value>
+  </data>
+  <data name="Setting_StartOnDashboard_Help" xml:space="preserve">
+    <value>When off, the app opens in the media browser.</value>
+  </data>
+  <data name="Dashboard_Title" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Dashboard_Library" xml:space="preserve">
+    <value>Your library</value>
+  </data>
+  <data name="Dashboard_Items" xml:space="preserve">
+    <value>Items</value>
+    <comment>A dashboard tile: how many images and videos the library has.</comment>
+  </data>
+  <data name="Dashboard_Images_One" xml:space="preserve">
+    <value>{0} image</value>
+  </data>
+  <data name="Dashboard_Images_Other" xml:space="preserve">
+    <value>{0} images</value>
+  </data>
+  <data name="Dashboard_Animated_One" xml:space="preserve">
+    <value>{0} animated</value>
+    <comment>Short for animated images.</comment>
+  </data>
+  <data name="Dashboard_Animated_Other" xml:space="preserve">
+    <value>{0} animated</value>
+    <comment>Short for animated images.</comment>
+  </data>
+  <data name="Dashboard_Videos_One" xml:space="preserve">
+    <value>{0} video</value>
+  </data>
+  <data name="Dashboard_Videos_Other" xml:space="preserve">
+    <value>{0} videos</value>
+  </data>
+  <data name="Dashboard_Attention" xml:space="preserve">
+    <value>Needs attention</value>
+  </data>
+  <data name="Dashboard_NothingNeedsAttention" xml:space="preserve">
+    <value>Nothing needs attention</value>
+  </data>
+  <data name="Dashboard_Missing" xml:space="preserve">
+    <value>Missing files</value>
+  </data>
+  <data name="Dashboard_MissingFiles_One" xml:space="preserve">
+    <value>{0} missing file</value>
+  </data>
+  <data name="Dashboard_MissingFiles_Other" xml:space="preserve">
+    <value>{0} missing files</value>
+  </data>
+  <data name="Dashboard_Opens_All" xml:space="preserve">
+    <value>Opens all media.</value>
+    <comment>Read by screen readers after a tile's figures.</comment>
+  </data>
+  <data name="Dashboard_Opens_List" xml:space="preserve">
+    <value>Opens the list.</value>
+    <comment>Read by screen readers after a row's text.</comment>
+  </data>
+  <data name="Dashboard_Indexed" xml:space="preserve">
+    <value>Indexed</value>
+  </data>
+  <data name="Dashboard_Pending_One" xml:space="preserve">
+    <value>{0} pending</value>
+  </data>
+  <data name="Dashboard_Pending_Other" xml:space="preserve">
+    <value>{0} pending</value>
+  </data>
+  <data name="Dashboard_Percent" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="Dashboard_TimeLeft" xml:space="preserve">
+    <value>{0} left</value>
+  </data>
+  <data name="Dashboard_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="Dashboard_MediaFiles" xml:space="preserve">
+    <value>Media files</value>
+  </data>
+  <data name="Dashboard_LibraryData" xml:space="preserve">
+    <value>Library data</value>
+  </data>
+  <data name="Dashboard_DataParts" xml:space="preserve">
+    <value>database, thumbnails, backups</value>
+  </data>
+  <data name="Dashboard_Opens_Indexed" xml:space="preserve">
+    <value>Opens the indexed items.</value>
+  </data>
+  <data name="Dashboard_Opens_Information" xml:space="preserve">
+    <value>Opens Library information.</value>
+  </data>
+  <data name="Dashboard_Providers" xml:space="preserve">
+    <value>AI providers</value>
+  </data>
+  <data name="Dashboard_ProviderUnavailable_One" xml:space="preserve">
+    <value>{0} unavailable</value>
+  </data>
+  <data name="Dashboard_ProviderUnavailable_Other" xml:space="preserve">
+    <value>{0} AI providers unavailable</value>
+  </data>
+  <data name="Dashboard_CheckNow" xml:space="preserve">
+    <value>Check now</value>
+  </data>
+  <data name="Dashboard_Folders" xml:space="preserve">
+    <value>Offline folders</value>
+  </data>
+  <data name="Dashboard_FoldersOffline_One" xml:space="preserve">
+    <value>{0} folder offline</value>
+  </data>
+  <data name="Dashboard_FoldersOffline_Other" xml:space="preserve">
+    <value>{0} folders offline</value>
+  </data>
+  <data name="Dashboard_Failed" xml:space="preserve">
+    <value>Failed items</value>
+  </data>
+  <data name="Dashboard_FailedItems_One" xml:space="preserve">
+    <value>{0} item failed</value>
+  </data>
+  <data name="Dashboard_FailedItems_Other" xml:space="preserve">
+    <value>{0} items failed</value>
+  </data>
+  <data name="Dashboard_Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Dashboard_Review" xml:space="preserve">
+    <value>Items to review</value>
+  </data>
+  <data name="Dashboard_ToReview_One" xml:space="preserve">
+    <value>{0} item to review</value>
+  </data>
+  <data name="Dashboard_ToReview_Other" xml:space="preserve">
+    <value>{0} items to review</value>
+  </data>
+  <data name="Dashboard_Suggestions" xml:space="preserve">
+    <value>New suggestions</value>
+  </data>
+  <data name="Dashboard_WithSuggestions_One" xml:space="preserve">
+    <value>{0} item with new suggestions</value>
+  </data>
+  <data name="Dashboard_WithSuggestions_Other" xml:space="preserve">
+    <value>{0} items with new suggestions</value>
+  </data>
+  <data name="Dashboard_Duplicates" xml:space="preserve">
+    <value>Duplicates</value>
+  </data>
+  <data name="Dashboard_DuplicateGroups_One" xml:space="preserve">
+    <value>{0} duplicate group</value>
+  </data>
+  <data name="Dashboard_DuplicateGroups_Other" xml:space="preserve">
+    <value>{0} duplicate groups</value>
+  </data>
+  <data name="Dashboard_CouldBeFreed" xml:space="preserve">
+    <value>{0} could be freed</value>
+  </data>
+  <data name="Dashboard_Outdated" xml:space="preserve">
+    <value>Outdated analysis</value>
+  </data>
+  <data name="Dashboard_OutdatedItems_One" xml:space="preserve">
+    <value>{0} item with outdated analysis</value>
+  </data>
+  <data name="Dashboard_OutdatedItems_Other" xml:space="preserve">
+    <value>{0} items with outdated analysis</value>
+  </data>
+  <data name="Dashboard_Analyze" xml:space="preserve">
+    <value>Analyze</value>
+  </data>
+  <data name="Dashboard_Opens_Folders" xml:space="preserve">
+    <value>Opens the indexed folders.</value>
+  </data>
+  <data name="Dashboard_Opens_ModelSettings" xml:space="preserve">
+    <value>Opens the AI model settings.</value>
+  </data>
+  <data name="Dashboard_AnalysisQueued" xml:space="preserve">
+    <value>Re-analysis is already queued.</value>
+  </data>
+  <data name="Dashboard_Empty_Title" xml:space="preserve">
+    <value>Your library is empty</value>
+  </data>
+  <data name="Dashboard_Empty_Body" xml:space="preserve">
+    <value>Add a folder to see its photos and videos here.</value>
+  </data>
+  <data name="Dashboard_AddFolder" xml:space="preserve">
+    <value>Add folder…</value>
+  </data>
+  <data name="Dashboard_LoadFailed" xml:space="preserve">
+    <value>Couldn't load.</value>
+  </data>
+  <data name="Dashboard_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Dashboard_TryAgain_Name" xml:space="preserve">
+    <value>Try again: {0}</value>
+    <comment>{0} is the title of what could not be loaded.</comment>
+  </data>
+  <data name="Dashboard_Chart_Years" xml:space="preserve">
+    <value>Photos and videos by year</value>
+  </data>
+  <data name="Dashboard_Chart_Months" xml:space="preserve">
+    <value>Photos and videos by month</value>
+  </data>
+  <data name="Dashboard_Chart_Earlier" xml:space="preserve">
+    <value>Earlier</value>
+  </data>
+  <data name="Dashboard_Chart_Later" xml:space="preserve">
+    <value>Later</value>
+    <comment>The last bar: items dated after the current year.</comment>
+  </data>
+  <data name="Dashboard_Chart_Bar_One" xml:space="preserve">
+    <value>{0}: {1} item</value>
+    <comment>{0} is a year, a month, Earlier or Later; {1} is 1.</comment>
+  </data>
+  <data name="Dashboard_Chart_Bar_Other" xml:space="preserve">
+    <value>{0}: {1} items</value>
+    <comment>{0} is a year, a month, Earlier or Later.</comment>
+  </data>
+  <data name="Dashboard_Chart_Bar_Name" xml:space="preserve">
+    <value>{0}. Opens them.</value>
+    <comment>{0} is the bar, e.g. "2024: 3,120 items".</comment>
+  </data>
+  <data name="Dashboard_Chart_Note" xml:space="preserve">
+    <value>Items without a date taken are placed by their file date.</value>
+  </data>
+  <data name="Dashboard_Recent" xml:space="preserve">
+    <value>Recent activity</value>
+  </data>
+  <data name="Dashboard_OpenActivityLog" xml:space="preserve">
+    <value>Open activity log</value>
+  </data>
+  <data name="Dashboard_Back" xml:space="preserve">
+    <value>‹ Dashboard</value>
+    <comment>The link above the results that a click on the dashboard opened.</comment>
+  </data>
 </root>

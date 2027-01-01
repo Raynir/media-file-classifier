@@ -67,7 +67,7 @@ public sealed class ReviewPageTests : IAsyncDisposable
         Assert.Same(app.Services.GetRequiredService<ReviewPageViewModel>(), regions.Browser);
 
         // Another entry brings the browser back.
-        panel.Select(panel.Sections[0].Entries[0]);
+        panel.Select(panel.Sections[0].Entries[1]);
         Assert.Same(grid, regions.Browser);
     }
 

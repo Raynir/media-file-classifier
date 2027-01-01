@@ -27,7 +27,7 @@ public sealed class BrowserPagesTests : IAsyncDisposable
     {
         get
         {
-            string[] names = ["review", "duplicates", "report", "tags"];
+            string[] names = ["review", "duplicates", "report", "tags", "dashboard"];
             var pairs = new TheoryData<string, string>();
             foreach (var from in names)
             {
@@ -71,6 +71,7 @@ public sealed class BrowserPagesTests : IAsyncDisposable
     [InlineData("review")]
     [InlineData("duplicates")]
     [InlineData("report")]
+    [InlineData("dashboard")]
     public Task LeavingATagsPage_ResetsItsTab(string to) => TestApp.RunAsync(() =>
     {
         Regions.Browser = grid;
@@ -88,6 +89,7 @@ public sealed class BrowserPagesTests : IAsyncDisposable
     [InlineData("duplicates")]
     [InlineData("report")]
     [InlineData("tags")]
+    [InlineData("dashboard")]
     public Task ClosingAComparison_BringsBackThePageItCovered(string page) => TestApp.RunAsync(async () =>
     {
         Regions.Browser = grid;
@@ -131,6 +133,7 @@ public sealed class BrowserPagesTests : IAsyncDisposable
     [InlineData("duplicates")]
     [InlineData("report")]
     [InlineData("tags")]
+    [InlineData("dashboard")]
     public Task ALibraryChange_PutsTheBrowserBack(string page) => TestApp.RunAsync(() =>
     {
         Regions.Browser = grid;
@@ -145,6 +148,7 @@ public sealed class BrowserPagesTests : IAsyncDisposable
     // The report has no entry in the panel, so the entry of the browser's scope is highlighted over it.
     [Theory]
     [InlineData("tags", LibraryNavigation.TagsKey, LibraryNavigation.TagsKey)]
+    [InlineData("dashboard", LibraryNavigation.DashboardKey, LibraryNavigation.DashboardKey)]
     [InlineData("review", LibraryNavigation.PendingReviewKey, LibraryNavigation.PendingReviewKey)]
     [InlineData("duplicates", LibraryNavigation.DuplicatesKey, LibraryNavigation.DuplicatesKey)]
     [InlineData("report", LibraryNavigation.TagsKey, LibraryNavigation.AllMediaKey)]
@@ -176,6 +180,9 @@ public sealed class BrowserPagesTests : IAsyncDisposable
             case "report":
                 Pages.ShowImportReport();
                 break;
+            case "dashboard":
+                Pages.ShowDashboard();
+                break;
             default:
                 Pages.ShowTags();
                 break;
@@ -193,6 +200,7 @@ public sealed class BrowserPagesTests : IAsyncDisposable
             (Name: "duplicates", Is: Pages.IsDuplicatesShown),
             (Name: "report", Is: Pages.IsImportReportShown),
             (Name: "tags", Is: Pages.IsTagsShown),
+            (Name: "dashboard", Is: Pages.IsDashboardShown),
         }.Where(page => page.Is).Select(page => page.Name));
 
     private sealed class StubBrowser : ViewModelBase;

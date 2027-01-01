@@ -69,7 +69,7 @@ public sealed class FilterStatePersistence
         // A library that opens gets its own filters, or none: the previous library's don't mean anything in it.
         var stored = store.Get(FilterSettings.RestoreOnStart) ? store.Get(FilterSettings.LastFilters) : null;
         var isLoaded = loading.IsCompleted && customFields?.IsLoaded != false;
-        source.SetFilters(serializer.Deserialize(stored, out var isFieldGone));
+        source.RestoreFilters(serializer.Deserialize(stored, out var isFieldGone));
         hadFilters = !source.Filters.IsEmpty;
         isCleared = false;
         if (!isFieldGone || isLoaded)
@@ -104,7 +104,7 @@ public sealed class FilterStatePersistence
         }
 
         isReady = true;
-        source.SetFilters(filters);
+        source.RestoreFilters(filters);
         Save();
     }
 

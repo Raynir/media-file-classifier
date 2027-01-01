@@ -11,6 +11,9 @@ public static class QueryFilterIds
     /// <summary>The media type filter, for <c>type:</c>.</summary>
     public const string MediaType = "media-type";
 
+    /// <summary>The Processing status filter.</summary>
+    public const string Status = "status";
+
     /// <summary>The file format filter, for <c>format:</c>.</summary>
     public const string FileFormat = "file-format";
 
@@ -28,6 +31,9 @@ public static class QueryFilterIds
 
     /// <summary>The tag filter, for <c>tag:</c>.</summary>
     public const string Tags = "tags";
+
+    /// <summary>The Outdated analysis filter.</summary>
+    public const string Outdated = "outdated";
 }
 
 /// <summary>

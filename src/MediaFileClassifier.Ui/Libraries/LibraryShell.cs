@@ -1,5 +1,7 @@
 using Avalonia.Threading;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Setup;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Toolbar;
@@ -8,6 +10,7 @@ using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Setup;
+using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 
 namespace MediaFileClassifier.Ui.Libraries;
 
@@ -27,9 +30,11 @@ public sealed class LibraryShell
     private readonly ToolbarViewModel? toolbar;
     private readonly BrowserPages? pages;
     private readonly SetupWizardHost? setup;
+    private readonly ISettingsStore? settings;
     private readonly TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private ThumbnailGridViewModel? shownGrid;
     private ViewModelBase? browserBeforeOpening;
+    private bool opensDashboard;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LibraryShell"/> class and shows the state of the session.
@@ -43,8 +48,10 @@ public sealed class LibraryShell
     /// <param name="toolbar">The toolbar, shown while a library is open, or <c>null</c> for none.</param>
     /// <param name="pages">Swaps pages such as Duplicates with the media browser, or <c>null</c> for none.</param>
     /// <param name="setup">Shows the setup wizard on the first launch (E19-S07), or <c>null</c> for none.</param>
-    public LibraryShell(ILibrarySession session, ShellRegions regions, WelcomeViewModel welcome, LibraryOpener opener, Func<ThumbnailGridViewModel> grid, NavigationPanelViewModel? navigation = null, ToolbarViewModel? toolbar = null, BrowserPages? pages = null, SetupWizardHost? setup = null)
+    /// <param name="settings">Tells whether the dashboard shows at startup (D1360), or <c>null</c> for never.</param>
+    public LibraryShell(ILibrarySession session, ShellRegions regions, WelcomeViewModel welcome, LibraryOpener opener, Func<ThumbnailGridViewModel> grid, NavigationPanelViewModel? navigation = null, ToolbarViewModel? toolbar = null, BrowserPages? pages = null, SetupWizardHost? setup = null, ISettingsStore? settings = null)
     {
+        this.settings = settings;
         this.setup = setup;
         if (setup is not null)
         {
@@ -101,7 +108,16 @@ public sealed class LibraryShell
             }
             else
             {
-                await opener.OpenLastAsync();
+                // Only here: a clicked notification opens its own view, and a library opened later starts in the browser.
+                opensDashboard = settings?.Get(LibraryStartupSettings.StartOnDashboard) == true;
+                try
+                {
+                    await opener.OpenLastAsync();
+                }
+                finally
+                {
+                    opensDashboard = false;
+                }
             }
 
             started.TrySetResult();
@@ -117,6 +133,8 @@ public sealed class LibraryShell
     {
         if (opener.IsOpening && session.Current is not null && regions.Browser != welcome)
         {
+            // The dashboard stays for the new library.
+            opensDashboard = pages?.IsDashboardShown == true;
             browserBeforeOpening = regions.Browser;
             regions.Browser = welcome;
         }
@@ -135,6 +153,7 @@ public sealed class LibraryShell
         }
 
         browserBeforeOpening = null;
+        opensDashboard = false;
     }
 
     // The welcome screen's recent libraries decide whether the first-run wizard takes its place (D843).
@@ -171,10 +190,13 @@ public sealed class LibraryShell
 
     private void Update()
     {
-        // A library change shows the media browser again, so a page of the old library never stays.
+        // A library change shows the media browser again, so a page of the old library never stays. The dashboard comes
+        // back with the new library's figures.
+        opensDashboard |= pages?.IsDashboardShown == true;
         pages?.CloseForLibraryChange();
         if (session.Current is null)
         {
+            opensDashboard &= opener.IsOpening;
             shownGrid?.Deactivate();
             regions.Navigation = null;
             regions.Toolbar = null;
@@ -202,6 +224,11 @@ public sealed class LibraryShell
 
             shownGrid.Deactivate();
             _ = shownGrid.ActivateAsync();
+            if (opensDashboard && regions.Browser == shownGrid)
+            {
+                opensDashboard = false;
+                navigation?.SelectEntry(LibraryNavigation.SectionKey, LibraryNavigation.DashboardKey);
+            }
         }
     }
 }

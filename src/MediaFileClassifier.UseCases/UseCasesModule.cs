@@ -113,6 +113,7 @@ public static class UseCasesModule
         services.TryAddSingleton<Analysis.Keyframes.VideoFrameLimitHistory>();
         services.AddSetting(KeyframeSettings.FullDetectionMinutes);
         services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.OpenLastLibrary);
+        services.AddSetting(Libraries.OpenLibrary.LibraryStartupSettings.StartOnDashboard);
 
         // Model tier from the hardware (E19-S03-T04).
         services.TryAddSingleton<Models.ModelTierAdvisor>();

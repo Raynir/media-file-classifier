@@ -4,6 +4,7 @@ using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Browser;
+using MediaFileClassifier.Ui.ViewModels.Dashboard;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
 using MediaFileClassifier.Ui.ViewModels.Import;
 using MediaFileClassifier.Ui.ViewModels.Review;
@@ -27,6 +28,7 @@ namespace MediaFileClassifier.Ui.Libraries;
 /// <param name="runComparison">Creates a re-analysis comparison, or <see langword="null"/> when it isn't offered.</param>
 /// <param name="importReport">The metadata import's report page, or <see langword="null"/> where there's none.</param>
 /// <param name="tags">The Tags page (E07-S05), or <see langword="null"/> where there's none.</param>
+/// <param name="dashboard">The dashboard (E15-S05), or <see langword="null"/> where there's none.</param>
 /// <param name="singleReview">Single-item review (E08-S02), or <see langword="null"/> when it isn't offered.</param>
 public sealed class BrowserPages(
     ShellRegions regions,
@@ -36,7 +38,8 @@ public sealed class BrowserPages(
     Func<RunComparisonViewModel>? runComparison = null,
     Lazy<SingleReviewViewModel>? singleReview = null,
     Lazy<ImportReportViewModel>? importReport = null,
-    Lazy<TagsViewModel>? tags = null)
+    Lazy<TagsViewModel>? tags = null,
+    Lazy<DashboardViewModel>? dashboard = null)
     : IRunComparisonHost
 {
     private ViewModelBase? beforeSingleReview;
@@ -53,6 +56,11 @@ public sealed class BrowserPages(
     /// Gets a value indicating whether the Tags page is in the main content area.
     /// </summary>
     public bool IsTagsShown => regions.Browser is TagsViewModel;
+
+    /// <summary>
+    /// Gets a value indicating whether the dashboard is in the main content area.
+    /// </summary>
+    public bool IsDashboardShown => regions.Browser is DashboardViewModel;
 
     /// <summary>
     /// Gets a value indicating whether the Review page is in the main content area.
@@ -139,6 +147,17 @@ public sealed class BrowserPages(
         if (tags is not null)
         {
             ShowPage(tags.Value, tags.Value.ActivateAsync, ShowTags);
+        }
+    }
+
+    /// <summary>
+    /// Shows the dashboard in place of the media browser, and loads it.
+    /// </summary>
+    public void ShowDashboard()
+    {
+        if (dashboard is not null)
+        {
+            ShowPage(dashboard.Value, dashboard.Value.ActivateAsync, ShowDashboard);
         }
     }
 

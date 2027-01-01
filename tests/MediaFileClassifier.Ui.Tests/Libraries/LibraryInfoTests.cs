@@ -89,6 +89,37 @@ public sealed class LibraryInfoTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Monitor_GetsTheOpenLibrarysStatistics_WithOneCountForEveryCaller()
+    {
+        await CreateLibraryAsync();
+        using var monitor = NewMonitor(out var sender);
+        monitor.Start();
+
+        var answers = await Task.WhenAll(monitor.GetCurrentAsync(), monitor.GetCurrentAsync());
+
+        Assert.All(answers, answer => Assert.Equal(3, answer?.Total));
+        Assert.Equal(1, sender.Count);
+
+        // Another library: never the previous one's figures.
+        await app.Services.GetRequiredService<ISender>().Send(new CreateLibraryCommand("Second", Path.Combine(app.Root, "second")), Token);
+        Assert.Equal(0, (await monitor.GetCurrentAsync())?.Total);
+    }
+
+    [Fact]
+    public async Task Monitor_GetsNothing_WhenTheStatisticsCantBeRead_AndCountsAgainWhenAskedAgain()
+    {
+        await CreateLibraryAsync();
+        using var monitor = NewMonitor(out var sender);
+        sender.Fails = true;
+        monitor.Start();
+
+        Assert.Null(await monitor.GetCurrentAsync());
+
+        sender.Fails = false;
+        Assert.Equal(3, (await monitor.GetCurrentAsync())?.Total);
+    }
+
+    [Fact]
     public async Task ViewModel_ShowsTheOpenDuplicateGroups_AndFollowsThemAsTheyChange()
     {
         var folder = await CreateLibraryAsync();
@@ -262,11 +293,17 @@ public sealed class LibraryInfoTests : IAsyncDisposable
     {
         public int Count { get; private set; }
 
+        public bool Fails { get; set; }
+
         public override Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
         {
             if (request is GetLibraryStatisticsQuery)
             {
                 Count++;
+                if (Fails)
+                {
+                    return Task.FromException<TResponse>(new InvalidOperationException("The library can't be read."));
+                }
             }
 
             return inner.Send(request, cancellationToken);

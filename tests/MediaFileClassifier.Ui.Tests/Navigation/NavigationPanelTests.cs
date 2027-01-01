@@ -42,19 +42,19 @@ public sealed class NavigationPanelTests : IAsyncDisposable
 
         Assert.Equal(["Library", "Collections", "Saved searches", "Folders"], panel.Sections.Select(section => section.Title));
         var library = panel.Sections[0];
-        Assert.Equal(["All media", "Recently imported", "Favorites", "Pending review", "New suggestions", "Duplicates", "Tags"], library.Entries.Select(entry => entry.Label));
-        Assert.Equal([6, 5, 0, 0, 0, 0, (int?)null], library.Entries.Select(entry => entry.Count));
-        Assert.Null(library.Entries[3].CountText);
+        Assert.Equal(["Dashboard", "All media", "Recently imported", "Favorites", "Pending review", "New suggestions", "Duplicates", "Tags"], library.Entries.Select(entry => entry.Label));
+        Assert.Equal([(int?)null, 6, 5, 0, 0, 0, 0, null], library.Entries.Select(entry => entry.Count));
         Assert.Null(library.Entries[4].CountText);
         Assert.Null(library.Entries[5].CountText);
-        Assert.Same(library.Entries[0], panel.SelectedEntry);
+        Assert.Null(library.Entries[6].CountText);
+        Assert.Same(library.Entries[1], panel.SelectedEntry);
         Assert.Equal(6, await Source.CountAsync(Token));
 
         var folders = panel.Sections[3];
         Assert.Equal(["photos:4", "videos:2"], folders.Entries.Select(entry => $"{entry.Label}:{entry.Count}").Order(StringComparer.Ordinal));
 
         // Recently imported: the last 7 days (D053).
-        panel.Select(library.Entries[1]);
+        panel.Select(library.Entries[2]);
         Assert.Equal(5, await Source.CountAsync(Token));
 
         // A folder, then one of its subfolders, scope the browser to their items.
@@ -93,7 +93,7 @@ public sealed class NavigationPanelTests : IAsyncDisposable
 
         Assert.Equal(BrowseScope.RecentlyImported, Source.Scope);
         Assert.Equal(LibraryNavigation.RecentlyImportedKey, panel.SelectedEntry?.Key);
-        Assert.True(panel.Sections[0].Entries[1].IsSelected);
+        Assert.True(panel.Sections[0].Entries[2].IsSelected);
         Assert.Equal(5, await Source.CountAsync(Token));
     }
 
@@ -121,7 +121,7 @@ public sealed class NavigationPanelTests : IAsyncDisposable
         await CreateLibraryAsync();
         var panel = app.Services.GetRequiredService<NavigationPanelViewModel>();
         await panel.ActivateAsync();
-        var favorites = panel.Sections[0].Entries[2];
+        var favorites = panel.Sections[0].Entries[3];
 
         // Two items the Favorites entry shows: ids are random, so the first two by id can include the excluded one.
         var ids = (await Library.Items.GetPageAsync(0, 10, Token))
@@ -158,12 +158,12 @@ public sealed class NavigationPanelTests : IAsyncDisposable
         await app.Services.GetRequiredService<ISender>().Send(new RemoveFolderCommand(videos.Id), Token);
         await panel.RefreshAsync();
 
-        Assert.Equal([6, 5, 0, 0, 0, 0, (int?)null], panel.Sections[0].Entries.Select(entry => entry.Count));
+        Assert.Equal([(int?)null, 6, 5, 0, 0, 0, 0, null], panel.Sections[0].Entries.Select(entry => entry.Count));
         var entry = Assert.Single(panel.Sections[3].Entries);
         Assert.Same(photosEntry, entry);
         Assert.Equal(6, entry.Count);
         Assert.Equal(["2024:4", "2025:1"], entry.Children.Select(child => $"{child.Label}:{child.Count}"));
-        Assert.Same(panel.Sections[0].Entries[0], panel.SelectedEntry);
+        Assert.Same(panel.Sections[0].Entries[1], panel.SelectedEntry);
         Assert.Equal(BrowseScope.All, Source.Scope);
     }
 
@@ -246,10 +246,10 @@ public sealed class NavigationPanelTests : IAsyncDisposable
         panel.Select(entry);
         Assert.Same(app.Services.GetRequiredService<DuplicatesViewModel>(), regions.Browser);
         Assert.True(entry.IsSelected);
-        Assert.False(panel.Sections[0].Entries[0].IsSelected);
+        Assert.False(panel.Sections[0].Entries[1].IsSelected);
 
         // Picking a scope entry brings the browser back, and leaving the page doesn't reset the browser's scope.
-        panel.Select(panel.Sections[0].Entries[2]);
+        panel.Select(panel.Sections[0].Entries[3]);
         Assert.Same(grid, regions.Browser);
         Assert.Equal(BrowseScope.Favorites, Source.Scope);
         Assert.False(entry.IsSelected);

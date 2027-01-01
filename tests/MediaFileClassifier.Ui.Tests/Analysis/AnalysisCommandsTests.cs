@@ -160,6 +160,21 @@ public sealed class AnalysisCommandsTests
         Assert.DoesNotContain("about", Assert.Single(bed.Dialogs.Questions));
     }
 
+    // The items the user was asked about are queued, each with only its outdated analyzers.
+    [Fact]
+    public async Task Outdated_QueuesTheResolvedItems_WithTheirAnalyzers()
+    {
+        var id = Id<MediaItem>.New();
+        var analyzers = new Dictionary<Id<MediaItem>, IReadOnlyList<string>> { [id] = [AnalyzerKeys.Ocr] };
+        var bed = new Bed { Resolved = new AnalysisScopeItems([id], 1, 0, 0) { ItemAnalyzers = analyzers } };
+
+        await bed.Runner.StartAsync(AnalysisScope.Outdated);
+
+        var command = Assert.Single(bed.Queued);
+        Assert.Equal([id], ((AnalysisScope.ItemsScope)command.Scope).ItemIds);
+        Assert.Same(analyzers, command.ItemAnalyzers);
+    }
+
     [Fact]
     public async Task Analyze_TellsTheUser_WhenThereIsNothingToAnalyze()
     {
@@ -302,7 +317,8 @@ public sealed class AnalysisCommandsTests
             Selection.KnownId = index => index >= 0 && index < Source.Ids.Count ? Source.Ids[index] : null;
             Selection.Reset(10);
             var sender = new BedSender(this);
-            Commands = new AnalysisCommands(sender, new AnalysisRunner(sender, Dialogs, Localizer.Current), Selection, Dialogs, Localizer.Current, session: new FakeBrowserSession());
+            Runner = new AnalysisRunner(sender, Dialogs, Localizer.Current);
+            Commands = new AnalysisCommands(sender, Runner, Selection, Dialogs, Localizer.Current, session: new FakeBrowserSession());
             Registry = new CommandRegistry([Commands], Localizer.Current, new FakeCapabilityGate());
             Menu = new BrowserContextMenu(Registry, Localizer.Current);
         }
@@ -320,6 +336,8 @@ public sealed class AnalysisCommandsTests
         public FakeAnalysisDialogs Dialogs { get; } = new();
 
         public AnalysisCommands Commands { get; }
+
+        public AnalysisRunner Runner { get; }
 
         public CommandRegistry Registry { get; }
 
@@ -356,7 +374,9 @@ public sealed class AnalysisCommandsTests
                     case AnalyzeScopeCommand command:
                         bed.Queued.Add(command);
                         bed.Descriptions.Add(command.Description);
-                        return new AnalyzeScopeResult(bed.JobQueued ? Id<ProcessingJob>.New() : null, ((AnalysisScope.ItemsScope)command.Scope).ItemIds.Count);
+                        return new AnalyzeScopeResult(
+                            bed.JobQueued ? Id<ProcessingJob>.New() : null,
+                            ((AnalysisScope.ItemsScope)command.Scope).ItemIds.Count);
                     default:
                         throw new NotSupportedException(request.GetType().Name);
                 }

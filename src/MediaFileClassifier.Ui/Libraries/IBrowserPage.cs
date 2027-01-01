@@ -19,6 +19,12 @@ public interface IBrowserPage
     bool AsksBeforeLeaving => false;
 
     /// <summary>
+    /// Gets a value indicating whether the details panel stays beside the page. Without it, the panel is hidden while the
+    /// page is shown and comes back as it was.
+    /// </summary>
+    bool HasDetails => true;
+
+    /// <summary>
     /// Asks the user whether to leave the page, e.g. about choices not applied.
     /// </summary>
     /// <returns><see langword="true"/> to go on, <see langword="false"/> to stay.</returns>

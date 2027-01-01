@@ -22,7 +22,8 @@ public sealed class BrowserNavigator(IServiceProvider services)
     /// </summary>
     /// <param name="scope">The scope, e.g. <see cref="BrowseScope.All"/>.</param>
     /// <param name="filters">The only filters, or <see cref="FilterState.Empty"/> for none.</param>
-    public void Open(BrowseScope scope, FilterState filters)
+    /// <param name="sort">How to sort the list, or <see langword="null"/> to keep the current sort.</param>
+    public void Open(BrowseScope scope, FilterState filters, SortChoice? sort = null)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(filters);
@@ -40,6 +41,10 @@ public sealed class BrowserNavigator(IServiceProvider services)
         results.SetReferenceImage(null);
         results.ClearSimilar();
         results.SetFilters(filters);
+        if (sort is not null)
+        {
+            results.SetSort(sort);
+        }
     }
 
     /// <summary>
@@ -52,6 +57,19 @@ public sealed class BrowserNavigator(IServiceProvider services)
         ArgumentNullException.ThrowIfNull(scope);
         ShowBrowser();
         SetScope(scope);
+    }
+
+    /// <summary>
+    /// Shows the media browser with the scope, search and filters it has, e.g. when the user searches while a page covers
+    /// it.
+    /// </summary>
+    public void ShowResults()
+    {
+        ShowBrowser();
+        if (services.GetService<LibraryItemsSource>() is { } items)
+        {
+            services.GetService<NavigationPanelViewModel>()?.HighlightScope(items.Scope);
+        }
     }
 
     private void ShowBrowser()

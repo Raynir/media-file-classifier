@@ -11,7 +11,7 @@ using MediatR;
 namespace MediaFileClassifier.Ui.Navigation;
 
 /// <summary>
-/// The Library section (E13-S02-T02): All media, Recently imported (D053) and Favorites (E11-S01), with their counts.
+/// The Library section (E13-S02-T02): Dashboard (E15-S05-T01, D1360), All media, Recently imported (D053) and Favorites (E11-S01), with their counts.
 /// Pending review (E08-S01-T04) counts the analysed items waiting in the review queue, and New suggestions (E08-S06-T04)
 /// the items with a pending AI suggestion or a staged run.
 /// </summary>
@@ -19,6 +19,9 @@ public sealed class LibraryNavigation : INavigationContributor
 {
     /// <summary>The section key.</summary>
     public const string SectionKey = "library";
+
+    /// <summary>The key of the Dashboard entry (E15-S05-T01).</summary>
+    public const string DashboardKey = "dashboard";
 
     /// <summary>The key of the All media entry.</summary>
     public const string AllMediaKey = "all";
@@ -93,6 +96,10 @@ public sealed class LibraryNavigation : INavigationContributor
             Open = pages is null ? null : pages.ShowDuplicates,
             HidesZeroCount = true,
         };
+        Section.Entries.Add(new NavigationEntry(DashboardKey, localizer.Get("Navigation_Dashboard"), "Icon.Dashboard", scope: null)
+        {
+            Open = pages is null ? null : pages.ShowDashboard,
+        });
         Section.Entries.Add(allMedia);
         Section.Entries.Add(recentlyImported);
         Section.Entries.Add(favorites);

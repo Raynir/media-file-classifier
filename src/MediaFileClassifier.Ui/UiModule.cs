@@ -139,6 +139,9 @@ public static class UiModule
             .Register<ActivityLogViewModel, ActivityLogView>()
             .Register<DuplicatesViewModel, DuplicatesView>()
             .Register<TagsViewModel, TagsView>()
+            .Register<ViewModels.Dashboard.DashboardViewModel, Views.Dashboard.DashboardView>()
+            .Register<ViewModels.Dashboard.DateChartViewModel, Views.Dashboard.DateChartView>()
+            .Register<ViewModels.Dashboard.RecentActivityViewModel, Views.Dashboard.RecentActivityView>()
             .Register<RenameTagDialogViewModel, RenameTagDialogView>()
             .Register<MergeTagsDialogViewModel, MergeTagsDialogView>()
             .Register<DeleteTagsDialogViewModel, DeleteTagsDialogView>()
@@ -663,6 +666,17 @@ public static class UiModule
         services.AddSingleton<TagOperationMonitor>();
         services.AddSingleton<TagsViewModel>();
         services.AddSingleton(provider => new Lazy<TagsViewModel>(provider.GetRequiredService<TagsViewModel>));
+
+        // Dashboard (E15-S05). Features add tiles, rows and parts through IDashboardContributor.
+        services.AddSingleton(provider => new Dashboard.DashboardSearchWatcher(provider));
+        services.AddSingleton(provider => new Dashboard.DashboardLink(provider.GetRequiredService<BrowserNavigator>(), provider));
+        services.AddSingleton<ViewModels.Dashboard.DashboardViewModel>();
+        services.AddSingleton(provider => new Lazy<ViewModels.Dashboard.DashboardViewModel>(provider.GetRequiredService<ViewModels.Dashboard.DashboardViewModel>));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.LibraryDashboard>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.ProcessingDashboard>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.ReviewDashboard>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.DateChartDashboard>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.ActivityDashboard>());
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.TryAddSingleton<IReviewGridDialog, ReviewGridDialog>();
         // The grid needs the thumbnail cache; a host without one (some headless tests) has no grid and Review shows only Single review.

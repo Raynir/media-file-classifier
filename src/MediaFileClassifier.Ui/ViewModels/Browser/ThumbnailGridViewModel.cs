@@ -8,6 +8,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Browser.Previews;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
@@ -100,6 +101,11 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     private bool reordered;
 
     /// <summary>
+    /// Gets what plays on the hovered tile (E14-S09).
+    /// </summary>
+    public HoverPreviewController? HoverPreviews { get; }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="ThumbnailGridViewModel"/> class.
     /// </summary>
     /// <param name="source">The results to show.</param>
@@ -119,6 +125,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     /// <param name="clock">Times the refresh, boost and size-save delays, or <see langword="null"/> for the system clock.</param>
     /// <param name="notifications">Tells that a selection rectangle's items couldn't be selected (E14-S11).</param>
     /// <param name="localizer">UI strings for that and for the announced count.</param>
+    /// <param name="hoverPreviews">Plays a preview on the hovered tile (E14-S09), or <see langword="null"/> for none.</param>
     public ThumbnailGridViewModel(
         IMediaResultSource source,
         ThumbnailLoader loader,
@@ -136,8 +143,10 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         CollectionOrdering? ordering = null,
         TimeProvider? clock = null,
         INotificationService? notifications = null,
-        Localizer? localizer = null)
+        Localizer? localizer = null,
+        HoverPreviewController? hoverPreviews = null)
     {
+        HoverPreviews = hoverPreviews;
         Ordering = ordering;
         clock ??= TimeProvider.System;
         Clock = clock;

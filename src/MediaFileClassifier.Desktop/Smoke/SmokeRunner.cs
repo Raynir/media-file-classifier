@@ -1784,7 +1784,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         .FirstOrDefault(control => (control.Name == name || control.GetType().Name == name) && control.IsEffectivelyVisible);
 
     // Feeds the window the input a mouse would, at a point of a control, so a drag can be driven without moving the
-    // user's pointer. The left button stays down between "down" and "up". The input types are Avalonia's private API,
+    // user's pointer. The left button stays down between "down" and "up"; "hover" moves with no button. The input types are Avalonia's private API,
     // reached by reflection, as this is Debug-only test tooling.
     private string? DrivePointer(string argument)
     {
@@ -1797,6 +1797,7 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         {
             "down" => (RawPointerEventType.LeftButtonDown, RawInputModifiers.LeftMouseButton),
             "up" => (RawPointerEventType.LeftButtonUp, RawInputModifiers.None),
+            "hover" => (RawPointerEventType.Move, RawInputModifiers.None),
             _ => (RawPointerEventType.Move, RawInputModifiers.LeftMouseButton),
         };
 

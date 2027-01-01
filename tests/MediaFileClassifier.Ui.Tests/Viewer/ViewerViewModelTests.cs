@@ -396,6 +396,18 @@ public sealed partial class ViewerViewModelTests : IDisposable
         Assert.False(bed.Viewer.OffersDefaultApp);
     });
 
+    // E14-S09-T03 (MFC-502): the viewer's fade is motion too.
+    [Fact]
+    public Task Fades_NotWhileWindowsAnimationsAreOff() => TestApp.RunAsync(() =>
+    {
+        using var bed = new Bed(this);
+        Assert.True(bed.Viewer.Fades);
+
+        bed.Animations.AreAnimationsEnabled = false;
+
+        Assert.False(bed.Viewer.Fades);
+    });
+
     private sealed class Bed : ISender, IDisposable
     {
         private readonly ViewerViewModelTests test;
@@ -452,8 +464,11 @@ public sealed partial class ViewerViewModelTests : IDisposable
                 {
                     Revealed.Add((id, keepSelection));
                     return Task.CompletedTask;
-                });
+                },
+                animations: Animations);
         }
+
+        public FakeAnimationSettings Animations { get; } = new();
 
         public FakeResultSource Source { get; }
 

@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Review;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Libraries.GetIndexedFolders;
 using MediaFileClassifier.UseCases.Review.GetReviewProgress;
@@ -18,7 +19,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Review;
 /// content area in place of the media browser. The queue's content (tiles, single-item review) comes with E08-S02 and
 /// E08-S04.
 /// </summary>
-public sealed partial class ReviewPageViewModel : ViewModelBase
+public sealed partial class ReviewPageViewModel : ViewModelBase, IBrowserPage
 {
     private static readonly TimeSpan RefreshDelay = TimeSpan.FromSeconds(1);
 

@@ -141,6 +141,44 @@ internal sealed class DateFilter(TimeProvider time) : FilterDefinition<DateRange
         return new DateTimeOffset(clock.Ticks - offset.Ticks, TimeSpan.Zero);
     }
 
+    /// <summary>
+    /// Finds the local clock time of an instant, on the day whose range has the instant. That differs from the time
+    /// zone's own conversion only when the clocks are set back across midnight: the repeated end of a day belongs to the
+    /// next day then, as that day starts at its first instant (<see cref="ToInstant"/>).
+    /// </summary>
+    /// <param name="instant">The instant.</param>
+    /// <param name="zone">The time zone.</param>
+    /// <returns>The local clock time.</returns>
+    internal static DateTime ToClock(DateTimeOffset instant, TimeZoneInfo zone)
+    {
+        var clock = TimeZoneInfo.ConvertTime(instant, zone).DateTime;
+        var nextDay = clock.Date.AddDays(1);
+        return instant >= ToInstant(nextDay, zone) ? nextDay : clock;
+    }
+
+    /// <summary>
+    /// Builds the SQL of an item's date, which the counts by date share (MFC-868). Dates taken are stored as wall-clock
+    /// milliseconds, offsets as milliseconds and other times as Unix milliseconds (D071).
+    /// </summary>
+    /// <param name="sql">Names the columns.</param>
+    /// <returns>
+    /// Whether the date is a local clock time, never null; that clock time, to compare with <see cref="WallClockMilliseconds"/>;
+    /// and the instant of every other date, to compare with <see cref="ToInstant"/>.
+    /// </returns>
+    internal static (string IsClock, string Clock, string Instant) Expressions(IFilterSql sql)
+    {
+        var dateTaken = sql.TechnicalMetadata("date_taken");
+        var offset = sql.TechnicalMetadata("date_taken_offset");
+        return ($"{dateTaken} IS NOT NULL AND {offset} IS NULL", dateTaken, $"coalesce({dateTaken} - {offset}, {sql.MediaItem("file_modified_at")})");
+    }
+
+    /// <summary>
+    /// Converts a local clock time to what the library stores for a date taken.
+    /// </summary>
+    /// <param name="clock">The local clock time.</param>
+    /// <returns>The milliseconds.</returns>
+    internal static long WallClockMilliseconds(DateTime clock) => (clock.Ticks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerMillisecond;
+
     /// <inheritdoc />
     protected override string? ToSql(DateRangeValue value, IFilterSql sql)
     {
@@ -151,14 +189,9 @@ internal sealed class DateFilter(TimeProvider time) : FilterDefinition<DateRange
         }
 
         var (from, to) = range;
-        var dateTaken = sql.TechnicalMetadata("date_taken");
-        var offset = sql.TechnicalMetadata("date_taken_offset");
-
-        // Dates taken are stored as wall-clock milliseconds, offsets as milliseconds and other times as Unix
-        // milliseconds (D071).
-        var instant = $"coalesce({dateTaken} - {offset}, {sql.MediaItem("file_modified_at")})";
-        var clock = new List<string> { $"{dateTaken} IS NOT NULL", $"{offset} IS NULL" };
-        var exact = new List<string> { $"({dateTaken} IS NULL OR {offset} IS NOT NULL)" };
+        var (isClock, dateTaken, instant) = Expressions(sql);
+        var clock = new List<string> { $"({isClock})" };
+        var exact = new List<string> { $"NOT ({isClock})" };
 
         if (from is { } start)
         {
@@ -174,7 +207,4 @@ internal sealed class DateFilter(TimeProvider time) : FilterDefinition<DateRange
 
         return $"({string.Join(" AND ", clock)}) OR ({string.Join(" AND ", exact)})";
     }
-
-    // The same as the library stores a wall-clock date taken.
-    private static long WallClockMilliseconds(DateTime clock) => (clock.Ticks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerMillisecond;
 }

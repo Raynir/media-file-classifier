@@ -17,7 +17,7 @@ namespace MediaFileClassifier.Infrastructure.Tests.Statistics;
 [Collection(TimingTestsCollection.Name)]
 public sealed class LibraryStatisticsTests : IAsyncLifetime
 {
-    private const string ResultsVariable = "MFC_STATISTICS_BENCHMARK_RESULTS";
+    internal const string ResultsVariable = "MFC_STATISTICS_BENCHMARK_RESULTS";
 
     private LibraryTestBed bed = null!;
 
@@ -43,8 +43,9 @@ public sealed class LibraryStatisticsTests : IAsyncLifetime
 
         var statistics = GetLibraryStatisticsQueryHandler.Summarize(await bed.Library.Items.CountByTypeAndStatusAsync(Token));
 
-        Assert.Equal(new LibraryStatistics(Images: 2, AnimatedImages: 1, Videos: 2, Indexed: 1, Pending: 2, Errors: 1, Missing: 1, MediaSizeBytes: 1000), statistics);
+        Assert.Equal(new LibraryStatistics(Images: 2, AnimatedImages: 1, Videos: 2, Indexed: 1, Pending: 2, Errors: 1, Missing: 1, ImagesSizeBytes: 300, AnimatedImagesSizeBytes: 300, VideosSizeBytes: 400), statistics);
         Assert.Equal(5, statistics.Total);
+        Assert.Equal(1000, statistics.MediaSizeBytes);
     }
 
     [Fact]

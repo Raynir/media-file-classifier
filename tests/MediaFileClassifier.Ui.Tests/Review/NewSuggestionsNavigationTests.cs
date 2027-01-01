@@ -45,7 +45,7 @@ public sealed class NewSuggestionsNavigationTests : IAsyncDisposable
             var panel = await OpenPanelAsync();
             var queue = await OpenQueueAsync(panel);
             Assert.Single(queue.ChangedRows).Choose(FieldResolution.AcceptNew);
-            var allMedia = panel.Sections[0].Entries[0];
+            var allMedia = panel.Sections[0].Entries[1];
             var scope = app.Services.GetRequiredService<LibraryItemsSource>().Scope;
 
             Guard.Ask = _ => Task.FromResult(UnsavedChangesChoice.Stay);
@@ -75,7 +75,7 @@ public sealed class NewSuggestionsNavigationTests : IAsyncDisposable
 
             await queue.CloseCommand.ExecuteAsync(null);
 
-            Assert.Same(panel.Sections[0].Entries[0], panel.SelectedEntry);
+            Assert.Same(panel.Sections[0].Entries[1], panel.SelectedEntry);
             Assert.False(NewSuggestions(panel).IsSelected);
             panel.SelectedItem = NewSuggestions(panel);
             Assert.IsType<RunComparisonViewModel>(Regions.Browser);

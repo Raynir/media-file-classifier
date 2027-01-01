@@ -215,7 +215,7 @@ internal static class SmokeScript
                 error = TryParseKey(step.Argument, out _) ? null : "expected a key such as Space, Right, Ctrl+2 or Ctrl+Shift+F";
                 break;
             case "pointer":
-                error = step.Argument.Split(' ', StringSplitOptions.RemoveEmptyEntries) is ["down" or "move" or "up", _, var x, var y, ..] parts && parts.Length <= 5
+                error = step.Argument.Split(' ', StringSplitOptions.RemoveEmptyEntries) is ["down" or "move" or "up" or "hover", _, var x, var y, ..] parts && parts.Length <= 5
                     && double.TryParse(x, CultureInfo.InvariantCulture, out _) && double.TryParse(y, CultureInfo.InvariantCulture, out _)
                     && (parts.Length == 4 || parts[4] is "Ctrl" or "Shift")
                     ? null

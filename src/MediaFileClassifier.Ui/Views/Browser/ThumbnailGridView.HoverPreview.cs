@@ -17,11 +17,13 @@ public partial class ThumbnailGridView
 {
     private HoverPreviewController? previews;
     private Panel? previewPanel;
+    private Control? hoverTile;
     private Control? previewView;
     private Point? hoverPoint;
 
     private void InitializeHoverPreview()
     {
+        Scroller.LayoutUpdated += OnHoverLayoutUpdated;
         Scroller.AddHandler(PointerMovedEvent, OnHoverMoved, RoutingStrategies.Bubble, handledEventsToo: true);
         Scroller.PointerExited += (_, _) =>
         {
@@ -96,7 +98,7 @@ public partial class ThumbnailGridView
             return;
         }
 
-        var point = e.GetCurrentPoint(this);
+        var point = e.GetCurrentPoint(null);
         if (point.Position == hoverPoint)
         {
             return;
@@ -111,7 +113,22 @@ public partial class ThumbnailGridView
             return;
         }
 
+        hoverTile = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<Border>().FirstOrDefault(found => found.Classes.Contains("ThumbnailTile"));
         previews.Rest(tile);
+    }
+
+    // The tiles can move under a pointer that didn't, e.g. when a banner appears above the grid.
+    private void OnHoverLayoutUpdated(object? sender, EventArgs e)
+    {
+        if (previews?.Tile is null || hoverTile is null || hoverPoint is not { } point || TopLevel.GetTopLevel(this) is not { } top)
+        {
+            return;
+        }
+
+        if (top.TranslatePoint(point, hoverTile) is not { } inTile || !new Rect(hoverTile.Bounds.Size).Contains(inTile))
+        {
+            StopHoverPreview();
+        }
     }
 
     // One preview moves between tiles: it goes in above the tile's thumbnail and under its badges, and out again.

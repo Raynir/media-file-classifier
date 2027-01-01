@@ -156,6 +156,27 @@ public sealed class HoverPreviewTests
     });
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task TheTilesMovingUnderAStillPointer_LeaveNoPreviewBehind(bool playing) => TestApp.RunAsync(() =>
+    {
+        var h = new Harness();
+        h.Hover(1);
+        h.Advance(playing ? 500 : 100);
+        var preview = playing ? h.Previews.Finish() : null;
+
+        // As a banner above the grid does.
+        h.View.Margin = new Thickness(0, 200, 0, 0);
+        h.Render();
+        h.Advance(1000);
+
+        Assert.Null(h.Controller.Preview);
+        Assert.Null(h.Controller.Tile);
+        Assert.Equal(playing ? 1 : 0, h.Previews.Loads.Count);
+        Assert.True(preview?.Disposed ?? true);
+    });
+
+    [Theory]
     [InlineData("animations off")]
     [InlineData("viewer")]
     [InlineData("list view")]
@@ -352,6 +373,14 @@ public sealed class HoverPreviewTests
             {
                 Dispatcher.UIThread.RunJobs();
             }
+        }
+
+        // Lays out and draws, after which Avalonia looks again at what is under the pointer.
+        public void Render()
+        {
+            Settle();
+            Window.CaptureRenderedFrame()?.Dispose();
+            Settle();
         }
 
         public void Advance(int milliseconds)

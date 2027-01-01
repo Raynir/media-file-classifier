@@ -16,7 +16,7 @@ wait-for visible ThumbnailGridView 10s
 nav dashboard
 wait-for visible DashboardView
 wait-for hidden DetailsHost
-wait-for visible NothingText 10s
+wait-for visible RowList 10s
 wait 600ms
 shot 01-dark
 command view.theme-light

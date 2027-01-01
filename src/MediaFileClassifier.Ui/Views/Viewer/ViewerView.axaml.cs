@@ -180,7 +180,7 @@ public sealed partial class ViewerView : UserControl, IDisposable
         {
             // Zoom goes back to Fit for each item.
             Picture.Fit();
-            fadeNext = attached?.IsSlideshow == true && attached.Item is not null;
+            fadeNext = attached is { IsSlideshow: true, Fades: true, Item: not null };
         }
         else if (e.PropertyName == nameof(ViewerViewModel.PreviewBitmap))
         {

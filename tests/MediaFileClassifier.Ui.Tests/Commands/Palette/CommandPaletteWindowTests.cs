@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -91,11 +92,29 @@ public sealed class CommandPaletteWindowTests
     {
         Press(window, PhysicalKey.K, RawInputModifiers.Control);
 
-        window.MouseDown(new Avalonia.Point(20, 500), MouseButton.Left);
-        window.MouseUp(new Avalonia.Point(20, 500), MouseButton.Left);
+        window.MouseDown(new Point(20, 500), MouseButton.Left);
+        window.MouseUp(new Point(20, 500), MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(viewModel.Palette!.State.IsOpen);
+    });
+
+    [Fact]
+    public Task AClickOnAGreyedRow_LeavesTheFocusInTheBox() => RunInWindowAsync((window, viewModel) =>
+    {
+        Press(window, PhysicalKey.K, RawInputModifiers.Control);
+        window.KeyTextInput("move to start");
+        Dispatcher.UIThread.RunJobs();
+        var row = window.GetVisualDescendants().OfType<ListBoxItem>()
+            .First(item => item.DataContext is PaletteEntry { IsAvailable: false });
+        var at = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
+
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(viewModel.Palette!.State.IsOpen);
+        Assert.Same(Box(window), window.FocusManager!.GetFocusedElement());
     });
 
     private static PaletteEntry Highlighted(MainWindowViewModel viewModel)

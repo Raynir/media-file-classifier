@@ -100,6 +100,13 @@ public partial class CommandPaletteView : UserControl
         wasOpen = open;
         if (open)
         {
+            // Not over a flyout, such as one that asks a question.
+            if ((window?.FocusManager?.GetFocusedElement() as Visual)?.FindAncestorOfType<FlyoutPresenter>() is not null)
+            {
+                model.State.IsOpen = false;
+                return;
+            }
+
             // After the menu has closed, and once the view is shown.
             Dispatcher.UIThread.Post(() => SearchBox.Focus(), DispatcherPriority.Background);
         }
@@ -159,7 +166,10 @@ public partial class CommandPaletteView : UserControl
         var index = RowAt(e);
         if (model is not null && index >= 0 && index < model.Rows.Count && model.Rows[index] is PaletteEntry)
         {
+            // A partly visible row under the pointer must not scroll away from it.
+            Rows.AutoScrollToSelectedItem = false;
             model.Highlighted = index;
+            Rows.AutoScrollToSelectedItem = true;
         }
     }
 
@@ -197,6 +207,9 @@ public partial class CommandPaletteView : UserControl
                 break;
             case Key.PageUp:
                 model.Move(-Page, wrap: false);
+                break;
+            case Key.Enter when model.CanRetry:
+                model.Retry();
                 break;
             case Key.Enter:
                 model.Choose();

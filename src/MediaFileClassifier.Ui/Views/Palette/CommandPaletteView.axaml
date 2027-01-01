@@ -9,6 +9,7 @@
   <UserControl.Styles>
     <Style Selector="ListBox#Rows ListBoxItem">
       <Setter Property="Padding" Value="0" />
+      <Setter Property="Focusable" Value="False" />
       <Setter Property="MinHeight" Value="0" />
     </Style>
     <Style Selector="ListBox#Rows Border.Row">
@@ -85,7 +86,7 @@
         <StackPanel Margin="{DynamicResource Margin.PaletteMessage}" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
           <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" />
           <TextBlock Classes="Secondary" Text="{Binding Hint}" TextWrapping="Wrap" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
-          <Button x:Name="RetryButton" Content="{l:Loc Palette_Retry}" IsVisible="{Binding CanRetry}" />
+          <Button x:Name="RetryButton" Focusable="False" Content="{l:Loc Palette_Retry}" IsVisible="{Binding CanRetry}" />
         </StackPanel>
         <!-- Read out only: the focus stays in the box, so the highlighted row and the count are announced from here. -->
         <TextBlock x:Name="RowAnnouncer" Height="0" Text="{Binding Announced}" AutomationProperties.LiveSetting="Polite" />

@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Localization;
+using Microsoft.Extensions.Logging;
 
 namespace MediaFileClassifier.Ui.Commands.Palette;
 
@@ -22,6 +23,8 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
     private readonly Localizer localizer;
     private readonly ISettingsStore? settings;
 
+    private readonly ILogger<CommandPaletteViewModel>? logger;
+
     private AppCommand? submenu;
     private IReadOnlyList<IMenuEntry>? submenuEntries;
     private CancellationTokenSource? loading;
@@ -33,8 +36,15 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
     /// <param name="commands">All commands.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="settings">Keeps the recently used commands.</param>
-    public CommandPaletteViewModel(CommandPaletteState state, CommandRegistry commands, Localizer localizer, ISettingsStore? settings = null)
+    /// <param name="logger">Logs a submenu that can't be loaded.</param>
+    public CommandPaletteViewModel(
+        CommandPaletteState state,
+        CommandRegistry commands,
+        Localizer localizer,
+        ISettingsStore? settings = null,
+        ILogger<CommandPaletteViewModel>? logger = null)
     {
+        this.logger = logger;
         State = state;
         this.commands = commands;
         this.localizer = localizer;
@@ -262,6 +272,9 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         }
     }
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "The palette couldn't load the submenu of {CommandId}.")]
+    private static partial void LogLoadFailed(ILogger logger, string commandId, Exception exception);
+
     partial void OnQueryChanged(string value) => Build();
 
     partial void OnHighlightedChanged(int value)
@@ -483,8 +496,13 @@ public sealed partial class CommandPaletteViewModel : ObservableObject
         {
             // Went back, closed or loading again.
         }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
+            if (logger is not null)
+            {
+                LogLoadFailed(logger, command.Id, exception);
+            }
+
             ShowMessage("Palette_LoadFailed");
             CanRetry = true;
         }

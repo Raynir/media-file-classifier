@@ -70,10 +70,11 @@ public sealed partial class VideoPlayerLauncher(
     /// Gets what a screen reader says for a button that opens at a moment.
     /// </summary>
     /// <param name="moment">The moment, or <see langword="null"/> for the start.</param>
+    /// <param name="external">Whether a chosen player opens it; <see langword="false"/> for what isn't a video.</param>
     /// <returns>The name.</returns>
-    public string AccessibleName(TimeSpan? moment)
+    public string AccessibleName(TimeSpan? moment, bool external = true)
     {
-        var name = IsExternal ? PlayerName : localizer.Get("Player_Noun");
+        var name = external && IsExternal ? PlayerName : localizer.Get("Player_Noun");
         return moment is { } time
             ? localizer.Format("Player_OpenAtName", name, Format.Timestamp(time))
             : localizer.Format("Player_OpenName", name);
@@ -228,7 +229,10 @@ public sealed partial class VideoPlayerLauncher(
         try
         {
             await clipboard.SetTextAsync(Format.Timestamp(time));
-            notifications?.Info(localizer.Format("Keyframes_MomentCopied", Format.Timestamp(time)));
+
+            // The only answer to the click, so it shows with informational notifications off too.
+            notifications?.Notify(new Notification(
+                localizer.Format("Keyframes_MomentCopied", Format.Timestamp(time)), AlwaysShow: true));
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {

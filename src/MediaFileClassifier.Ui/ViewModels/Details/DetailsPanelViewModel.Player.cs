@@ -22,13 +22,16 @@ public sealed partial class DetailsPanelViewModel
     /// <summary>
     /// Gets what a screen reader says for those buttons.
     /// </summary>
-    public string? PlayerButtonName => player?.AccessibleName(CurrentMoment);
+    public string? PlayerButtonName => Item is { MediaType: MediaType.Video }
+        ? player?.AccessibleName(CurrentMoment)
+        : player?.AccessibleName(Strip?.Moment, external: false);
 
     /// <summary>
     /// Gets a value indicating whether the in-app player has its own "Open in player" button. Without in-app playback the
     /// keyframe strip and the match bar have it.
     /// </summary>
     public bool ShowsPlayerBarButton => player is not null
+        && !IsBulk
         && Item is { MediaType: MediaType.Video, Location.Availability: ItemAvailability.Available }
         && Video is { IsActive: true, FailureText: null }
         && Strip is not { IsFallback: true };
@@ -62,7 +65,7 @@ public sealed partial class DetailsPanelViewModel
     /// <returns>The moment, or <see langword="null"/> for the start.</returns>
     public TimeSpan? PlayerMomentOf(Id<MediaItem> itemId)
     {
-        if (!IsBulk && Item?.Id == itemId)
+        if (Item?.Id == itemId)
         {
             return CurrentMoment;
         }
@@ -85,7 +88,7 @@ public sealed partial class DetailsPanelViewModel
             return;
         }
 
-        var shown = !IsBulk && Item?.Id == itemId;
+        var shown = Item?.Id == itemId;
 
         // Without in-app playback the strip says under the video that the time was copied.
         if (shown && !player.IsExternal && Strip is { CanOpenPlayer: true } strip)

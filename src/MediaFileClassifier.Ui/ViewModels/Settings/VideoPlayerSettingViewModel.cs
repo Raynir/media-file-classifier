@@ -37,6 +37,7 @@ public sealed partial class VideoPlayerSettingViewModel : ViewModelBase
     private readonly IPlatformServices? platform;
     private readonly Dictionary<VideoPlayerKind, string?> found = [];
     private bool isLoading;
+    private bool isSaving;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="VideoPlayerSettingViewModel"/> class, and looks for the players.
@@ -65,30 +66,26 @@ public sealed partial class VideoPlayerSettingViewModel : ViewModelBase
         this.dialogs = dialogs;
         this.platform = platform;
 
-        foreach (var kind in new[] { VideoPlayerKind.Vlc, VideoPlayerKind.Mpv, VideoPlayerKind.Mpchc })
-        {
-            found[kind] = players?.Find(kind);
-        }
-
         store.Changed += (_, e) =>
         {
             if (e.Setting == KnownSettings.VideoPlayer || e.Setting == KnownSettings.VideoPlayerPath
                 || e.Setting == KnownSettings.VideoPlayerName || e.Setting == KnownSettings.VideoPlayerArguments)
             {
+                // Read now: a posted load runs after the save is over.
+                var outside = !isSaving;
                 if (Dispatcher.UIThread.CheckAccess())
                 {
-                    Load();
+                    Reload(outside);
                 }
                 else
                 {
-                    Dispatcher.UIThread.Post(Load);
+                    Dispatcher.UIThread.Post(() => Reload(outside));
                 }
             }
         };
         localizer.Changed += (_, _) => Load();
 
-        FindChosenAgain();
-        Load();
+        Refresh();
     }
 
     /// <summary>
@@ -188,13 +185,48 @@ public sealed partial class VideoPlayerSettingViewModel : ViewModelBase
 
     private bool IsPreset => ExternalPlayerTemplate.Preset(Kind) is not null;
 
-    // Looked up again when the settings open and the chosen program is gone.
-    private void FindChosenAgain()
+    /// <summary>
+    /// Looks for the players again, as the settings page opens; a chosen player whose program is gone gets the one found.
+    /// </summary>
+    public void Refresh()
     {
+        foreach (var kind in new[] { VideoPlayerKind.Vlc, VideoPlayerKind.Mpv, VideoPlayerKind.Mpchc })
+        {
+            found[kind] = players?.Find(kind);
+        }
+
         if (found.GetValueOrDefault(Kind) is { } path && players?.Exists(store.Get(KnownSettings.VideoPlayerPath)) != true)
         {
-            store.SetValue(KnownSettings.VideoPlayerPath, path);
+            Save(KnownSettings.VideoPlayerPath, path);
         }
+
+        Load();
+    }
+
+    private void Save(SettingDefinition setting, object value)
+    {
+        isSaving = true;
+        try
+        {
+            store.SetValue(setting, value);
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    // A change from elsewhere, e.g. "reset to defaults", drops what was typed and couldn't be saved.
+    private void Reload(bool outside)
+    {
+        if (outside)
+        {
+            ProgramError = null;
+            ArgumentsError = null;
+            TestError = null;
+        }
+
+        Load();
     }
 
     private void Load()
@@ -226,6 +258,12 @@ public sealed partial class VideoPlayerSettingViewModel : ViewModelBase
             }
 
             Name = store.Get(KnownSettings.VideoPlayerName);
+
+            // Custom chosen from the default app has no arguments yet.
+            if (IsCustom && Arguments.Length == 0)
+            {
+                ArgumentsError = localizer.Get("Player_NeedsFile");
+            }
         }
         finally
         {
@@ -261,16 +299,16 @@ public sealed partial class VideoPlayerSettingViewModel : ViewModelBase
         TestError = null;
         if (ExternalPlayerTemplate.Preset(value.Kind) is not null)
         {
-            store.SetValue(KnownSettings.VideoPlayerPath, found.GetValueOrDefault(value.Kind) ?? string.Empty);
+            Save(KnownSettings.VideoPlayerPath, found.GetValueOrDefault(value.Kind) ?? string.Empty);
         }
         else if (value.Kind == VideoPlayerKind.Custom && ExternalPlayerTemplate.Preset(previous) is { } preset)
         {
             // Custom starts from the player that was chosen.
-            store.SetValue(KnownSettings.VideoPlayerArguments, preset);
-            store.SetValue(KnownSettings.VideoPlayerName, localizer.Get(KnownSettings.VideoPlayer.OptionLabelKey(previous)));
+            Save(KnownSettings.VideoPlayerArguments, preset);
+            Save(KnownSettings.VideoPlayerName, localizer.Get(KnownSettings.VideoPlayer.OptionLabelKey(previous)));
         }
 
-        store.SetValue(KnownSettings.VideoPlayer, value.Kind);
+        Save(KnownSettings.VideoPlayer, value.Kind);
         Load();
     }
 
@@ -278,7 +316,7 @@ public sealed partial class VideoPlayerSettingViewModel : ViewModelBase
     {
         if (!isLoading && value.Length <= KnownSettings.MaxVideoPlayerNameLength)
         {
-            store.SetValue(KnownSettings.VideoPlayerName, value);
+            Save(KnownSettings.VideoPlayerName, value);
         }
     }
 
@@ -296,7 +334,7 @@ public sealed partial class VideoPlayerSettingViewModel : ViewModelBase
         TestError = null;
         if (ProgramError is null)
         {
-            store.SetValue(KnownSettings.VideoPlayerPath, path);
+            Save(KnownSettings.VideoPlayerPath, path);
         }
 
         OnPropertyChanged(nameof(RunsText));
@@ -310,7 +348,7 @@ public sealed partial class VideoPlayerSettingViewModel : ViewModelBase
         }
 
         var check = ExternalPlayerTemplate.Check(value);
-        ArgumentsError = value.Length == 0 ? null : check.Problem switch
+        ArgumentsError = value.Length == 0 && !IsCustom ? null : check.Problem switch
         {
             ExternalPlayerTemplateProblem.MissingFile => localizer.Get("Player_NeedsFile"),
             ExternalPlayerTemplateProblem.UnbalancedQuotes => localizer.Get("Player_MissingQuote"),
@@ -320,7 +358,7 @@ public sealed partial class VideoPlayerSettingViewModel : ViewModelBase
         TestError = null;
         if (ArgumentsError is null)
         {
-            store.SetValue(KnownSettings.VideoPlayerArguments, value);
+            Save(KnownSettings.VideoPlayerArguments, value);
         }
 
         UpdateArgumentsNote();

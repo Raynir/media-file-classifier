@@ -111,6 +111,51 @@ public sealed class VideoPlayerSettingViewModelTests
     });
 
     [Fact]
+    public Task CustomFromTheDefaultApp_SaysTheArgumentsNeedTheFile() => TestApp.RunAsync(() =>
+    {
+        var viewModel = Create();
+
+        Choose(viewModel, VideoPlayerKind.Custom);
+
+        Assert.Equal("The arguments need {file}.", viewModel.ArgumentsError);
+        viewModel.Arguments = "{file} {seconds}";
+        Assert.Null(viewModel.ArgumentsError);
+        viewModel.Arguments = string.Empty;
+        Assert.Equal("The arguments need {file}.", viewModel.ArgumentsError);
+        Assert.Equal("{file} {seconds}", store.Get(KnownSettings.VideoPlayerArguments));
+    });
+
+    [Fact]
+    public Task AResetFromOutside_DropsTheErrors_AndReloadsTheFields() => TestApp.RunAsync(() =>
+    {
+        var viewModel = Create();
+        Choose(viewModel, VideoPlayerKind.Custom);
+        viewModel.Program = @"C:\p.bat";
+        viewModel.Arguments = "{file} \"";
+
+        store.Reset([KnownSettings.VideoPlayer, KnownSettings.VideoPlayerPath, KnownSettings.VideoPlayerName, KnownSettings.VideoPlayerArguments]);
+
+        Assert.Equal(VideoPlayerKind.Default, viewModel.Selected!.Kind);
+        Assert.Null(viewModel.ProgramError);
+        Assert.Null(viewModel.ArgumentsError);
+        Assert.Null(viewModel.TestError);
+        Assert.Equal((string.Empty, string.Empty), (viewModel.Program, viewModel.Arguments));
+    });
+
+    [Fact]
+    public Task TheView_LooksForThePlayersAgain_WhenItAttaches() => TestApp.RunAsync(() =>
+    {
+        var viewModel = Create();
+        players.Install(VideoPlayerKind.Vlc, Vlc);
+        var window = new Window { Content = new VideoPlayerSettingView { DataContext = viewModel } };
+
+        window.Show();
+
+        Assert.Equal("VLC", viewModel.Options.Single(option => option.Kind == VideoPlayerKind.Vlc).Label);
+        window.Close();
+    });
+
+    [Fact]
     public Task TheView_ShowsTheCustomFields() => TestApp.RunAsync(() =>
     {
         var viewModel = Create();

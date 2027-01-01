@@ -939,6 +939,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
         MatchBar.Show(match?.BestMoment, item.MediaType == MediaType.AnimatedImage);
         Video?.ShowMatch(Video is { IsActive: true, FailureText: null } ? match?.BestMoment?.Time : null);
         Strip?.ShowBest(match?.KeyframeMoment?.Time);
+        OnPropertyChanged(nameof(PlayerButtonName));
         ShowTranscriptMatch(match);
         if (match?.BestMoment is null)
         {
@@ -1161,6 +1162,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
 
         IsPinned = false;
         IsBulk = count > 1;
+        OnPropertyChanged(nameof(ShowsPlayerBarButton));
         if (IsBulk)
         {
             _ = BulkEditor.LoadAsync(selectedIds);

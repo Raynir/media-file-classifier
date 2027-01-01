@@ -224,6 +224,11 @@ public sealed partial class ViewerViewModel
     public string? PlayerMenuText => player?.ButtonText;
 
     /// <summary>
+    /// Reads the player entry again, as the More menu opens: the player or the language may have changed.
+    /// </summary>
+    public void RefreshPlayerMenu() => OnPropertyChanged(nameof(PlayerMenuText));
+
+    /// <summary>
     /// Opens the shown video in the chosen player where playback is (E14-S10), and pauses here. Anything but a video does
     /// nothing.
     /// </summary>

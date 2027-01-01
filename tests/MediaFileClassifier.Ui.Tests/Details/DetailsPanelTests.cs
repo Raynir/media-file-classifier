@@ -511,6 +511,30 @@ public sealed class DetailsPanelTests : IDisposable
     });
 
     [Fact]
+    public Task PlayerBarButton_IsHiddenWhileSeveralItemsAreSelected() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 2, withStrip: true, withVideo: true, player: VideoPlayerKind.Vlc) { Type = MediaType.Video };
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Players.Players.Count == 1 && bed.Players.Player.Requests.Count > 0 && bed.Strip!.HasKeyframes);
+        Assert.True(bed.Panel.ShowsPlayerBarButton);
+
+        bed.Select(1, SelectionGesture.Toggle);
+
+        Assert.True(bed.Panel.IsBulk);
+        Assert.False(bed.Panel.ShowsPlayerBarButton);
+    });
+
+    [Fact]
+    public Task PlayerButtonName_OfALargeAnimation_NamesNoExternalPlayer() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withStrip: true, player: VideoPlayerKind.Vlc) { Type = MediaType.AnimatedImage };
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Strip!.HasKeyframes);
+
+        Assert.Equal("Open in player, opens another app", bed.Panel.PlayerButtonName);
+    });
+
+    [Fact]
     public Task SearchResult_VideoOpensPausedJustBeforeTheBestKeyframe_WithTheMatchBar() => TestApp.RunAsync(() =>
     {
         // E09-S06-T03: something that appears only at the end of the video opens it there.

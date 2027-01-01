@@ -120,6 +120,7 @@ public sealed class VideoPlayerLauncherTests
         Assert.Equal(
             copied is null ? [] : ["Copied 01:24. Seek to it in your player."],
             notifications.Sent.Select(notification => notification.Message));
+        Assert.All(notifications.Sent, notification => Assert.True(notification.AlwaysShow));
         Assert.Empty(players.Started);
     }
 

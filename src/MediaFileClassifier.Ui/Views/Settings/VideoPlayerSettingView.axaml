@@ -5,8 +5,7 @@
              x:Class="MediaFileClassifier.Ui.Views.Settings.VideoPlayerSettingView"
              x:DataType="vm:VideoPlayerSettingViewModel">
   <StackPanel Margin="{DynamicResource Padding.Compact}" Spacing="{DynamicResource Space.S}">
-    <TextBlock Text="{l:Loc Setting_VideoPlayer}" />
-    <TextBlock Classes="Tertiary Caption" Text="{l:Loc Setting_VideoPlayer_Help}" TextWrapping="Wrap" />
+    <TextBlock Classes="Secondary" Text="{l:Loc Setting_VideoPlayer_Help}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
       <ComboBox x:Name="VideoPlayerBox"
                 MinWidth="{DynamicResource Size.SettingControl}"
@@ -33,7 +32,7 @@
                 AutomationProperties.AccessibilityView="Raw" />
       <TextBlock x:Name="VideoPlayerTestError" Classes="Error" Text="{Binding TestError}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
     </StackPanel>
-    <TextBlock x:Name="VideoPlayerFound" Classes="Tertiary Caption" Text="{Binding Program}" IsVisible="{Binding ShowsFoundProgram}"
+    <TextBlock x:Name="VideoPlayerFound" Classes="Secondary" Text="{Binding Program}" IsVisible="{Binding ShowsFoundProgram}"
                TextWrapping="Wrap" />
     <Button x:Name="VideoPlayerChoose"
             Content="{l:Loc Player_ChooseProgram}"
@@ -76,8 +75,8 @@
                      AutomationProperties.LiveSetting="Polite" />
         </DockPanel>
       </Border>
-      <TextBlock Classes="Tertiary Caption" Text="{l:Loc Player_Placeholders}" TextWrapping="Wrap" />
-      <TextBlock x:Name="VideoPlayerRuns" Classes="Tertiary Caption" Text="{Binding RunsText}" TextWrapping="Wrap"
+      <TextBlock Classes="Secondary" Text="{l:Loc Player_Placeholders}" TextWrapping="Wrap" />
+      <TextBlock x:Name="VideoPlayerRuns" Classes="Secondary" Text="{Binding RunsText}" TextWrapping="Wrap"
                  IsVisible="{Binding RunsText, Converter={x:Static ObjectConverters.IsNotNull}}" />
     </StackPanel>
   </StackPanel>

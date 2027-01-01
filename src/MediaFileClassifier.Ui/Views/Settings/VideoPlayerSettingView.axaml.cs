@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using MediaFileClassifier.Ui.ViewModels.Settings;
 
 namespace MediaFileClassifier.Ui.Views.Settings;
 
@@ -13,5 +15,12 @@ public partial class VideoPlayerSettingView : UserControl
     public VideoPlayerSettingView()
     {
         InitializeComponent();
+    }
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        (DataContext as VideoPlayerSettingViewModel)?.Refresh();
     }
 }

@@ -55,7 +55,11 @@ public sealed partial class ViewerView : UserControl, IDisposable
         AddHandler(GotFocusEvent, (_, _) => UpdateHold(), RoutingStrategies.Bubble, handledEventsToo: true);
         SizeChanged += (_, e) => MetadataPanel.Width = e.NewSize.Width < NarrowWidth ? e.NewSize.Width / 2 : PanelWidth;
         MoreInterval.ItemsSource = IntervalItems();
-        MoreButton.Flyout!.Opened += (_, _) => MoreInterval.ItemsSource = IntervalItems();
+        MoreButton.Flyout!.Opened += (_, _) =>
+        {
+            MoreInterval.ItemsSource = IntervalItems();
+            (DataContext as ViewerViewModel)?.RefreshPlayerMenu();
+        };
         var intervals = (MenuFlyout)IntervalButton.Flyout!;
         intervals.Opening += (_, _) => intervals.ItemsSource = IntervalItems();
         intervals.Closed += (_, _) => UpdateHold();

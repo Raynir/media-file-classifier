@@ -762,7 +762,8 @@ public static class UiModule
                 provider.GetService<IMediaResultSource>() is null ? null : provider.GetRequiredService<IMediaResultSource>,
                 (id, keepSelection) => provider.GetRequiredService<Func<ThumbnailGridViewModel>>()().RevealAsync(id, keepSelection),
                 provider.GetService<IPlatformServices>(),
-                provider.GetService<IAnimationSettings>());
+                provider.GetService<IAnimationSettings>(),
+                provider.GetService<Playback.VideoPlayerLauncher>());
         });
     }
 

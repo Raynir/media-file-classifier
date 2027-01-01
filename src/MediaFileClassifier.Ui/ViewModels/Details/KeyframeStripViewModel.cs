@@ -482,6 +482,7 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
             if (chosen is null)
             {
                 Moment = null;
+                ChosenMoment = null;
                 IsMomentCopied = false;
             }
             else
@@ -521,6 +522,7 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
                 // It was selected only as the best match: the search is gone, so the choice goes with it.
                 keyframe.IsSelected = false;
                 Moment = null;
+                ChosenMoment = null;
             }
 
             keyframe.IsBestMatch = isBest;

@@ -67,6 +67,18 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
     public Action? OpenPlayer { get; set; }
 
     /// <summary>
+    /// Gets or sets what opens a chosen external player instead (E14-S10); <see langword="false"/> means the default app
+    /// is chosen. Set by the panel.
+    /// </summary>
+    public Func<Task<bool>>? OpenExternal { get; set; }
+
+    /// <summary>
+    /// Gets or sets where "Open in player" opens at, when the panel knows more than the chosen keyframe, e.g. a search
+    /// match.
+    /// </summary>
+    public Func<TimeSpan?>? MomentToOpen { get; set; }
+
+    /// <summary>
     /// Gets a value indicating whether the strip is shown: for a video or an animated image.
     /// </summary>
     [ObservableProperty]
@@ -175,9 +187,15 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
     /// Gets what the preview says about the chosen moment, e.g. "Selected moment: 02:37", then that it was copied;
     /// <see langword="null"/> without one. Only the fallback shows it: in-app playback jumps there instead.
     /// </summary>
-    public string? MomentText => Moment is not { } moment || !IsFallback
-        ? null
-        : localizer.Format(IsMomentCopied ? "Keyframes_MomentCopied" : "Keyframes_MomentSelected", Format.Timestamp(moment));
+    public string? MomentText => !IsFallback ? null
+        : IsMomentCopied && CopiedMoment is { } copied ? localizer.Format("Keyframes_MomentCopied", Format.Timestamp(copied))
+        : Moment is { } moment ? localizer.Format("Keyframes_MomentSelected", Format.Timestamp(moment))
+        : null;
+
+    // A search match can be copied without a chosen keyframe.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MomentText))]
+    private partial TimeSpan? CopiedMoment { get; set; }
 
     /// <summary>
     /// Shows an item's strip: for a video or an animated image the keyframes load; for anything else it hides. The
@@ -266,13 +284,20 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
     [RelayCommand(CanExecute = nameof(CanOpenPlayer))]
     public async Task OpenInPlayerAsync()
     {
+        if (OpenExternal is { } external && await external())
+        {
+            return;
+        }
+
+        var opening = MomentToOpen?.Invoke() ?? Moment;
         OpenPlayer?.Invoke();
-        if (Moment is { } moment && clipboard is not null)
+        if (opening is { } moment && clipboard is not null)
         {
             try
             {
                 await clipboard.SetTextAsync(Format.Timestamp(moment));
-                IsMomentCopied = Moment == moment;
+                CopiedMoment = moment;
+                IsMomentCopied = Moment is null || Moment == moment;
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
             {

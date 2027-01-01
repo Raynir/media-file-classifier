@@ -83,6 +83,9 @@ public sealed class ViewerCommands(
 
     public const string OpenDefaultApp = "viewer.open-default-app";
 
+    /// <summary>Command ID: open the shown video in the chosen player (E14-S10).</summary>
+    public const string OpenPlayer = "viewer.open-player";
+
     /// <inheritdoc />
     public void Register(CommandRegistry registry)
     {
@@ -132,6 +135,7 @@ public sealed class ViewerCommands(
         Add(Metadata, 210, "Viewer_Metadata", () => viewer().ToggleMetadata());
         Add(Favorite, 220, "Command_ViewerFavorite", () => _ = viewer().ToggleFavoriteAsync());
         Add(OpenDefaultApp, 230, "Command_OpenInDefaultApp", () => _ = viewer().OpenInDefaultAppAsync());
+        Add(OpenPlayer, 240, "Command_OpenInPlayer", () => _ = viewer().OpenInPlayerAsync());
 
         void Add(string id, int order, string label, Action execute) => registry.Add(
             new AppCommand(id, CommandGroups.ShortcutOnly, order, label, execute)

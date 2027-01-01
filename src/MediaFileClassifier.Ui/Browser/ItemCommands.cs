@@ -5,6 +5,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Files;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.Platform;
 using MediaFileClassifier.Ui.Rescan;
 using MediaFileClassifier.UseCases.Browsing.ItemLocation;
@@ -28,6 +29,9 @@ public sealed partial class ItemCommands : ICommandContributor
     /// <summary>Command ID: open the focused item in its default app.</summary>
     public const string OpenInDefaultApp = "item.open-default-app";
 
+    /// <summary>Command ID: open the focused video in the chosen player (E14-S10).</summary>
+    public const string OpenInPlayer = "item.open-player";
+
     /// <summary>Command ID: show the focused item's file in the file explorer.</summary>
     public const string Reveal = "item.reveal";
 
@@ -46,6 +50,7 @@ public sealed partial class ItemCommands : ICommandContributor
     private readonly Localizer localizer;
     private readonly ILogger logger;
     private readonly FolderStatusChanges? folderStatus;
+    private readonly Func<DetailsPanelViewModel>? details;
     private readonly List<AppCommand> commands = [];
     private int loads;
     private ItemLocation? focused;
@@ -61,6 +66,7 @@ public sealed partial class ItemCommands : ICommandContributor
     /// <param name="logger">Logs files that couldn't be opened or revealed.</param>
     /// <param name="folderStatus">Tells when a folder went Offline or came back, so the focused item's availability is
     /// read again (E14-S07-T04), or <see langword="null"/>.</param>
+    /// <param name="details">Knows where "Open in player" opens at, or <see langword="null"/>.</param>
     public ItemCommands(
         SelectionModel selection,
         ISender sender,
@@ -68,7 +74,8 @@ public sealed partial class ItemCommands : ICommandContributor
         ITextClipboard clipboard,
         Localizer localizer,
         ILogger<ItemCommands>? logger = null,
-        FolderStatusChanges? folderStatus = null)
+        FolderStatusChanges? folderStatus = null,
+        Func<DetailsPanelViewModel>? details = null)
     {
         this.selection = selection;
         this.sender = sender;
@@ -77,6 +84,7 @@ public sealed partial class ItemCommands : ICommandContributor
         this.localizer = localizer;
         this.logger = logger ?? NullLogger<ItemCommands>.Instance;
         this.folderStatus = folderStatus;
+        this.details = details;
     }
 
     /// <summary>
@@ -92,6 +100,11 @@ public sealed partial class ItemCommands : ICommandContributor
         commands.Add(registry.Add(new AppCommand(OpenInDefaultApp, CommandGroups.Item, 20, "Command_OpenInDefaultApp", OpenAsync)
         {
             AppliesTo = HasFocusedSelection,
+            WhyDisabled = WhyUnavailable,
+        }));
+        commands.Add(registry.Add(new AppCommand(OpenInPlayer, CommandGroups.Item, 25, "Command_OpenInPlayer", OpenInPlayerAsync)
+        {
+            AppliesTo = () => details is not null && HasFocusedSelection() && focused?.MediaType == MediaType.Video,
             WhyDisabled = WhyUnavailable,
         }));
         commands.Add(registry.Add(new AppCommand(Reveal, CommandGroups.Item, 30, "Command_RevealInExplorer", RevealAsync)
@@ -169,6 +182,15 @@ public sealed partial class ItemCommands : ICommandContributor
 
     private async Task<ItemLocation?> LocateAsync(Id<MediaItem> id) =>
         (await sender.Send(new GetItemLocationsQuery([id]))).FirstOrDefault();
+
+    // Found again at the moment of opening, as the other file commands do.
+    private async Task OpenInPlayerAsync()
+    {
+        if (details is not null && selection.FocusedId is { } id && await LocateAsync(id) is { } location)
+        {
+            await details().OpenInPlayerAsync(id, location);
+        }
+    }
 
     private Task OpenAsync() => WithFocusedFileAsync(location => platform.OpenWithDefaultAppAsync(location));
 

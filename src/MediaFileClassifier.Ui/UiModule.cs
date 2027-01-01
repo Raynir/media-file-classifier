@@ -224,6 +224,10 @@ public static class UiModule
         // Settings window (E17-S01).
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SettingsWindowPresenter>();
+
+        // "Open in player" (E14-S10); the settings window is made only when its message's button is pressed.
+        services.TryAddSingleton(provider => new Lazy<SettingsWindowPresenter>(provider.GetRequiredService<SettingsWindowPresenter>));
+        services.TryAddSingleton<Playback.VideoPlayerLauncher>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, SettingsCommands>());
 
         // Power and schedule (E05-S06): the settings draw themselves as one group after the jobs at once.

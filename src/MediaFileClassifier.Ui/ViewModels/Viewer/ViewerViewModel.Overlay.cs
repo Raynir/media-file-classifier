@@ -201,6 +201,58 @@ public sealed partial class ViewerViewModel
             return;
         }
 
+        MakeWayForAnotherApp();
+        try
+        {
+            await platform.OpenWithDefaultAppAsync(location);
+        }
+        catch (Exception ex) when (ex is IOException or Win32Exception or UnauthorizedAccessException)
+        {
+            LogActionFailed(logger, ex);
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the shown item can open in a player: an available video.
+    /// </summary>
+    public bool CanOpenInPlayer => player is not null
+        && Item is { MediaType: MediaType.Video, Location.Availability: ItemAvailability.Available };
+
+    /// <summary>
+    /// Gets the More menu's text for it, which names a chosen player.
+    /// </summary>
+    public string? PlayerMenuText => player?.ButtonText;
+
+    /// <summary>
+    /// Opens the shown video in the chosen player where playback is (E14-S10), and pauses here. Anything but a video does
+    /// nothing.
+    /// </summary>
+    /// <returns>A task that completes when the program was asked to start.</returns>
+    [RelayCommand]
+    public async Task OpenInPlayerAsync()
+    {
+        if (player is null
+            || Item is not { MediaType: MediaType.Video, Location: { Availability: ItemAvailability.Available, Location: var location } } item)
+        {
+            return;
+        }
+
+        var moment = Video is { IsActive: true, IsReady: true, FailureText: null } video
+            ? (video.Position > TimeSpan.Zero ? video.Position : null)
+            : details.PlayerMomentOf(item.Id);
+        MakeWayForAnotherApp();
+        await player.OpenAsync(location, moment);
+    }
+
+    /// <summary>
+    /// Leaves the viewer with the item focused and selected in the browser.
+    /// </summary>
+    [RelayCommand]
+    public void ShowInBrowser() => Close(returnToBrowser: true, showItem: true);
+
+    // Another program takes the screen: leave full screen, and stop what plays here.
+    private void MakeWayForAnotherApp()
+    {
         if (regions.IsViewerFullScreen)
         {
             // Not remembered: the next opening is as the user left it with F11.
@@ -215,22 +267,7 @@ public sealed partial class ViewerViewModel
         {
             TogglePlay();
         }
-
-        try
-        {
-            await platform.OpenWithDefaultAppAsync(location);
-        }
-        catch (Exception ex) when (ex is IOException or Win32Exception or UnauthorizedAccessException)
-        {
-            LogActionFailed(logger, ex);
-        }
     }
-
-    /// <summary>
-    /// Leaves the viewer with the item focused and selected in the browser.
-    /// </summary>
-    [RelayCommand]
-    public void ShowInBrowser() => Close(returnToBrowser: true, showItem: true);
 
     private void StopHiding()
     {

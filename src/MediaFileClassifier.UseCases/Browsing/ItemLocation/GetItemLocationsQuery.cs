@@ -32,7 +32,13 @@ public enum ItemAvailability
 /// <param name="Availability">Whether the file can be used.</param>
 /// <param name="VolumeLabel">The label of the drive the folder is on, if known (E14-S07-T02).</param>
 public sealed record ItemLocation(
-    Id<MediaItem> ItemId, FileLocation Location, string? FullPath, string FolderName, ItemAvailability Availability, string? VolumeLabel = null);
+    Id<MediaItem> ItemId, FileLocation Location, string? FullPath, string FolderName, ItemAvailability Availability, string? VolumeLabel = null)
+{
+    /// <summary>
+    /// Gets what kind of media the item is.
+    /// </summary>
+    public MediaType MediaType { get; init; }
+}
 
 /// <summary>
 /// Gets where items' files are (E14-S04), in the order asked. Items that no longer exist are left out.
@@ -64,7 +70,7 @@ public sealed class GetItemLocationsQueryHandler(ILibrarySession session) : IReq
                 continue;
             }
 
-            locations.Add(Locate(id, path.Path, path.Status, folder));
+            locations.Add(Locate(id, path.Path, path.Status, folder) with { MediaType = path.MediaType });
         }
 
         return locations;

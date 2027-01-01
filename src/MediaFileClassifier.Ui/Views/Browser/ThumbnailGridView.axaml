@@ -225,7 +225,8 @@
                          FontSize="{DynamicResource FontSize.Caption}"
                          TextTrimming="CharacterEllipsis" />
             </StackPanel>
-            <Panel Height="{Binding ImageHeight}">
+            <!-- A hover preview (E14-S09) goes in above the thumbnail, under the badges. -->
+            <Panel x:Name="TileImage" Height="{Binding ImageHeight}">
               <controls:MediaThumbnail Source="{Binding Thumbnail}"
                                        MediaType="{Binding MediaType}"
                                        IsFailed="{Binding IsThumbnailFailed}"

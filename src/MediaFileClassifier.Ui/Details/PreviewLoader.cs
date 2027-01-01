@@ -184,7 +184,19 @@ public sealed class PreviewLoader(ThumbnailLoader thumbnails, IMediaFileSource f
     /// <returns>The animation, or its decoded size when it is too large. <see langword="null"/> when the file has one frame only.</returns>
     /// <exception cref="IOException">The file can't be read.</exception>
     /// <exception cref="InvalidDataException">The file can't be decoded.</exception>
-    public async Task<AnimatedImageLoad?> LoadAnimationAsync(ItemDetails item, CancellationToken cancellationToken)
+    public Task<AnimatedImageLoad?> LoadAnimationAsync(ItemDetails item, CancellationToken cancellationToken) =>
+        LoadAnimationAsync(item, MaxAnimationBytes, cancellationToken);
+
+    /// <summary>
+    /// Loads an animated GIF or WebP under another limit, e.g. a hover preview's (E14-S09).
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <param name="maxBytes">The most memory its decoded frames may take.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>As <see cref="LoadAnimationAsync(ItemDetails, CancellationToken)"/>.</returns>
+    /// <exception cref="IOException">The file can't be read.</exception>
+    /// <exception cref="InvalidDataException">The file can't be decoded.</exception>
+    public async Task<AnimatedImageLoad?> LoadAnimationAsync(ItemDetails item, long maxBytes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(item);
         var location = item.Location.Location;
@@ -213,7 +225,7 @@ public sealed class PreviewLoader(ThumbnailLoader thumbnails, IMediaFileSource f
         }
 
         var bytes = DecodedAnimationBytes(width, height, frames);
-        if (bytes > MaxAnimationBytes)
+        if (bytes > maxBytes)
         {
             return new AnimatedImageLoad(null, bytes);
         }

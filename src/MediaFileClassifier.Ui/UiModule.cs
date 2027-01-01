@@ -1,5 +1,6 @@
 using MediaFileClassifier.Ui.Analysis;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Browser.Previews;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.CustomFields;
@@ -483,6 +484,10 @@ public static class UiModule
 
         // Preview and details panel (E14-S05). Enter and double-click in the grid show the item there.
         services.AddSingleton<PreviewLoader>();
+
+        // Hover previews in the grid (E14-S09); the video flip-book is another source.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHoverPreviewSource, AnimatedImagePreviewSource>());
+        services.TryAddSingleton<HoverPreviewController>();
         services.AddSingleton(provider => new VideoPlayerViewModel(
             provider.GetService<IMediaPreviewPlayerFactory>(),
             provider.GetService<ISender>(),

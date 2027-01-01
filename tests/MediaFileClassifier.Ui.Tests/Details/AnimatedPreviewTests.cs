@@ -274,7 +274,7 @@ public sealed class AnimatedPreviewTests : IDisposable
         return stream.ToArray();
     }
 
-    private sealed class PathFiles(string path) : IMediaFileSource
+    internal sealed class PathFiles(string path) : IMediaFileSource
     {
         public Task<Stream> OpenReadAsync(FileLocation file, CancellationToken cancellationToken = default) => Task.FromResult<Stream>(File.OpenRead(path));
 

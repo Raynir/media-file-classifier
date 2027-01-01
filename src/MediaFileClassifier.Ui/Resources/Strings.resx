@@ -2618,6 +2618,18 @@
   <data name="Setting_FullSceneDetectionMinutes_Help" xml:space="preserve">
     <value>Longer videos get a faster check that can miss some scenes. A higher limit finds more scenes in long videos but takes longer. 0 uses the faster check for every video.</value>
   </data>
+  <data name="Setting_HoverPreviews" xml:space="preserve">
+    <value>Play previews on hover</value>
+  </data>
+  <data name="Setting_HoverPreviews_Help" xml:space="preserve">
+    <value>Videos and animated images play silently in the grid while the pointer rests on them. Videos need to be analysed first.</value>
+  </data>
+  <data name="Setting_HoverPreviews_AnimationsOff" xml:space="preserve">
+    <value>Off now, because animation effects are turned off in Windows.</value>
+  </data>
+  <data name="Setting_HoverPreviews_Open" xml:space="preserve">
+    <value>Open Windows settings</value>
+  </data>
   <data name="Setting_ShowFileNames" xml:space="preserve">
     <value>Show file names under tiles</value>
   </data>

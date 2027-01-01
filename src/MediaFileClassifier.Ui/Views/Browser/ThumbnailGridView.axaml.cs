@@ -43,6 +43,7 @@ public partial class ThumbnailGridView : UserControl
     public ThumbnailGridView()
     {
         InitializeComponent();
+        InitializeHoverPreview();
         Scroller.ScrollChanged += (_, _) =>
         {
             ReportViewport();
@@ -157,6 +158,7 @@ public partial class ThumbnailGridView : UserControl
         bandScrollTimer = null;
 
         viewModel = DataContext as ThumbnailGridViewModel;
+        HookPreviews(viewModel?.HoverPreviews);
         if (viewModel is not null)
         {
             viewModel.ScrollRequested += OnScrollRequested;
@@ -175,8 +177,10 @@ public partial class ThumbnailGridView : UserControl
         if (window is not null)
         {
             window.Deactivated += OnWindowDeactivated;
+            HookPreviewWindow(window);
         }
 
+        HookPreviews(viewModel?.HoverPreviews);
         ReportViewport();
     }
 
@@ -186,10 +190,12 @@ public partial class ThumbnailGridView : UserControl
         if (window is not null)
         {
             window.Deactivated -= OnWindowDeactivated;
+            UnhookPreviewWindow(window);
             window = null;
         }
 
         CancelRubberBand();
+        HookPreviews(null);
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -197,6 +203,13 @@ public partial class ThumbnailGridView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        // Each of these moves or covers the tiles.
+        if (e.PropertyName is nameof(ThumbnailGridViewModel.IsListView) or nameof(ThumbnailGridViewModel.TileSize)
+            || (e.PropertyName == nameof(ThumbnailGridViewModel.IsRubberBandSelecting) && viewModel?.IsRubberBandSelecting == true))
+        {
+            StopHoverPreview();
+        }
+
         if (e.PropertyName == nameof(ThumbnailGridViewModel.IsListView))
         {
             ApplyViewMode();

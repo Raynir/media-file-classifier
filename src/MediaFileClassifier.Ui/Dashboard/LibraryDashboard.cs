@@ -7,7 +7,6 @@ using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Domain.Searches;
-using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Libraries.Statistics;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Navigation;
@@ -15,7 +14,6 @@ using MediaFileClassifier.Ui.ViewModels.Dashboard;
 using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Search.Filters;
-using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryDiskUsage;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryStatistics;
 using MediaFileClassifier.UseCases.Search.SearchResults;
@@ -29,7 +27,7 @@ namespace MediaFileClassifier.Ui.Dashboard;
 /// rows for failed items, missing files, duplicates and offline folders.
 /// </summary>
 /// <param name="statistics">Counts the items at most once a second, also for the status bar.</param>
-/// <param name="navigator">Opens the media browser with a filter.</param>
+/// <param name="link">Opens the media browser with a filter, and the way back.</param>
 /// <param name="localizer">UI strings.</param>
 /// <param name="sender">Reads the library's disk usage.</param>
 /// <param name="services">Finds what a click opens.</param>
@@ -37,7 +35,7 @@ namespace MediaFileClassifier.Ui.Dashboard;
 /// <param name="folderStatus">Tells when a folder went Offline or came back, or <see langword="null"/>.</param>
 public sealed class LibraryDashboard(
     LibraryStatisticsMonitor statistics,
-    BrowserNavigator navigator,
+    DashboardLink link,
     Localizer localizer,
     ISender sender,
     IServiceProvider services,
@@ -246,5 +244,5 @@ public sealed class LibraryDashboard(
 
     private string Count(string key, int count) => localizer.Format($"{key}_{(count == 1 ? "One" : "Other")}", Format.Number(count));
 
-    private void Open(FilterState filters, SortChoice? sort = null) => navigator.Open(BrowseScope.All, filters, sort);
+    private void Open(FilterState filters, SortChoice? sort = null) => link.Open(filters, sort);
 }

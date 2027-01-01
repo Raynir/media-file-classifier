@@ -16,7 +16,7 @@ Each has an ID, a title key, an order and a load function. A row or a part whose
 
 - **Refresh:** the dashboard calls load when the page is shown, when the library changes, and when the element's source reports a change, at most once per `MinInterval` (1 s). Items' changes are followed unless `FollowsItems` is off; `Follow` adds another source, and `Every` a timer. Nothing loads while the page is hidden.
 - **Failure:** an exception affects only its own element, which shows "Couldn't load." and Try again. Load doesn't catch or log.
-- **Clicks** open the browser with `BrowserNavigator.Open`, and the list must hold exactly as many items as the figure says (D1359). `LibraryDashboardTests.EveryFigure_IsWhatItsClickShows` checks it.
+- **Clicks** open the browser with `DashboardLink.Open`, which also puts "‹ Dashboard" above the results, and the list must hold exactly as many items as the figure says (D1359). `LibraryDashboardTests.EveryFigure_IsWhatItsClickShows` checks it.
 - **First import:** attention rows are hidden while an import runs and the activity log has no finished one, except rows with `ShowsDuringFirstImport`.
 
 ## What is on it
@@ -41,6 +41,7 @@ Rows are ordered by their order number: providers 100, folders 200, failed 300, 
 
 ## Behaviour
 
+- **Way back:** "‹ Dashboard" stays until the filters, the search or the page change (a sort keeps it). It focuses what was clicked, or the next row if that one is gone.
 - **Start view:** Settings ▸ General ▸ Open the dashboard on startup (`general.startOnDashboard`) is off by default. It applies when the app starts with the last library, not when a notification starts it. Another library opened from the dashboard keeps the dashboard.
 - **Details panel:** hidden while the page shows, and its commands and Edit metadata are disabled. The saved layout isn't touched.
 - **Search:** a search or a filter set from the page opens the browser with the results. Other pages keep the search in the hidden browser.

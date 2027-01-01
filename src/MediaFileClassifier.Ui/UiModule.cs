@@ -655,6 +655,7 @@ public static class UiModule
 
         // Dashboard (E15-S05). Features add tiles, rows and parts through IDashboardContributor.
         services.AddSingleton(provider => new Dashboard.DashboardSearchWatcher(provider));
+        services.AddSingleton(provider => new Dashboard.DashboardLink(provider.GetRequiredService<BrowserNavigator>(), provider));
         services.AddSingleton<ViewModels.Dashboard.DashboardViewModel>();
         services.AddSingleton(provider => new Lazy<ViewModels.Dashboard.DashboardViewModel>(provider.GetRequiredService<ViewModels.Dashboard.DashboardViewModel>));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.LibraryDashboard>());

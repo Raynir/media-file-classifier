@@ -1,7 +1,5 @@
-using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Dashboard;
-using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Libraries.GetItemsByDate;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.Query;
@@ -14,8 +12,8 @@ namespace MediaFileClassifier.Ui.Dashboard;
 /// </summary>
 /// <param name="sender">Counts the items by year or month.</param>
 /// <param name="localizer">UI strings.</param>
-/// <param name="navigator">Opens the media browser with the Date filter.</param>
-public sealed class DateChartDashboard(ISender sender, Localizer localizer, BrowserNavigator navigator) : IDashboardContributor
+/// <param name="link">Opens the media browser with the Date filter, and the way back.</param>
+public sealed class DateChartDashboard(ISender sender, Localizer localizer, DashboardLink link) : IDashboardContributor
 {
     /// <summary>The ID of the chart.</summary>
     public const string ChartId = "library.dates";
@@ -46,5 +44,5 @@ public sealed class DateChartDashboard(ISender sender, Localizer localizer, Brow
     }
 
     private void Open(ItemsByDateBar bar) =>
-        navigator.Open(BrowseScope.All, FilterState.Empty.Set(QueryFilterIds.Date, bar.FilterValue));
+        link.Open(FilterState.Empty.Set(QueryFilterIds.Date, bar.FilterValue));
 }

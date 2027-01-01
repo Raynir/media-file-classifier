@@ -68,6 +68,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IBrowserPage, ID
     /// <param name="jobs">Tells whether an import runs, or <see langword="null"/>.</param>
     /// <param name="commands">Holds the command that adds a folder, or <see langword="null"/>.</param>
     /// <param name="logger">Logs figures that couldn't be read.</param>
+    /// <param name="link">The way back from what a click opened, or <see langword="null"/>.</param>
     public DashboardViewModel(
         IEnumerable<IDashboardContributor> contributors,
         ISender sender,
@@ -79,8 +80,14 @@ public sealed partial class DashboardViewModel : ViewModelBase, IBrowserPage, ID
         DashboardSearchWatcher? search = null,
         IJobProgress? jobs = null,
         CommandRegistry? commands = null,
-        ILogger<DashboardViewModel>? logger = null)
+        ILogger<DashboardViewModel>? logger = null,
+        DashboardLink? link = null)
     {
+        if (link is not null)
+        {
+            link.GoingBack += (_, _) => ReturnTo = LastClicked;
+        }
+
         ArgumentNullException.ThrowIfNull(contributors);
         ArgumentNullException.ThrowIfNull(regions);
         ArgumentNullException.ThrowIfNull(localizer);
@@ -175,6 +182,22 @@ public sealed partial class DashboardViewModel : ViewModelBase, IBrowserPage, ID
 
     /// <inheritdoc />
     public bool HasDetails => false;
+
+    /// <summary>
+    /// Gets a task that completes when every element was read once since the page was last shown.
+    /// </summary>
+    public Task Loaded { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Gets or sets what was clicked on the page last. The view sets it.
+    /// </summary>
+    public DashboardOrigin? LastClicked { get; set; }
+
+    /// <summary>
+    /// Gets or sets what gets the focus when the page shows again through "‹ Dashboard", or <see langword="null"/>. The
+    /// view clears it.
+    /// </summary>
+    public DashboardOrigin? ReturnTo { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether the window can be seen: not minimised or in the notification area. The
@@ -382,7 +405,8 @@ public sealed partial class DashboardViewModel : ViewModelBase, IBrowserPage, ID
         analysis.Changed += OnItemsChanged;
         search?.Start();
         placeholderTimer.Start();
-        return Task.WhenAll(refreshers.ConvertAll(refresher => refresher.StartAsync()));
+        Loaded = Task.WhenAll(refreshers.ConvertAll(refresher => refresher.StartAsync()));
+        return Loaded;
     }
 
     private void Stop()

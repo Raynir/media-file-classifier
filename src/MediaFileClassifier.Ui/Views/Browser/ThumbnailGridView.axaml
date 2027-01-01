@@ -474,6 +474,13 @@
       <Panel DockPanel.Dock="Right" IsVisible="{Binding Sort, Converter={x:Static ObjectConverters.IsNotNull}}">
         <searchViews:SortBarView DataContext="{Binding Sort}" />
       </Panel>
+      <HyperlinkButton DockPanel.Dock="Left"
+                       x:Name="DashboardBackLink"
+                       Content="{l:Loc Dashboard_Back}"
+                       Command="{Binding DashboardLink.GoBackCommand}"
+                       IsVisible="{Binding DashboardLink.IsShown, FallbackValue=False}"
+                       Margin="{DynamicResource Padding.Compact}"
+                       VerticalAlignment="Top" />
       <Border IsVisible="{Binding Filters.IsVisible, FallbackValue=False}">
         <searchViews:FilterBarView DataContext="{Binding Filters}" />
       </Border>

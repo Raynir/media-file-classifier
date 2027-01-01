@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Ui.Dashboard;
@@ -27,6 +28,7 @@ public sealed partial class DashboardView : UserControl
     {
         InitializeComponent();
         RowList.AddHandler(KeyDownEvent, OnRowKeyDown);
+        AddHandler(Button.ClickEvent, OnClicked, handledEventsToo: true);
     }
 
     /// <inheritdoc />
@@ -50,7 +52,13 @@ public sealed partial class DashboardView : UserControl
         }
 
         Follow(DataContext as DashboardViewModel);
-        Dispatcher.UIThread.Post(FocusHeading, DispatcherPriority.Loaded);
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                FocusHeading();
+                _ = ReturnFocusAsync();
+            },
+            DispatcherPriority.Loaded);
     }
 
     /// <inheritdoc />
@@ -129,6 +137,73 @@ public sealed partial class DashboardView : UserControl
             }
         }
     }
+
+    // Remembered for the way back from the media browser (design section 7).
+    private void OnClicked(object? sender, RoutedEventArgs e)
+    {
+        if (model is null || e.Source is not Visual source)
+        {
+            return;
+        }
+
+        (DateTime? From, DateTime? To)? bar = null;
+        foreach (var context in source.GetSelfAndVisualAncestors().OfType<StyledElement>().Select(element => element.DataContext))
+        {
+            if (context is DateChartBar clicked)
+            {
+                bar = clicked.Key;
+            }
+            else if (context is DashboardElement element)
+            {
+                var row = element is AttentionRow attention ? model.AttentionRows.IndexOf(attention) : -1;
+                model.LastClicked = new DashboardOrigin(element.Id, row, bar);
+                return;
+            }
+        }
+    }
+
+    // The clicked element, once the figures are there again, unless the focus went on in the meantime.
+    private async Task ReturnFocusAsync()
+    {
+        if (model is not { ReturnTo: { } origin } page)
+        {
+            return;
+        }
+
+        page.ReturnTo = null;
+        await page.Loaded;
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (ReferenceEquals(page, model) && PageHeading.IsFocused)
+                {
+                    FindTarget(page, origin)?.Focus(NavigationMethod.Tab);
+                }
+            },
+            DispatcherPriority.Background);
+    }
+
+    private Button? FindTarget(DashboardViewModel page, DashboardOrigin origin)
+    {
+        if (page.Tiles.FirstOrDefault(tile => tile.Id == origin.ElementId) is { } tile)
+        {
+            return ButtonIn(TileList.ContainerFromItem(tile), button => button.Classes.Contains("Card"));
+        }
+
+        if (origin.Row >= 0)
+        {
+            // A row that is gone gives its place to the next one.
+            var index = page.AttentionRows.FirstOrDefault(row => row.Id == origin.ElementId) is { } same
+                ? page.AttentionRows.IndexOf(same)
+                : Math.Min(origin.Row, page.AttentionRows.Count - 1);
+            return index < 0 ? null : ButtonIn(RowList.ContainerFromIndex(index), button => button.Classes.Contains("Row"));
+        }
+
+        return ButtonIn(Sections, button => button.DataContext is DateChartBar bar && bar.Key == origin.Bar);
+    }
+
+    private static Button? ButtonIn(Visual? visual, Func<Button, bool> wanted) =>
+        visual?.GetVisualDescendants().OfType<Button>().FirstOrDefault(wanted);
 
     // Up and Down move between the rows; a row's own button is reached with Tab.
     private void OnRowKeyDown(object? sender, KeyEventArgs e)

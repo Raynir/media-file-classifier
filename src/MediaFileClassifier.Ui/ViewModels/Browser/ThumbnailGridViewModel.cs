@@ -126,6 +126,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     /// <param name="notifications">Tells that a selection rectangle's items couldn't be selected (E14-S11).</param>
     /// <param name="localizer">UI strings for that and for the announced count.</param>
     /// <param name="hoverPreviews">Plays a preview on the hovered tile (E14-S09), or <see langword="null"/> for none.</param>
+    /// <param name="dashboardLink">The way back to the dashboard from results it opened, or <see langword="null"/>.</param>
     public ThumbnailGridViewModel(
         IMediaResultSource source,
         ThumbnailLoader loader,
@@ -144,8 +145,10 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         TimeProvider? clock = null,
         INotificationService? notifications = null,
         Localizer? localizer = null,
-        HoverPreviewController? hoverPreviews = null)
+        HoverPreviewController? hoverPreviews = null,
+        Ui.Dashboard.DashboardLink? dashboardLink = null)
     {
+        DashboardLink = dashboardLink;
         HoverPreviews = hoverPreviews;
         Ordering = ordering;
         clock ??= TimeProvider.System;
@@ -303,6 +306,11 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     /// Gets the notice bar above the results while a search is on (E09-S01-T05), or <see langword="null"/>.
     /// </summary>
     public SearchNoticeViewModel? Notice { get; }
+
+    /// <summary>
+    /// Gets the link back to the dashboard above results that it opened (MFC-870), or <see langword="null"/>.
+    /// </summary>
+    public Ui.Dashboard.DashboardLink? DashboardLink { get; }
 
     /// <summary>
     /// Gets the filter chips and panel above the results (E10-S02), or <see langword="null"/>.

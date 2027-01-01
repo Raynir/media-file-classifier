@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Controls;
 using MediaFileClassifier.Ui.Dashboard;
 
@@ -143,6 +144,35 @@ public sealed class DashboardViewTests
 
     private static List<Button> Rows(DashboardTestBed bed) =>
         [.. Named<ItemsControl>(bed, "RowList").GetVisualDescendants().OfType<Button>().Where(button => button.Classes.Contains("Row"))];
+
+    [Theory]
+    [InlineData("a", -1, "Items: 5. 5 images. Opens all media.")]
+    [InlineData("second", 1, "Warning. 2 items failed. Opens the list.")]
+    [InlineData("gone", 0, "Warning. 3 missing files. Opens the list.")]
+    [InlineData("gone", 5, "Warning. 2 items failed. Opens the list.")]
+    public Task ComingBack_FocusesWhatWasClicked_OrTheNextRow(string id, int row, string focused) => TestApp.RunAsync(async () =>
+    {
+        using var bed = NewBed();
+        bed.Show();
+        bed.Model.ReturnTo = new DashboardOrigin(id, row);
+        bed.ShowView();
+        await TestWait.UntilAsync(
+            () => Focused(bed) is Button button && AutomationProperties.GetName(button) == focused,
+            () => $"focused: {Focused(bed)}");
+        Assert.Null(bed.Model.ReturnTo);
+    });
+
+    [Fact]
+    public Task AClick_IsRemembered_WithTheRowsPlace() => TestApp.RunAsync(() =>
+    {
+        using var bed = NewBed();
+        bed.ShowView();
+        FocusRow(bed, 1);
+
+        bed.Window!.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+
+        Assert.Equal(new DashboardOrigin("second", 1), bed.Model.LastClicked);
+    });
 
     private DashboardTestBed NewBed() => new(dashboard =>
     {

@@ -8,12 +8,10 @@ using MediaFileClassifier.UseCases.Analysis.AnalyzeScope;
 using MediaFileClassifier.UseCases.Search.SearchMedia;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
-using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Libraries.Statistics;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.Ui.ViewModels.Dashboard;
-using MediaFileClassifier.UseCases.Browsing;
 using MediaFileClassifier.UseCases.Processing.GetProcessingQueue;
 using MediaFileClassifier.UseCases.Search.Filters;
 
@@ -24,7 +22,7 @@ namespace MediaFileClassifier.Ui.Dashboard;
 /// outdated analysis.
 /// </summary>
 /// <param name="statistics">Counts the items.</param>
-/// <param name="navigator">Opens the media browser with a filter.</param>
+/// <param name="link">Opens the media browser with a filter, and the way back.</param>
 /// <param name="feed">The throttled job progress, for the time left.</param>
 /// <param name="pause">Knows whether processing is paused, and resumes it.</param>
 /// <param name="localizer">UI strings.</param>
@@ -34,7 +32,7 @@ namespace MediaFileClassifier.Ui.Dashboard;
 /// <param name="breaker">Knows which providers are unavailable, or <see langword="null"/> where there's no job system.</param>
 public sealed class ProcessingDashboard(
     LibraryStatisticsMonitor statistics,
-    BrowserNavigator navigator,
+    DashboardLink link,
     ProgressFeed feed,
     ProcessingPause pause,
     Localizer localizer,
@@ -208,5 +206,5 @@ public sealed class ProcessingDashboard(
             : null;
     }
 
-    private void Open(FilterState filters) => navigator.Open(BrowseScope.All, filters);
+    private void Open(FilterState filters) => link.Open(filters);
 }

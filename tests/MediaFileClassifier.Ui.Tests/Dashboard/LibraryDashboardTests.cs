@@ -225,6 +225,47 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
     });
 
     [Fact]
+    public Task TheResultsOfAClick_LinkBack_UntilTheFiltersTheSearchOrThePageChange() => TestApp.RunAsync(async () =>
+    {
+        await OpenAsync(await CreateAsync("Family", withItems: true));
+        await ShowDashboardAsync();
+        var link = Get<DashboardLink>();
+        var items = Dashboard.Tiles.Single(tile => tile.Id == LibraryDashboard.ItemsId);
+        Assert.False(link.IsShown);
+
+        items.Open();
+        Assert.True(link.IsShown);
+
+        // Another sort shows the same items.
+        Results.SetSort(SortChoice.Natural(SortMode.Size));
+        Assert.True(link.IsShown);
+
+        foreach (var change in new Action[]
+        {
+            () => Results.SetText("beach"),
+            () => Results.SetFilters(DashboardFilters.Missing),
+            () => Panel.SelectEntry(LibraryNavigation.SectionKey, LibraryNavigation.PendingReviewKey),
+        })
+        {
+            await ShowDashboardAsync();
+            items.Open();
+            Assert.True(link.IsShown);
+            change();
+            await TestWait.UntilAsync(() => !link.IsShown, () => "the link hides");
+        }
+
+        await ShowDashboardAsync();
+        Dashboard.LastClicked = new DashboardOrigin(LibraryDashboard.ItemsId);
+        items.Open();
+        link.GoBackCommand.Execute(null);
+
+        Assert.IsType<DashboardViewModel>(Regions.Browser);
+        Assert.False(link.IsShown);
+        Assert.Equal(LibraryNavigation.DashboardKey, Panel.SelectedEntry?.Key);
+        Assert.Equal(new DashboardOrigin(LibraryDashboard.ItemsId), Dashboard.ReturnTo);
+    });
+
+    [Fact]
     public Task TheButtons_RunTheirCommands_AndTheRowsFollow() => TestApp.RunAsync(async () =>
     {
         await OpenAsync(await CreateAsync("Family", withItems: true));

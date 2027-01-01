@@ -1,3 +1,4 @@
+using MediaFileClassifier.UseCases.Analysis.Pipeline;
 using MediaFileClassifier.UseCases.Analysis.AnalyzeItems;
 using MediaFileClassifier.UseCases.Analysis.Keyframes;
 using MediatR;
@@ -61,6 +62,7 @@ public sealed class AnalyzeScopeCommandHandler(ISender sender) : IRequestHandler
     {
         ArgumentNullException.ThrowIfNull(description);
 
-        return description.StartsWith(OutdatedPrefix, StringComparison.Ordinal) && description.EndsWith(OutdatedSuffix, StringComparison.Ordinal);
+        var unstaged = AnalysisStages.IsStaged(description) ? description[..^AnalysisStages.StagedSuffix.Length] : description;
+        return unstaged.StartsWith(OutdatedPrefix, StringComparison.Ordinal) && unstaged.EndsWith(OutdatedSuffix, StringComparison.Ordinal);
     }
 }

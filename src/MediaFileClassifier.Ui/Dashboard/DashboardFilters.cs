@@ -16,6 +16,16 @@ public static class DashboardFilters
     public static FilterState Missing { get; } = Status("missing");
 
     /// <summary>
+    /// Gets the filter for indexed items.
+    /// </summary>
+    public static FilterState Indexed { get; } = Status("indexed");
+
+    /// <summary>
+    /// Gets the filter for items that wait to be processed, discovered or queued.
+    /// </summary>
+    public static FilterState Pending { get; } = Status("pending");
+
+    /// <summary>
     /// Makes the filter for one media type.
     /// </summary>
     /// <param name="type">The media type.</param>

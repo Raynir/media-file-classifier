@@ -1,24 +1,44 @@
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Libraries.Statistics;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Dashboard;
+using MediaFileClassifier.Ui.ViewModels.Libraries;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Browsing;
+using MediaFileClassifier.UseCases.Libraries.GetLibraryDiskUsage;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryStatistics;
+using MediaFileClassifier.UseCases.Search.SearchResults;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaFileClassifier.Ui.Dashboard;
 
 /// <summary>
-/// What the library's statistics (E02-S05) give the dashboard: the Items tile and the missing files.
+/// What the library's statistics (E02-S05) give the dashboard: the Items, Media files and Library data tiles, and the
+/// missing files.
 /// </summary>
 /// <param name="statistics">Counts the items at most once a second, also for the status bar.</param>
 /// <param name="navigator">Opens the media browser with a filter.</param>
 /// <param name="localizer">UI strings.</param>
-public sealed class LibraryDashboard(LibraryStatisticsMonitor statistics, BrowserNavigator navigator, Localizer localizer) : IDashboardContributor
+/// <param name="sender">Reads the library's disk usage.</param>
+/// <param name="services">Finds the windows that a click opens.</param>
+public sealed class LibraryDashboard(
+    LibraryStatisticsMonitor statistics,
+    BrowserNavigator navigator,
+    Localizer localizer,
+    ISender sender,
+    IServiceProvider services) : IDashboardContributor
 {
     /// <summary>The ID of the Items tile.</summary>
     public const string ItemsId = "library.items";
+
+    /// <summary>The ID of the Media files tile.</summary>
+    public const string MediaId = "library.media";
+
+    /// <summary>The ID of the Library data tile.</summary>
+    public const string DataId = "library.data";
 
     /// <summary>The ID of the missing files row.</summary>
     public const string MissingId = "items.missing";
@@ -32,6 +52,16 @@ public sealed class LibraryDashboard(LibraryStatisticsMonitor statistics, Browse
         {
             FollowsItems = false,
             Follow = FollowStatistics,
+        });
+        dashboard.Add(new DashboardTile(MediaId, "Dashboard_MediaFiles", 300, LoadMediaAsync, ShowInformation, "Dashboard_Opens_Information")
+        {
+            FollowsItems = false,
+            Follow = FollowStatistics,
+        });
+        dashboard.Add(new DashboardTile(DataId, "Dashboard_LibraryData", 400, LoadDataAsync, ShowInformation, "Dashboard_Opens_Information")
+        {
+            FollowsItems = false,
+            Every = LibraryInfoViewModel.DiskUsageInterval,
         });
         dashboard.Add(new AttentionRow(MissingId, "Dashboard_Missing", 400, AttentionSeverity.Warning, LoadMissingAsync, () => Open(DashboardFilters.Missing), "Dashboard_Opens_List")
         {
@@ -60,6 +90,31 @@ public sealed class LibraryDashboard(LibraryStatisticsMonitor statistics, Browse
         };
     }
 
+    private async Task<TileFigures?> LoadMediaAsync(CancellationToken cancellationToken)
+    {
+        var counts = await ReadAsync();
+        List<TileLine> lines =
+        [
+            SizeLine(counts.ImagesSizeBytes, "Dashboard_Images", MediaType.Image, ChartColor.Images),
+            SizeLine(counts.AnimatedImagesSizeBytes, "Dashboard_Animated", MediaType.AnimatedImage, ChartColor.Animated),
+            SizeLine(counts.VideosSizeBytes, "Dashboard_Videos", MediaType.Video, ChartColor.Videos),
+        ];
+        if (counts.IncludesPairedRaw)
+        {
+            lines.Add(new TileLine(localizer.Get("LibraryInfo_IncludesPairedRaw")));
+        }
+
+        return new TileFigures(Format.FileSize(counts.MediaSizeBytes)) { Lines = lines };
+    }
+
+    private async Task<TileFigures?> LoadDataAsync(CancellationToken cancellationToken)
+    {
+        // A second younger than the timer's interval, so each tick measures again.
+        var usage = await sender.Send(new GetLibraryDiskUsageQuery(LibraryInfoViewModel.DiskUsageInterval - TimeSpan.FromSeconds(1)), cancellationToken)
+            ?? throw new InvalidOperationException("The library's disk usage couldn't be measured.");
+        return new TileFigures(Format.FileSize(usage.TotalBytes)) { Lines = [new TileLine(localizer.Get("Dashboard_DataParts"))] };
+    }
+
     private async Task<AttentionFigures?> LoadMissingAsync(CancellationToken cancellationToken) =>
         (await ReadAsync()).Missing is > 0 and var missing ? new AttentionFigures(Count("Dashboard_MissingFiles", missing)) : null;
 
@@ -69,7 +124,12 @@ public sealed class LibraryDashboard(LibraryStatisticsMonitor statistics, Browse
     private TileLine Line(int count, string key, MediaType type, ChartColor color) =>
         new(Count(key, count), () => Open(DashboardFilters.Of(type)), color, count);
 
+    private TileLine SizeLine(long bytes, string key, MediaType type, ChartColor color) =>
+        new(localizer.Format($"{key}_Other", Format.FileSize(bytes)), () => Open(DashboardFilters.Of(type), SortChoice.Natural(SortMode.Size)), color, bytes);
+
+    private void ShowInformation() => services.GetService<LibraryInfoPresenter>()?.Show();
+
     private string Count(string key, int count) => localizer.Format($"{key}_{(count == 1 ? "One" : "Other")}", Format.Number(count));
 
-    private void Open(FilterState filters) => navigator.Open(BrowseScope.All, filters);
+    private void Open(FilterState filters, SortChoice? sort = null) => navigator.Open(BrowseScope.All, filters, sort);
 }

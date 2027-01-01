@@ -67,6 +67,19 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         var missing = Assert.Single(Dashboard.AttentionRows, row => row.Id == LibraryDashboard.MissingId);
         Assert.Equal("1 missing file", missing.Text);
 
+        var indexed = Dashboard.Tiles.Single(tile => tile.Id == ProcessingDashboard.IndexedId);
+        Assert.Equal("2", indexed.Value);
+        Assert.Equal("33%", indexed.ProgressText);
+        var pending = Assert.Single(indexed.Lines);
+        Assert.Equal("2 pending", pending.Text);
+        var media = Dashboard.Tiles.Single(tile => tile.Id == LibraryDashboard.MediaId);
+        Assert.Equal("5 bytes", media.Value);
+        Assert.Equal(["2 bytes images", "1 bytes animated", "2 bytes videos"], media.Lines.Select(line => line.Text));
+
+        var data = Dashboard.Tiles.Single(tile => tile.Id == LibraryDashboard.DataId);
+        Assert.NotEmpty(data.Value);
+        Assert.Equal("database, thumbnails, backups", Assert.Single(data.Lines).Text);
+
         // A search left from before doesn't narrow what the click shows.
         Results.SetText("beach");
         await TestWait.UntilAsync(() => Regions.Browser is ThumbnailGridViewModel, () => "the search opens the browser");
@@ -77,6 +90,11 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
             (() => items.Lines[1].OpenCommand.Execute(null), 1),
             (() => items.Lines[2].OpenCommand.Execute(null), 2),
             (missing.Open, 1),
+            (indexed.Open, 2),
+            (() => pending.OpenCommand.Execute(null), 2),
+            (() => media.Lines[0].OpenCommand.Execute(null), 3),
+            (() => media.Lines[1].OpenCommand.Execute(null), 1),
+            (() => media.Lines[2].OpenCommand.Execute(null), 2),
         })
         {
             await ShowDashboardAsync();
@@ -86,6 +104,11 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
             Assert.Equal(LibraryNavigation.AllMediaKey, Panel.SelectedEntry?.Key);
             Assert.Equal(count, await Results.CountAsync(Token));
         }
+
+        // The Media files labels list the largest files first.
+        await ShowDashboardAsync();
+        media.Lines[2].OpenCommand.Execute(null);
+        Assert.Equal(SortChoice.Natural(SortMode.Size), Results.Sort);
     });
 
     [Theory]
@@ -265,13 +288,13 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
             await library.Folders.AddAsync(folder, Token);
             await library.Items.AddRangeAsync(
                 [
-                    Item(folder, "a.jpg", MediaType.Image),
+                    Item(folder, "a.jpg", MediaType.Image, MediaItemStatus.Indexed),
                     Item(folder, "b.jpg", MediaType.Image),
                     Item(folder, "gone.jpg", MediaType.Image, MediaItemStatus.Missing),
                     Item(folder, "excluded.jpg", MediaType.Image, MediaItemStatus.Excluded),
-                    Item(folder, "c.gif", MediaType.AnimatedImage),
-                    Item(folder, "d.mp4", MediaType.Video),
-                    Item(folder, "e.mp4", MediaType.Video),
+                    Item(folder, "c.gif", MediaType.AnimatedImage, MediaItemStatus.Indexed),
+                    Item(folder, "d.mp4", MediaType.Video, MediaItemStatus.Error),
+                    Item(folder, "e.mp4", MediaType.Video, MediaItemStatus.Discovered),
                 ],
                 Token);
         }
@@ -282,7 +305,16 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
     private static MediaItem Item(IndexedFolder folder, string path, MediaType type, MediaItemStatus status = MediaItemStatus.Pending)
     {
         var item = MediaItem.Discover(folder.Id, RelativePath.From(path), type, 1, Now, Now, null, Now);
-        item.ChangeStatus(status, Now);
+        if (status is MediaItemStatus.Indexed or MediaItemStatus.Error)
+        {
+            item.ChangeStatus(MediaItemStatus.Pending, Now);
+        }
+
+        if (status != MediaItemStatus.Discovered)
+        {
+            item.ChangeStatus(status, Now);
+        }
+
         return item;
     }
 

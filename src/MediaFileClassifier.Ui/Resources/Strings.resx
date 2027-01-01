@@ -10526,6 +10526,39 @@ Destination: {2}</value>
     <value>Opens the list.</value>
     <comment>Read by screen readers after a row's text.</comment>
   </data>
+  <data name="Dashboard_Indexed" xml:space="preserve">
+    <value>Indexed</value>
+  </data>
+  <data name="Dashboard_Pending_One" xml:space="preserve">
+    <value>{0} pending</value>
+  </data>
+  <data name="Dashboard_Pending_Other" xml:space="preserve">
+    <value>{0} pending</value>
+  </data>
+  <data name="Dashboard_Percent" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="Dashboard_TimeLeft" xml:space="preserve">
+    <value>{0} left</value>
+  </data>
+  <data name="Dashboard_Resume" xml:space="preserve">
+    <value>Resume</value>
+  </data>
+  <data name="Dashboard_MediaFiles" xml:space="preserve">
+    <value>Media files</value>
+  </data>
+  <data name="Dashboard_LibraryData" xml:space="preserve">
+    <value>Library data</value>
+  </data>
+  <data name="Dashboard_DataParts" xml:space="preserve">
+    <value>database, thumbnails, backups</value>
+  </data>
+  <data name="Dashboard_Opens_Indexed" xml:space="preserve">
+    <value>Opens the indexed items.</value>
+  </data>
+  <data name="Dashboard_Opens_Information" xml:space="preserve">
+    <value>Opens Library information.</value>
+  </data>
   <data name="Dashboard_Empty_Title" xml:space="preserve">
     <value>Your library is empty</value>
   </data>

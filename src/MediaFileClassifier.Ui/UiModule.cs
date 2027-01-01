@@ -656,6 +656,7 @@ public static class UiModule
         services.AddSingleton<ViewModels.Dashboard.DashboardViewModel>();
         services.AddSingleton(provider => new Lazy<ViewModels.Dashboard.DashboardViewModel>(provider.GetRequiredService<ViewModels.Dashboard.DashboardViewModel>));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.LibraryDashboard>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.ProcessingDashboard>());
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.TryAddSingleton<IReviewGridDialog, ReviewGridDialog>();
         // The grid needs the thumbnail cache; a host without one (some headless tests) has no grid and Review shows only Single review.

@@ -29,6 +29,8 @@ public enum TrayBadge
 /// <param name="PauseLabel">The menu's Pause or Resume.</param>
 /// <param name="CanPause">Whether there is something to pause or resume.</param>
 /// <param name="QuitLabel">The menu's Quit.</param>
+/// <param name="QuitWhenDoneLabel">The menu's Quit when the work is done, or <see langword="null"/> when the menu doesn't have it.</param>
+/// <param name="QuitsWhenDone">Whether that is on.</param>
 public sealed record TrayContent(
     TrayBadge Badge,
     string ToolTip,
@@ -37,4 +39,6 @@ public sealed record TrayContent(
     string OpenLabel,
     string PauseLabel,
     bool CanPause,
-    string QuitLabel);
+    string QuitLabel,
+    string? QuitWhenDoneLabel = null,
+    bool QuitsWhenDone = false);

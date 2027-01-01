@@ -7,6 +7,7 @@ using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.Duplicates;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.Duplicates.DetectDuplicates;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.BulkResolution;
@@ -25,7 +26,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Duplicates;
 /// The Duplicates view (E12-S03): the open groups in a list on the left, sortable and filtered by type, and the
 /// comparison of the selected group on the right. It fills the main content area in place of the media browser.
 /// </summary>
-public sealed partial class DuplicatesViewModel : ViewModelBase
+public sealed partial class DuplicatesViewModel : ViewModelBase, IBrowserPage
 {
     private readonly ISender sender;
     private readonly ILibrarySession session;

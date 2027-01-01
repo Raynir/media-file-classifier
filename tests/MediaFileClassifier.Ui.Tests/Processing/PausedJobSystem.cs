@@ -32,7 +32,15 @@ internal sealed class PausedJobSystem : IJobSystem, IJobScheduler
 
     public int Pending { get; set; }
 
-    public Task<int> CountPendingAsync(CancellationToken cancellationToken = default) => Task.FromResult(Pending);
+    public Task<int> CountPendingAsync(CancellationToken cancellationToken = default)
+    {
+        Counting?.Invoke();
+        return CountError is { } error ? Task.FromException<int>(error) : Task.FromResult(Pending);
+    }
+
+    public Action? Counting { get; set; }
+
+    public Exception? CountError { get; set; }
 
     public event EventHandler? PauseChanged;
 

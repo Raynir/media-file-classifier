@@ -8,12 +8,10 @@ using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Ui.Browser;
-using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Browsing;
-using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.SavedSearches.CountSavedSearch;
 using MediaFileClassifier.UseCases.SavedSearches.GetSavedSearches;
 using MediaFileClassifier.UseCases.Search.SearchResults;
@@ -61,8 +59,7 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
     private readonly SavedSearchManager manager;
     private readonly Localizer localizer;
     private readonly ISettingsStore? settings;
-    private readonly LibraryItemsSource? source;
-    private readonly BrowserPages? pages;
+    private readonly BrowserNavigator? browser;
     private readonly ThumbnailLoader? thumbnails;
     private readonly Func<SearchDefinition>? currentSearch;
     private readonly ILogger logger;
@@ -82,8 +79,7 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
     /// <param name="manager">Opens, renames, updates and deletes saved searches.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="settings">Holds <see cref="ShowCounts"/>, or <see langword="null"/> to always count.</param>
-    /// <param name="source">The media browser's items, whose scope opening an entry sets to the whole library, or <see langword="null"/>.</param>
-    /// <param name="pages">Swaps pages such as Duplicates with the media browser, or <see langword="null"/>.</param>
+    /// <param name="browser">Shows the media browser over the whole library when an entry opens, or <see langword="null"/>.</param>
     /// <param name="thumbnails">Loads the item of a "find similar" search for its tooltip, or <see langword="null"/> for none.</param>
     /// <param name="currentSearch">Captures the current search, for Update with current search, or <see langword="null"/> without it.</param>
     /// <param name="panel">Provides the navigation panel, to mark a saved or opened search's entry, or <see langword="null"/>.</param>
@@ -95,8 +91,7 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
         SavedSearchManager manager,
         Localizer localizer,
         ISettingsStore? settings = null,
-        LibraryItemsSource? source = null,
-        BrowserPages? pages = null,
+        BrowserNavigator? browser = null,
         ThumbnailLoader? thumbnails = null,
         Func<SearchDefinition>? currentSearch = null,
         Func<NavigationPanelViewModel>? panel = null,
@@ -111,8 +106,7 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
         this.manager = manager;
         this.localizer = localizer;
         this.settings = settings;
-        this.source = source;
-        this.pages = pages;
+        this.browser = browser;
         this.thumbnails = thumbnails;
         this.currentSearch = currentSearch;
         this.clock = clock ?? TimeProvider.System;
@@ -383,12 +377,7 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
     // The search runs over the whole library in the media browser (DNEW-3, DNEW-5).
     private void Open(Id<SavedSearch> id)
     {
-        pages?.ShowBrowser();
-        if (source is not null)
-        {
-            source.Scope = BrowseScope.All;
-        }
-
+        browser?.OpenScope(BrowseScope.All);
         _ = manager.OpenAsync(id);
     }
 

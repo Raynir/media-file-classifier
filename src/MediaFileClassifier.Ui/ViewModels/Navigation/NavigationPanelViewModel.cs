@@ -206,6 +206,18 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposabl
         var entry = Sections.FirstOrDefault(section => section.Key == sectionKey)?.Entries
             .Select(candidate => candidate.Find(found => found.Key == entryKey))
             .FirstOrDefault(found => found is not null);
+        return Highlight(entry);
+    }
+
+    /// <summary>
+    /// Highlights the entry of a scope the browser shows, without opening it. Nothing changes when the panel
+    /// has no entry for it.
+    /// </summary>
+    /// <param name="scope">The scope.</param>
+    public void HighlightScope(BrowseScope scope) => Highlight(Find(entry => entry.Scope is not null && entry.Scope == scope));
+
+    private NavigationEntry? Highlight(NavigationEntry? entry)
+    {
         if (entry is not { IsSelectable: true } || ReferenceEquals(entry, selected))
         {
             return entry;
@@ -267,7 +279,7 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposabl
         // A comparison with choices not applied, or a running bulk action, asks first: the entry is selected once the
         // user leaves, and Stay keeps the current one. The open queue's own entry reloads it instead (E08-S06-T04).
         var reopens = entry.Open is not null && ReferenceEquals(entry, selected);
-        if (!reopens && pages is not null && !pages.LeaveRunComparison(() => Select(entry)))
+        if (!reopens && pages is not null && !pages.TryLeave(() => Select(entry)))
         {
             restoring = true;
             try
@@ -314,7 +326,7 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposabl
     // entry can be picked once more. A page such as Review that came back keeps its entry.
     private void OnRunComparisonClosed()
     {
-        if (selected?.Open is null || pages is null || pages.IsReviewShown || pages.IsDuplicatesShown || pages.IsTagsShown || pages.IsRunComparisonShown)
+        if (selected?.Open is null || pages is null || pages.IsPageWithEntryShown)
         {
             return;
         }

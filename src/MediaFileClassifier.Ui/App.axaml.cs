@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using MediaFileClassifier.Ui.Libraries;
@@ -64,6 +65,9 @@ public partial class App : Application
             var mainWindow = services.GetRequiredService<MainWindow>();
             mainWindow.DataContext = services.GetRequiredService<MainWindowViewModel>();
             desktop.MainWindow = mainWindow;
+
+            // The tray icon's open menu is a window too, and must not keep an app running that has quit.
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             services.GetRequiredService<WindowPresence>().Attach(mainWindow, services.GetRequiredService<Shell.Tray.WindowTray>());
         }
         else if (services is not null && ApplicationLifetime is ISingleViewApplicationLifetime singleView)

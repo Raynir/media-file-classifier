@@ -11,6 +11,7 @@ using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.CustomFields;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.UseCases.Browsing.ItemDetails;
@@ -52,7 +53,7 @@ public enum ReviewDecision
 /// Single-item review (E08-S02, D627 to D629): one item at a time from the review queue with a large preview, the AI
 /// result pane and the action bar, with Accept, Edit, Skip, Re-analyze, Reject and Undo.
 /// </summary>
-public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
+public sealed partial class SingleReviewViewModel : ViewModelBase, IBrowserPage, IDisposable
 {
     /// <summary>
     /// The number of upcoming items that are prepared (D021, E08-S02-T04).
@@ -393,6 +394,9 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
     /// </summary>
     public ReviewQueuePosition? CurrentPosition => cursor >= 0 && cursor < history.Count ? history[cursor].Position : null;
 
+    /// <inheritdoc />
+    public bool AsksBeforeLeaving => true;
+
     /// <summary>
     /// Leaves Single review without asking (the caller has asked), and lets go of what was prepared.
     /// </summary>
@@ -415,6 +419,9 @@ public sealed partial class SingleReviewViewModel : ViewModelBase, IDisposable
         guardRegistration?.Dispose();
         guardRegistration = null;
     }
+
+    /// <inheritdoc />
+    Task<bool> IBrowserPage.ConfirmLeaveAsync() => ConfirmLeaveItemAsync();
 
     /// <summary>
     /// Asks what to do with staged edits, when there are any (D407).

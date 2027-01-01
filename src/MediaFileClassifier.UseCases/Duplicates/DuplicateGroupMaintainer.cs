@@ -79,6 +79,20 @@ public sealed partial class DuplicateGroupMaintainer(
     }
 
     /// <summary>
+    /// Gets a value indicating whether it works on the open library now, or is about to.
+    /// </summary>
+    public bool IsRunning
+    {
+        get
+        {
+            lock (gate)
+            {
+                return attached?.Running is not null;
+            }
+        }
+    }
+
+    /// <summary>
     /// Waits until the open library's queue is worked off: for tests and the full detection job's callers.
     /// </summary>
     /// <returns>A task that completes when no reconciling is running or requested.</returns>

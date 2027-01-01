@@ -5,6 +5,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Tags;
 using MediaFileClassifier.UseCases.Common.Notifications;
@@ -20,7 +21,7 @@ namespace MediaFileClassifier.Ui.ViewModels.Tags;
 /// ticked. It fills the main content area in place of the media browser. The list loads in the background and is read
 /// again after the items changed, at most once a second.
 /// </summary>
-public sealed partial class TagsViewModel : ViewModelBase, IDisposable
+public sealed partial class TagsViewModel : ViewModelBase, IBrowserPage, IDisposable
 {
     private static readonly TimeSpan SkeletonDelay = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan RefreshDelay = TimeSpan.FromSeconds(1);

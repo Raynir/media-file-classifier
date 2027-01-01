@@ -6,19 +6,25 @@ using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Testing.Notifications;
 using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Editing;
+using MediaFileClassifier.Ui.Maintenance;
 using MediaFileClassifier.Ui.Notifications;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Shell.Tray;
 using MediaFileClassifier.Ui.StatusBar;
+using MediaFileClassifier.Ui.Tests.Browser;
+using MediaFileClassifier.Ui.Tests.Notifications;
 using MediaFileClassifier.Ui.Tests.Processing;
 using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.Models.DownloadModel;
+using MediaFileClassifier.UseCases.Monitoring;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MediaFileClassifier.Ui.Tests.Shell;
@@ -31,7 +37,7 @@ internal sealed class TrayBed : IDisposable
 {
     public static readonly DateTimeOffset Start = new(2026, 12, 30, 18, 0, 0, TimeSpan.Zero);
 
-    public TrayBed(LibraryBackupRunner? backups = null, UnsavedChangesGuard? unsaved = null, IShutdownBlocker? blocker = null, ILibrarySession? session = null, INotificationHistory? history = null)
+    public TrayBed(LibraryBackupRunner? backups = null, UnsavedChangesGuard? unsaved = null, IShutdownBlocker? blocker = null, ILibrarySession? session = null, INotificationHistory? history = null, MonitoringTally? tally = null)
     {
         Jobs.Resume();
         Feed = new ProgressFeed(Progress, Clock, action => action());
@@ -39,9 +45,17 @@ internal sealed class TrayBed : IDisposable
         LimitStatus = new ProcessingLimitStatus(Limits, Jobs, Feed, Clock, action => action());
         var segment = new ProcessingStatusSegment(Feed, TestLocalizer.EnUs(), jobs: Jobs, pause: Pause, limits: LimitStatus, post: action => action());
         _ = new StatusBarViewModel([segment]);
-        Notifications = new NotificationService(Settings, action => action(), history);
-        Status = new TrayStatus(TestLocalizer.EnUs(), segment, Pause, Feed, Progress, session, Notifications, backups, Restores, Work);
-        Tray = new WindowTray(Status, Pause, Clock, NullLogger<WindowTray>.Instance, Icon);
+        var opened = session ?? new FakeBrowserSession(open: false);
+        var entries = history ?? new NotificationHistory(new InMemoryNotificationHistoryStore(), opened, Clock, NullLogger<NotificationHistory>.Instance);
+        Notifications = new NotificationService(Settings, action => action(), entries);
+        var remaining = new RemainingWork(Jobs, null, Work, backups, Restores, Maintenance, Downloads);
+        Status = new TrayStatus(TestLocalizer.EnUs(), segment, Pause, Feed, Progress, session, Notifications, backups, Restores, Work, remaining, Settings);
+        var results = new JobNotifications(Progress, Notifications, TestLocalizer.EnUs(), tally: tally, settings: Settings);
+        Results = results;
+        History = entries;
+        Router = new SystemNotificationRouter(System, Presence, Settings, opened, entries, action => action());
+        var hidden = new HiddenWork(remaining, Pause, Settings, App, Router, results, entries, opened, TestLocalizer.EnUs(), Clock, NullLogger<HiddenWork>.Instance);
+        Tray = new WindowTray(Status, Pause, Clock, NullLogger<WindowTray>.Instance, Icon, Settings, hidden);
         Guard = new QuitGuard(
             Jobs,
             Settings,
@@ -68,6 +82,25 @@ internal sealed class TrayBed : IDisposable
     public FakeProcessingLimits Limits { get; } = new();
 
     public InMemorySettingsStore Settings { get; } = new();
+
+    public FakeSettingsService App { get; } = new();
+
+    public FakeSystemNotifications System { get; } = new();
+
+    public FakeAppPresence Presence { get; } = new();
+
+    public SystemNotificationRouter Router { get; }
+
+    public INotificationHistory History { get; }
+
+    /// <summary>
+    /// Gets the notifications about jobs. They only come after <see cref="JobNotifications.Start"/>.
+    /// </summary>
+    public JobNotifications Results { get; }
+
+    public MaintenanceRunner Maintenance { get; } = new();
+
+    public ModelDownloadActivity Downloads { get; } = new();
 
     public RestoreActivity Restores { get; } = new();
 
@@ -132,6 +165,8 @@ internal sealed class FakeTrayIcon : ITrayIcon
 
     public event EventHandler? QuitRequested;
 
+    public event EventHandler? QuitWhenDoneRequested;
+
     public bool IsAvailable { get; set; } = true;
 
     public bool ShowFails { get; set; }
@@ -157,6 +192,8 @@ internal sealed class FakeTrayIcon : ITrayIcon
     public void Open() => OpenRequested?.Invoke(this, EventArgs.Empty);
 
     public void TogglePause() => PauseRequested?.Invoke(this, EventArgs.Empty);
+
+    public void ToggleQuitWhenDone() => QuitWhenDoneRequested?.Invoke(this, EventArgs.Empty);
 
     public void Quit() => QuitRequested?.Invoke(this, EventArgs.Empty);
 }

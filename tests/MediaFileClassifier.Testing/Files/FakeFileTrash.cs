@@ -22,6 +22,11 @@ public sealed class FakeFileTrash : IFileTrash
     public List<IReadOnlyList<string>> Calls { get; } = [];
 
     /// <summary>
+    /// Gets or sets what runs at the start of every call.
+    /// </summary>
+    public Action? Moving { get; set; }
+
+    /// <summary>
     /// Gets the paths reported as moved so far.
     /// </summary>
     public IReadOnlyList<string> Moved => moved;
@@ -31,6 +36,7 @@ public sealed class FakeFileTrash : IFileTrash
     {
         ArgumentNullException.ThrowIfNull(paths);
 
+        Moving?.Invoke();
         Calls.Add([.. paths]);
         var results = new List<TrashResult>(paths.Count);
         foreach (var path in paths)

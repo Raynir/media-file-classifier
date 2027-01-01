@@ -132,6 +132,28 @@ public sealed class SystemNotificationRouter
     /// <param name="key">The key of the notifications.</param>
     public void TakeBack(string key) => TakeBackWhere(one => one.Key.Key == key);
 
+    /// <summary>
+    /// Shows a notification that only the operating system shows, such as the one that says all work is done. Like the
+    /// others, it's taken back when the app comes to the front.
+    /// </summary>
+    /// <param name="notification">The notification.</param>
+    /// <returns><see langword="true"/> if the operating system shows it.</returns>
+    public bool Announce(SystemNotification notification)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+
+        if (!settings.Get(KnownSettings.WindowsNotifications)
+            || system.Availability != SystemNotificationAvailability.Available
+            || !system.Show(notification))
+        {
+            return false;
+        }
+
+        sent[(notification.Key, notification.LibraryDirectory)] = notification.EntryId;
+        cleared.Remove(notification.LibraryDirectory ?? string.Empty);
+        return true;
+    }
+
     private void TakeBackRead()
     {
         if (sent.Count == 0)

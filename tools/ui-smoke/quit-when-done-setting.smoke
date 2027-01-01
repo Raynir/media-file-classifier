@@ -1,0 +1,13 @@
+# The settings "When I close the window" and "Quit when the work is done" in both themes (MFC-612). The second is off
+# with Quit and with Always keep running. A script run has no tray icon, so the quit itself isn't here.
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/quit-when-done-setting.smoke --out artifacts/ui-smoke
+window 1400x900
+command view.theme-light
+start tools.settings
+wait-for dialog
+dialog-size 1000x1000
+wait 500ms
+dialog-shot 01-light
+command view.theme-dark
+wait 500ms
+dialog-shot 02-dark

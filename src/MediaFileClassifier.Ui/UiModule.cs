@@ -173,7 +173,8 @@ public static class UiModule
             .Register<LibraryFoldersSectionViewModel, LibraryEmbeddedSectionView>()
             .Register<LibraryExcludedItemsSectionViewModel, LibraryEmbeddedSectionView>()
             .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>()
-            .Register<MaxVideoFramesSettingViewModel, MaxVideoFramesSettingView>());
+            .Register<MaxVideoFramesSettingViewModel, MaxVideoFramesSettingView>()
+            .Register<VideoPlayerSettingViewModel, VideoPlayerSettingView>());
         services.AddSingleton(Localizer.Current);
         services.AddSingleton<ThemeService>();
         services.AddSetting(ThemeService.ThemeSetting);
@@ -269,6 +270,15 @@ public static class UiModule
                 Order = KeyframeSettings.MaxVideoFrames.Order,
                 Settings = [KeyframeSettings.MaxVideoFrames],
             };
+        });
+
+        // The video player (E14-S10): a list, a program and arguments, so it is drawn by hand.
+        services.AddSingleton<VideoPlayerSettingViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.General, "Setting_VideoPlayer", provider.GetRequiredService<VideoPlayerSettingViewModel>)
+        {
+            Order = KnownSettings.VideoPlayer.Order,
+            Settings = [KnownSettings.VideoPlayer, KnownSettings.VideoPlayerPath, KnownSettings.VideoPlayerName, KnownSettings.VideoPlayerArguments],
         });
 
         // App data (MFC-865, D832): the last section of General, after every generated setting.

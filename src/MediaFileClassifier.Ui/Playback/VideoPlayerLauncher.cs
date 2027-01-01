@@ -115,18 +115,9 @@ public sealed partial class VideoPlayerLauncher(
         }
 
         var name = PlayerName;
-        ExternalPlayerStart result;
-        try
+        var result = await TryStartAsync(video, moment);
+        if (result is null)
         {
-            var program = ResolveProgram();
-            result = program is null
-                ? ExternalPlayerStart.ProgramNotFound
-                : await players!.StartAsync(new ExternalPlayerLaunch(program, Arguments(), video, moment));
-        }
-        catch (FileNotFoundException ex)
-        {
-            // The video went away since the last scan; the next one marks it Missing.
-            LogOpenFailed(logger, video.RelativePath, ex);
             return;
         }
 
@@ -147,6 +138,35 @@ public sealed partial class VideoPlayerLauncher(
                         return Task.CompletedTask;
                     }),
             });
+        }
+    }
+
+    /// <summary>
+    /// Starts the chosen player, and leaves it to the caller to say how it went.
+    /// </summary>
+    /// <param name="video">The video.</param>
+    /// <param name="moment">Where to start.</param>
+    /// <returns>How it went; <see langword="null"/> with no external player, or when the video is gone.</returns>
+    public async Task<ExternalPlayerStart?> TryStartAsync(FileLocation video, TimeSpan moment)
+    {
+        ArgumentNullException.ThrowIfNull(video);
+
+        if (!IsExternal)
+        {
+            return null;
+        }
+
+        try
+        {
+            return ResolveProgram() is { } program
+                ? await players!.StartAsync(new ExternalPlayerLaunch(program, Arguments(), video, moment))
+                : ExternalPlayerStart.ProgramNotFound;
+        }
+        catch (FileNotFoundException ex)
+        {
+            // The video went away since the last scan; the next one marks it Missing.
+            LogOpenFailed(logger, video.RelativePath, ex);
+            return null;
         }
     }
 

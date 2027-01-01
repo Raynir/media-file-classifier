@@ -98,6 +98,7 @@ public static class UseCasesModule
         services.AddSetting(KnownSettings.InformationalNotifications);
         services.AddSetting(KnownSettings.WindowsNotifications);
         services.AddSetting(KnownSettings.CloseWindow);
+        services.AddSetting(KnownSettings.QuitWhenDone);
         services.AddSetting(KnownSettings.OpenAiCompatibleEndpoint);
         services.AddSetting(KnownSettings.AnalyzeAutomatically);
         services.TryAddSingleton<Analysis.AutoAnalyze.AutoAnalyzeBatcher>();

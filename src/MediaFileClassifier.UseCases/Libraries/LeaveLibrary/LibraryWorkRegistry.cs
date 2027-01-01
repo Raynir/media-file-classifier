@@ -16,6 +16,20 @@ public sealed class LibraryWorkRegistry
     private bool quitting;
 
     /// <summary>
+    /// Gets a value indicating whether anything runs that quitting would cut off. The app's own clean-up doesn't count.
+    /// </summary>
+    public bool HasRunningWork
+    {
+        get
+        {
+            lock (gate)
+            {
+                return reopening.Count > 0 || running.Any(work => work.Kind != LibraryWorkKind.CleanUp);
+            }
+        }
+    }
+
+    /// <summary>
     /// Gets a value indicating whether an undo is running on any library.
     /// </summary>
     public bool HasRunningUndo

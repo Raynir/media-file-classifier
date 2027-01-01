@@ -95,4 +95,9 @@ public sealed record AppSettings
     /// Gets how long a picture stays in the full-screen viewer's slideshow, in seconds; 0 until chosen, which means 5.
     /// </summary>
     public int ViewerSlideshowSeconds { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the operating system has said once that the hidden app goes on working (E05-S07).
+    /// </summary>
+    public bool HiddenNoticeShown { get; init; }
 }

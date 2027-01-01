@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.Views.Browser;
@@ -32,13 +33,17 @@ public enum HideResult
 /// <param name="pause">Pauses and resumes processing from the icon's menu.</param>
 /// <param name="clock">The clock.</param>
 /// <param name="logger">Logger.</param>
+/// <param name="settings">Holds the setting the icon's menu changes.</param>
+/// <param name="work">Follows the work while the window is hidden.</param>
 /// <param name="icon">The icon, or <see langword="null"/> where there is no tray.</param>
 public sealed partial class WindowTray(
     TrayStatus status,
     ProcessingPause pause,
     TimeProvider clock,
     ILogger<WindowTray> logger,
-    ITrayIcon? icon = null) : IDisposable
+    ITrayIcon? icon = null,
+    ISettingsStore? settings = null,
+    HiddenWork? work = null) : IDisposable
 {
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(1);
 
@@ -49,7 +54,7 @@ public sealed partial class WindowTray(
     private WindowState stateBeforeHiding;
 
     /// <summary>
-    /// Raised when the user chooses Quit in the icon's menu.
+    /// Raised when the app should quit: the user chose Quit in the icon's menu, or the work is done and they wanted that.
     /// </summary>
     public event EventHandler? QuitRequested;
 
@@ -85,6 +90,7 @@ public sealed partial class WindowTray(
 
         icon.OpenRequested += (_, _) => Show();
         icon.QuitRequested += (_, _) => QuitRequested?.Invoke(this, EventArgs.Empty);
+        icon.QuitWhenDoneRequested += (_, _) => ToggleQuitWhenDone();
         icon.PauseRequested += (_, _) =>
         {
             pause.Toggle();
@@ -138,8 +144,14 @@ public sealed partial class WindowTray(
         HiddenSince = clock.GetUtcNow();
         window.Hide();
         timer = new UiTimer(clock, RefreshInterval);
-        timer.Tick += (_, _) => Update();
+        timer.Tick += (_, _) =>
+        {
+            Update();
+            _ = FollowWorkAsync();
+        };
         timer.Start();
+        work?.Begin();
+        _ = FollowWorkAsync();
         return HideResult.Hidden;
     }
 
@@ -183,7 +195,32 @@ public sealed partial class WindowTray(
         shown = null;
         HiddenSince = null;
         status.End();
+        work?.End();
         icon?.Hide();
+    }
+
+    private async Task FollowWorkAsync()
+    {
+        if (work is not null && !IsQuitting && await work.ShouldQuitAsync().ConfigureAwait(true) && HiddenSince is not null && !IsQuitting)
+        {
+            QuitRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void ToggleQuitWhenDone()
+    {
+        try
+        {
+            settings?.SetValue(KnownSettings.QuitWhenDone, !settings.Get(KnownSettings.QuitWhenDone));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogNotSaved(exception);
+        }
+
+        // Also when nothing changed: the menu may have moved the check mark by itself.
+        shown = null;
+        Update();
     }
 
     private void Update()
@@ -215,4 +252,7 @@ public sealed partial class WindowTray(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The tray icon couldn't be shown, so the window isn't hidden")]
     private partial void LogNoIcon();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The choice to quit when the work is done couldn't be saved")]
+    private partial void LogNotSaved(Exception exception);
 }

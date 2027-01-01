@@ -214,7 +214,10 @@ public static class UiModule
 
         services.AddSingleton<QuitGuard>();
         services.AddSingleton<Shell.Tray.TrayStatus>();
+        services.AddSingleton<Shell.Tray.RemainingWork>();
+        services.AddSingleton<Shell.Tray.HiddenWork>();
         services.AddSingleton<Shell.Tray.WindowTray>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISettingStatus, Shell.Tray.QuitWhenDoneStatus>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<Shell.Tray.ICopyRequestHandler, Shell.Tray.HiddenSinceRequest>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<Shell.Tray.ICopyRequestHandler, Shell.Tray.ShowHiddenWindowRequest>());
         // Settings window (E17-S01).

@@ -1,0 +1,55 @@
+# The dashboard (MFC-864): live figures, a tile's click, a search from the page, an empty library, and both themes. Run
+# from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/dashboard.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-dark
+# The setup wizard would stay in the browser's place.
+wait-for visible SkipSetup
+focus SkipSetup
+key Space
+wait-for hidden SetupWizardView
+library sample
+wait-for visible ThumbnailGridView 10s
+
+# The page takes the browser's place and hides the details panel.
+nav dashboard
+wait-for visible DashboardView
+wait-for hidden DetailsHost
+wait-for visible NothingText 10s
+wait 600ms
+shot 01-dark
+command view.theme-light
+wait 600ms
+shot 02-light
+
+# Two columns of tiles.
+window 820x700
+wait 600ms
+shot 03-medium
+window 1400x900
+
+# The Items tile opens the browser, and the details panel is back.
+focus PageHeading
+key Tab
+key Space
+wait-for visible ThumbnailGridView 10s
+wait-for visible DetailsHost
+shot 04-browser
+
+# A search from the dashboard shows its results.
+command view.dashboard
+wait-for visible DashboardView
+focus SearchBox
+type jpeg
+wait-for visible ThumbnailGridView 10s
+wait-for hidden DashboardView
+shot 05-search
+
+# The dashboard stays for another library, here one without folders.
+nav dashboard
+library switch Empty
+wait-for visible DashboardView 20s
+wait-for visible AddFolderButton 10s
+wait 600ms
+shot 06-empty

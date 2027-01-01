@@ -6,7 +6,7 @@ The panel on the left of the main window (E13-S02) fills the shell's Navigation 
 
 | Section | Entries | Count |
 |---------|---------|-------|
-| Library | All media, Recently imported (the last 7 days, D053), Favorites (E11-S01), Pending review (E08-S01-T04), Duplicates (E12-S05-T03) | Items, Excluded ones not counted; Pending review counts analysed unreviewed items and Duplicates open groups, and both hide the count at 0 |
+| Library | Dashboard (MFC-216, `docs/dashboard.md`), All media, Recently imported (the last 7 days, D053), Favorites (E11-S01), Pending review (E08-S01-T04), Duplicates (E12-S05-T03) | Items, Excluded ones not counted; Pending review counts analysed unreviewed items and Duplicates open groups, and both hide the count at 0 |
 | Folders | The indexed folders and, below each, its subfolders | Items in the folder and everything inside it |
 
 - **Adding a section:** another Epic implements `INavigationContributor` and registers it with `TryAddEnumerable` in its module. The contributor creates its `NavigationSection` once and updates its entries in `RefreshAsync`, using `NavigationEntry.Merge` so the existing entries keep their expanded and selected state. Pending review (E08-S01), Collections, Saved searches and the library switcher come this way. Sections are ordered by `Order`: Library is 0 and Folders is 100.
@@ -15,11 +15,11 @@ The panel on the left of the main window (E13-S02) fills the shell's Navigation 
 
 ## Scopes
 
-An entry can have an `Open` action instead of a scope: Duplicates opens its page in the browser's place through `BrowserPages`, and picking a scope entry or opening another library brings the browser back (`docs/duplicate-review.md`).
+An entry can have an `Open` action instead of a scope: Dashboard, Duplicates and Tags open their page in the browser's place through `BrowserPages`, and picking a scope entry or opening another library brings the browser back (`docs/duplicate-review.md`). Another library opened from the dashboard keeps the dashboard.
 
-**Adding a page:** the page's view model implements `IBrowserPage` (`Deactivate`, and the defaults for a page without a panel entry or one that asks before it is left), and `BrowserPages` gets a `Show…` method that calls `ShowPage`. Leaving the page needs no more code: `ShowPage`, `ShowBrowser` and `CloseForLibraryChange` use the interface (MFC-1242).
+**Adding a page:** the page's view model implements `IBrowserPage` (`Deactivate`, and the defaults for a page without a panel entry, one that asks before it is left, or one without the details panel), and `BrowserPages` gets a `Show…` method that calls `ShowPage`. Leaving the page needs no more code: `ShowPage`, `ShowBrowser` and `CloseForLibraryChange` use the interface (MFC-1242).
 
-**Opening the browser with a filter:** `BrowserNavigator.Open(scope, filters)` leaves the page, highlights the scope's entry and shows exactly those filters, without the old search. `OpenScope(scope)` keeps the search, for a caller that puts its own back, as saved searches do.
+**Opening the browser with a filter:** `BrowserNavigator.Open(scope, filters)` leaves the page, highlights the scope's entry and shows exactly those filters, without the old search. `OpenScope(scope)` keeps the search, for a caller that puts its own back, as saved searches do. `ShowResults()` shows the browser as it is.
 
 `BrowseScope` is what the browser shows: `AllItemsScope`, `RecentlyImportedScope`, `FavoritesScope` (items with `IsFavorite`) or `FolderScope(folder, subfolder)`. Search and filters (E09) apply within it. `LibraryItemsSource.Scope` turns it into a `MediaItemFilter` for the item queries, and changing it reloads the grid.
 

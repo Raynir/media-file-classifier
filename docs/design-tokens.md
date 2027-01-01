@@ -27,6 +27,7 @@ The UI takes every colour, size and font setting from design tokens (E13-S06). T
 | States | `Brush.State.Hover`, `.Pressed`, `.Selected`, `.Focus`; `Opacity.Disabled`, `Opacity.Inactive` | |
 | Item status | `Brush.Status.<Status>.Foreground` and `.Background`; `Icon.Status.<Status>` | `<Status>` is `Pending`, `Error`, `Missing`, `Offline` or `Excluded`. |
 | Provenance | `Brush.Provenance.<Slot>.Foreground` and `.Background`; `Icon.Provenance.<Slot>` | `<Slot>` is `Ai`, `Edited`, `Accepted` or `NewSuggestion`. The look is designed in E07-S11-T01 (M3). |
+| Charts | `Brush.Chart.Images`, `.Animated`, `.Videos` | One colour per media type on the dashboard, always with a text label beside it. |
 | Spacing | `Space.XS` 4, `.S` 8, `.M` 12, `.L` 16, `.XL` 20, `.XXL` 24; `Padding.Panel`, `.Header`, `.Control`, `.Compact`, `.Strip`, `.Badge`, `.StatusSegment`, `.Toolbar`, `.Group`, `.Row`, `.Grid`, `.TileRow`, `.TileInfo` | |
 | Radii | `Radius.None`, `.Control`, `.Tile`, `.Tooltip`, `.Pill` | |
 | Typography | `Font.Family`; `FontSize.Title`, `.Subtitle`, `.Body`, `.Caption`, `.Badge`; `FontWeight.Title`, `.Label`, `.Body` | Figma uses Roboto. The app bundles Inter until the font is decided. |

@@ -63,6 +63,19 @@ public sealed class BrowserNavigatorTests : IAsyncDisposable
         AssertOnly(FilterState.Empty, BrowseScope.Favorites, LibraryNavigation.FavoritesKey);
     });
 
+    // The collection header reads the selected entry when the scope changes.
+    [Fact]
+    public Task Open_HighlightsTheEntryBeforeTheScopeChanges() => TestApp.RunAsync(() =>
+    {
+        StartElsewhere();
+        string? highlighted = null;
+        Items.Changed += (_, _) => highlighted = Panel.SelectedEntry?.Key;
+
+        app.Services.GetRequiredService<BrowserNavigator>().Open(BrowseScope.Favorites, FilterState.Empty);
+
+        Assert.Equal(LibraryNavigation.FavoritesKey, highlighted);
+    });
+
     [Fact]
     public Task Open_WithAScopeThePanelDoesntList_KeepsTheHighlightedEntry() => TestApp.RunAsync(() =>
     {

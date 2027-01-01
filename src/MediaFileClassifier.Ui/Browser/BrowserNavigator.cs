@@ -24,9 +24,13 @@ public sealed class BrowserNavigator(IServiceProvider services)
     /// <param name="filters">The only filters, or <see cref="FilterState.Empty"/> for none.</param>
     public void Open(BrowseScope scope, FilterState filters)
     {
+        ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(filters);
-        OpenScope(scope);
+        ShowBrowser();
+
+        // Before the scope changes, as picking the entry does: the collection header reads the selected entry then.
         services.GetService<NavigationPanelViewModel>()?.HighlightScope(scope);
+        SetScope(scope);
         if (services.GetService<SearchResultSource>() is not { } results)
         {
             return;
@@ -46,13 +50,21 @@ public sealed class BrowserNavigator(IServiceProvider services)
     public void OpenScope(BrowseScope scope)
     {
         ArgumentNullException.ThrowIfNull(scope);
+        ShowBrowser();
+        SetScope(scope);
+    }
 
+    private void ShowBrowser()
+    {
         // Without thumbnails (some test containers) there are no browser pages to swap.
         if (services.GetService<IThumbnailCache>() is not null)
         {
             services.GetService<BrowserPages>()?.ShowBrowser();
         }
+    }
 
+    private void SetScope(BrowseScope scope)
+    {
         if (services.GetService<LibraryItemsSource>() is { } items)
         {
             items.Scope = scope;

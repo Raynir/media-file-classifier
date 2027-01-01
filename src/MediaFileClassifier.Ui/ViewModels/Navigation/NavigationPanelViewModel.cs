@@ -210,7 +210,7 @@ public sealed partial class NavigationPanelViewModel : ViewModelBase, IDisposabl
     }
 
     /// <summary>
-    /// Highlights the entry of a scope the browser already shows, without opening it. Nothing changes when the panel
+    /// Highlights the entry of a scope the browser shows, without opening it. Nothing changes when the panel
     /// has no entry for it.
     /// </summary>
     /// <param name="scope">The scope.</param>

@@ -9,7 +9,7 @@
   <UserControl.Styles>
     <Style Selector="ListBox#Rows ListBoxItem">
       <Setter Property="Padding" Value="0" />
-      <Setter Property="MinHeight" Value="{DynamicResource Size.ListRow}" />
+      <Setter Property="MinHeight" Value="0" />
     </Style>
     <Style Selector="ListBox#Rows Border.Row">
       <Setter Property="BorderThickness" Value="3,0,0,0" />
@@ -18,7 +18,7 @@
     <Style Selector="ListBox#Rows ListBoxItem:selected Border.Row">
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
     </Style>
-    <Style Selector="ListBox#Rows Border.Unavailable v|MatchedTextBlock">
+    <Style Selector="ListBox#Rows Border.Unavailable TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
     </Style>
   </UserControl.Styles>

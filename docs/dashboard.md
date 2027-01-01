@@ -9,10 +9,10 @@ A feature implements `IDashboardContributor` and registers it in its module with
 | Element | Where | Load returns |
 |---------|-------|--------------|
 | `DashboardTile` | Your library | `TileFigures`: the value, then optional lines (each can be a link and a share of the bar), a progress bar and a button |
-| `AttentionRow` | Needs attention, the worst severity first | `AttentionFigures`: text, detail and an optional button |
+| `AttentionRow` | Needs attention, by order: problems first, then things to do | `AttentionFigures`: text, detail and an optional button |
 | `DashboardPart` | Between or after these sections | `PartFigures`; the part brings its own content view model, whose view is registered in `ViewLocator` |
 
-Each has an ID, a title key, an order and a load function. Load returns `null` when there is nothing to show, and the element is then hidden.
+Each has an ID, a title key, an order and a load function. A row or a part whose load returns `null` has nothing to show and is hidden; a tile always shows, so it returns figures.
 
 - **Refresh:** the dashboard calls load when the page is shown, when the library changes, and when the element's source reports a change, at most once per `MinInterval` (1 s). Items' changes are followed unless `FollowsItems` is off; `Follow` adds another source, and `Every` a timer. Nothing loads while the page is hidden.
 - **Failure:** an exception affects only its own element, which shows "Couldn't load." and Try again. Load doesn't catch or log.
@@ -22,7 +22,7 @@ Each has an ID, a title key, an order and a load function. Load returns `null` w
 ## Behaviour
 
 - **Start view:** Settings ▸ General ▸ Open the dashboard on startup (`general.startOnDashboard`) is off by default. It applies when the app starts with the last library, not when a notification starts it. Another library opened from the dashboard keeps the dashboard.
-- **Details panel:** hidden while the page shows, and its commands are disabled. The saved layout isn't touched.
+- **Details panel:** hidden while the page shows, and its commands and Edit metadata are disabled. The saved layout isn't touched.
 - **Search:** a search or a filter set from the page opens the browser with the results. Other pages keep the search in the hidden browser.
 - **Empty library:** the page shows only Add folder….
 

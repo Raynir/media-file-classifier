@@ -66,6 +66,12 @@ public abstract partial class DashboardElement : ObservableObject
     public Func<Action, IDisposable>? Follow { get; init; }
 
     /// <summary>
+    /// Gets the accessible name of Try again, with the title in it, localized.
+    /// </summary>
+    [ObservableProperty]
+    public partial string TryAgainName { get; internal set; } = string.Empty;
+
+    /// <summary>
     /// Gets the title, localized.
     /// </summary>
     [ObservableProperty]

@@ -27,10 +27,12 @@ public sealed class DashboardSearchWatcher(IServiceProvider services)
             return;
         }
 
+        // What was typed just before the page opened belongs to the browser.
+        searchBar = services.GetService<SearchBarViewModel>();
+        searchBar?.SubmitPending();
         source = results;
         known = Read(results);
         results.Changed += OnSearchChanged;
-        searchBar = services.GetService<SearchBarViewModel>();
         if (searchBar is not null)
         {
             searchBar.Submitted += OnSubmitted;

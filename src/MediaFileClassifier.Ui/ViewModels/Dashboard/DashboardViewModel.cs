@@ -294,6 +294,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IBrowserPage, ID
     private void Localize(DashboardElement element)
     {
         element.Title = element.TitleKey.Length == 0 ? string.Empty : localizer.Get(element.TitleKey);
+        element.TryAgainName = localizer.Format("Dashboard_TryAgain_Name", element.Title);
         switch (element)
         {
             case DashboardTile tile:

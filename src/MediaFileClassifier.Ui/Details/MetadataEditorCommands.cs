@@ -1,6 +1,7 @@
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.Browser;
+using MediaFileClassifier.Ui.Shell;
 
 namespace MediaFileClassifier.Ui.Details;
 
@@ -27,16 +28,19 @@ public sealed class MetadataEditorCommands : ICommandContributor
 
     private readonly SelectionModel selection;
     private readonly Func<DetailsPanelViewModel> panel;
+    private readonly ShellRegions? regions;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MetadataEditorCommands"/> class.
     /// </summary>
     /// <param name="selection">The media browser's selection.</param>
     /// <param name="panel">Gets the details panel, which holds the editor.</param>
-    public MetadataEditorCommands(SelectionModel selection, Func<DetailsPanelViewModel> panel)
+    /// <param name="regions">Tells whether the page shown has the details panel, or <see langword="null"/> when it always does.</param>
+    public MetadataEditorCommands(SelectionModel selection, Func<DetailsPanelViewModel> panel, ShellRegions? regions = null)
     {
         this.selection = selection;
         this.panel = panel;
+        this.regions = regions;
     }
 
     /// <inheritdoc />
@@ -46,7 +50,8 @@ public sealed class MetadataEditorCommands : ICommandContributor
 
         var edit = registry.Add(new AppCommand(Edit, CommandGroups.Item, 110, "Command_EditMetadata", () => panel().RequestEdit())
         {
-            AppliesTo = () => selection.Count > 0,
+            // The selection outlives the browser's page, but the editor can't be seen on a page without details.
+            AppliesTo = () => selection.Count > 0 && regions?.HasDetails != false,
         });
 
         registry.Add(new AppCommand(Save, CommandGroups.Edit, 100, "Command_SaveMetadata", () => panel().IsBulk ? panel().BulkEditor.RequestSaveAsync() : panel().Editor.SaveAsync())
@@ -72,6 +77,16 @@ public sealed class MetadataEditorCommands : ICommandContributor
             AppliesTo = () => panel().IsBulk && panel().BulkEditor.CanUndo && !panel().BulkEditor.IsSaving,
         });
         selection.Changed += (_, _) => edit.Refresh();
+        if (regions is not null)
+        {
+            regions.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ShellRegions.HasDetails))
+                {
+                    edit.Refresh();
+                }
+            };
+        }
     }
 
     private Task CancelStaged()

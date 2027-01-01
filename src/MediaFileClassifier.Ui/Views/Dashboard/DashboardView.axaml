@@ -111,7 +111,7 @@
         <ContentControl Content="{Binding Content}" IsVisible="{Binding !HasFailed}" />
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasFailed}">
           <TextBlock Classes="Secondary" Text="{l:Loc Dashboard_LoadFailed}" VerticalAlignment="Center" />
-          <Button Content="{l:Loc Dashboard_TryAgain}" Command="{Binding TryAgainCommand}" />
+          <Button Content="{l:Loc Dashboard_TryAgain}" AutomationProperties.Name="{Binding TryAgainName}" Command="{Binding TryAgainCommand}" />
         </StackPanel>
       </StackPanel>
     </DataTemplate>
@@ -208,7 +208,7 @@
                       </ContentControl>
                       <StackPanel Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasFailed}">
                         <TextBlock Classes="Secondary" Text="{l:Loc Dashboard_LoadFailed}" IsHitTestVisible="False" />
-                        <Button Classes="TryAgain" Content="{l:Loc Dashboard_TryAgain}" Command="{Binding TryAgainCommand}" />
+                        <Button Classes="TryAgain" Content="{l:Loc Dashboard_TryAgain}" AutomationProperties.Name="{Binding TryAgainName}" Command="{Binding TryAgainCommand}" />
                       </StackPanel>
                     </StackPanel>
                   </Panel>
@@ -282,7 +282,7 @@
                                 Grid.RowSpan="2"
                                 Classes="TryAgain"
                                 VerticalAlignment="Center"
-                                Content="{l:Loc Dashboard_TryAgain}"
+                                Content="{l:Loc Dashboard_TryAgain}" AutomationProperties.Name="{Binding TryAgainName}"
                                 IsVisible="{Binding HasFailed}"
                                 Command="{Binding TryAgainCommand}" />
                         <TextBlock Grid.Column="4" Grid.RowSpan="2" Text="›" VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />

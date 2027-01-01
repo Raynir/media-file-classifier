@@ -349,6 +349,17 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     public void RequestFocus() => FocusRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>
+    /// Searches the typed text now if it still waits for the typing delay.
+    /// </summary>
+    public void SubmitPending()
+    {
+        if (timer.IsEnabled)
+        {
+            Submit();
+        }
+    }
+
+    /// <summary>
     /// Raised when a text was searched, also the same one again.
     /// </summary>
     public event EventHandler? Submitted;

@@ -9,6 +9,7 @@ using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Dashboard;
+using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.Search;
@@ -188,6 +189,21 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         Assert.IsType<DashboardViewModel>(Regions.Browser);
     });
 
+    // A text typed just before is the browser's search, not one made on the dashboard.
+    [Fact]
+    public Task ATextStillWaitingToBeSearched_LeavesTheDashboardOpen() => TestApp.RunAsync(async () =>
+    {
+        await OpenAsync(await CreateAsync("Family", withItems: true));
+        Get<SearchBarViewModel>().Text = "beach";
+        Assert.Equal(string.Empty, Results.Text);
+
+        await ShowDashboardAsync();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("beach", Results.Text);
+        Assert.IsType<DashboardViewModel>(Regions.Browser);
+    });
+
     [Fact]
     public Task TheDetailsPanel_IsAwayOnTheDashboard_AndComesBackAsItWas() => TestApp.RunAsync(async () =>
     {
@@ -197,6 +213,9 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         var (shown, expanded) = (layout.Details.IsShown, layout.Details.IsExpanded);
         Assert.True(Regions.IsDetailsVisible);
         Assert.True(commands[ShellCommands.ToggleDetails].IsEnabled);
+        await TestWait.UntilAsync(() => Get<ThumbnailGridViewModel>().Count > 0, () => "the items are counted");
+        await Get<SelectionModel>().SelectAllAsync();
+        Assert.True(commands[MetadataEditorCommands.Edit].IsApplicable);
 
         await ShowDashboardAsync();
         Assert.False(Regions.IsDetailsVisible);
@@ -205,6 +224,9 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
             Assert.Equal("The dashboard has no details panel.", commands[id].DisabledReason);
         }
 
+        // The browser's selection is still there, but its editor can't be seen.
+        await commands[MetadataEditorCommands.Edit].ExecuteAsync();
+        Assert.False(commands[MetadataEditorCommands.Edit].IsApplicable);
         Assert.True(commands[ShellCommands.ToggleNavigation].IsEnabled);
         Assert.Equal((shown, expanded), (layout.Details.IsShown, layout.Details.IsExpanded));
 

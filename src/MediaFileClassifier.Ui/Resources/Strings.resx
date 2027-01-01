@@ -10823,4 +10823,73 @@ Destination: {2}</value>
     <value>‹ Dashboard</value>
     <comment>The link above the results that a click on the dashboard opened.</comment>
   </data>
+  <data name="Command_CommandPalette" xml:space="preserve">
+    <value>Command _palette…</value>
+  </data>
+  <data name="Palette_Search" xml:space="preserve">
+    <value>Search commands</value>
+  </data>
+  <data name="Palette_SearchStep" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="Palette_Title" xml:space="preserve">
+    <value>Command palette</value>
+  </data>
+  <data name="Palette_List" xml:space="preserve">
+    <value>Commands</value>
+  </data>
+  <data name="Palette_RecentlyUsed" xml:space="preserve">
+    <value>Recently used</value>
+  </data>
+  <data name="Palette_Collections" xml:space="preserve">
+    <value>Collections</value>
+  </data>
+  <data name="Palette_Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="Palette_NoResults" xml:space="preserve">
+    <value>No commands found</value>
+  </data>
+  <data name="Palette_TryAnother" xml:space="preserve">
+    <value>Try another word.</value>
+  </data>
+  <data name="Palette_Loading" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="Palette_LoadFailed" xml:space="preserve">
+    <value>Couldn't load the list.</value>
+  </data>
+  <data name="Palette_Retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Palette_OneCommand" xml:space="preserve">
+    <value>1 command</value>
+  </data>
+  <data name="Palette_Commands" xml:space="preserve">
+    <value>{0} commands</value>
+  </data>
+  <data name="Palette_Checked" xml:space="preserve">
+    <value>checked</value>
+  </data>
+  <data name="Palette_Submenu" xml:space="preserve">
+    <value>submenu</value>
+  </data>
+  <data name="Palette_Unavailable" xml:space="preserve">
+    <value>unavailable</value>
+  </data>
+  <data name="Palette_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Palette_RenameCollection" xml:space="preserve">
+    <value>Rename collection…</value>
+  </data>
+  <data name="Palette_DeleteCollection" xml:space="preserve">
+    <value>Delete collection…</value>
+  </data>
+  <data name="Palette_ReanalyzeReview" xml:space="preserve">
+    <value>Re-analyze review item</value>
+  </data>
+  <data name="Setting_RecentCommands" xml:space="preserve">
+    <value>Recently used commands</value>
+  </data>
 </root>

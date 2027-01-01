@@ -1,3 +1,4 @@
+using MediaFileClassifier.Ui.Commands.Palette;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -20,6 +21,7 @@ public sealed class ShortcutHandler
     private readonly ShortcutReferenceState reference;
     private readonly LibraryOpener? opener;
     private readonly ShellRegions? regions;
+    private readonly CommandPaletteState? palette;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ShortcutHandler"/> class.
@@ -29,8 +31,10 @@ public sealed class ShortcutHandler
     /// <param name="opener">No shortcut runs while it opens a library, or <see langword="null"/> for none.</param>
     /// <param name="regions">While the full-screen viewer is open, only its shortcuts run, or <see langword="null"/>
     /// without a viewer.</param>
-    public ShortcutHandler(Keymap keymap, ShortcutReferenceState reference, LibraryOpener? opener = null, ShellRegions? regions = null)
+    /// <param name="palette">The command palette (E13-S09).</param>
+    public ShortcutHandler(Keymap keymap, ShortcutReferenceState reference, LibraryOpener? opener = null, ShellRegions? regions = null, CommandPaletteState? palette = null)
     {
+        this.palette = palette;
         this.regions = regions;
         this.opener = opener;
         this.keymap = keymap;
@@ -97,6 +101,12 @@ public sealed class ShortcutHandler
             ? keymap.FindOnly(chord, ShortcutScopes.FullScreenViewer)
             : keymap.Find(chord, ScopesAround(focused));
         if (chord.Key == PhysicalKey.None || found is not { } command)
+        {
+            return;
+        }
+
+        // While the command palette is open, the keys are its own; only its shortcut still acts.
+        if (palette is { IsOpen: true } && command.Id != PaletteCommands.Open)
         {
             return;
         }

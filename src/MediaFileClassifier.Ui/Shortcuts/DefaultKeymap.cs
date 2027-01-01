@@ -1,3 +1,4 @@
+using MediaFileClassifier.Ui.Commands.Palette;
 using MediaFileClassifier.Ui.Viewer;
 using Avalonia.Input;
 using MediaFileClassifier.Ui.Browser;
@@ -112,6 +113,7 @@ public static class DefaultKeymap
         Bind(SettingsCommands.OpenSettings, PhysicalKey.Comma, KeyModifiers.Control),
 
         // Help (E16-S01): F1, or ? on a US keyboard.
+        Bind(PaletteCommands.Open, PhysicalKey.K, KeyModifiers.Control),
         Bind(ShortcutCommands.ShowReference, PhysicalKey.F1),
         Bind(ShortcutCommands.ShowReference, PhysicalKey.Slash, KeyModifiers.Shift),
         // The full-screen viewer (E14-S08).

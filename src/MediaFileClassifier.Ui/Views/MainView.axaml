@@ -6,6 +6,7 @@
              xmlns:v="using:MediaFileClassifier.Ui.Views"
              xmlns:vn="using:MediaFileClassifier.Ui.Views.Notifications"
              xmlns:vmo="using:MediaFileClassifier.Ui.Views.Models"
+             xmlns:vp="using:MediaFileClassifier.Ui.Views.Palette"
              xmlns:vl="using:MediaFileClassifier.Ui.Views.Libraries"
              x:Class="MediaFileClassifier.Ui.Views.MainView"
              x:DataType="vm:MainWindowViewModel"
@@ -316,6 +317,10 @@
                   Content="{Binding Regions.Viewer}"
                   IsVisible="{Binding Regions.Viewer, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
+  <!-- The command palette (E13-S09), over the window. -->
+  <vp:CommandPaletteView x:Name="CommandPalette"
+                         DataContext="{Binding Palette}"
+                         IsVisible="{Binding State.IsOpen, FallbackValue=False}" />
   <!-- Shortcut reference (E16-S01-T03), over everything. -->
   <v:ShortcutReferenceView x:Name="ShortcutReference"
                            DataContext="{Binding Shortcuts}"

@@ -26,6 +26,16 @@ public static class DashboardFilters
     public static FilterState Pending { get; } = Status("pending");
 
     /// <summary>
+    /// Gets the filter for items whose processing failed.
+    /// </summary>
+    public static FilterState Failed { get; } = Status("error");
+
+    /// <summary>
+    /// Gets the filter for items whose analysis is outdated.
+    /// </summary>
+    public static FilterState Outdated { get; } = FilterState.Empty.Set(QueryFilterIds.Outdated, new BooleanValue(true));
+
+    /// <summary>
     /// Makes the filter for one media type.
     /// </summary>
     /// <param name="type">The media type.</param>

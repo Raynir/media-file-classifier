@@ -160,6 +160,17 @@ public sealed class AnalysisCommandsTests
         Assert.DoesNotContain("about", Assert.Single(bed.Dialogs.Questions));
     }
 
+    // Queued as the scope, not as item IDs, so each item runs only its outdated analyzers.
+    [Fact]
+    public async Task Outdated_IsQueuedAsItsScope()
+    {
+        var bed = new Bed { Resolved = new AnalysisScopeItems([Id<MediaItem>.New()], 1, 0, 0) };
+
+        await bed.Runner.StartAsync(AnalysisScope.Outdated);
+
+        Assert.Equal(AnalysisScope.Outdated, Assert.Single(bed.Queued).Scope);
+    }
+
     [Fact]
     public async Task Analyze_TellsTheUser_WhenThereIsNothingToAnalyze()
     {
@@ -302,7 +313,8 @@ public sealed class AnalysisCommandsTests
             Selection.KnownId = index => index >= 0 && index < Source.Ids.Count ? Source.Ids[index] : null;
             Selection.Reset(10);
             var sender = new BedSender(this);
-            Commands = new AnalysisCommands(sender, new AnalysisRunner(sender, Dialogs, Localizer.Current), Selection, Dialogs, Localizer.Current, session: new FakeBrowserSession());
+            Runner = new AnalysisRunner(sender, Dialogs, Localizer.Current);
+            Commands = new AnalysisCommands(sender, Runner, Selection, Dialogs, Localizer.Current, session: new FakeBrowserSession());
             Registry = new CommandRegistry([Commands], Localizer.Current, new FakeCapabilityGate());
             Menu = new BrowserContextMenu(Registry, Localizer.Current);
         }
@@ -320,6 +332,8 @@ public sealed class AnalysisCommandsTests
         public FakeAnalysisDialogs Dialogs { get; } = new();
 
         public AnalysisCommands Commands { get; }
+
+        public AnalysisRunner Runner { get; }
 
         public CommandRegistry Registry { get; }
 
@@ -356,7 +370,9 @@ public sealed class AnalysisCommandsTests
                     case AnalyzeScopeCommand command:
                         bed.Queued.Add(command);
                         bed.Descriptions.Add(command.Description);
-                        return new AnalyzeScopeResult(bed.JobQueued ? Id<ProcessingJob>.New() : null, ((AnalysisScope.ItemsScope)command.Scope).ItemIds.Count);
+                        return new AnalyzeScopeResult(
+                            bed.JobQueued ? Id<ProcessingJob>.New() : null,
+                            command.Scope is AnalysisScope.ItemsScope items ? items.ItemIds.Count : bed.Resolved.Count);
                     default:
                         throw new NotSupportedException(request.GetType().Name);
                 }

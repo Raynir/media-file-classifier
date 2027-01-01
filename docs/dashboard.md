@@ -19,6 +19,19 @@ Each has an ID, a title key, an order and a load function. A row or a part whose
 - **Clicks** open the browser with `BrowserNavigator.Open`, and the list must hold exactly as many items as the figure says (D1359). `LibraryDashboardTests.EveryFigure_IsWhatItsClickShows` checks it.
 - **First import:** attention rows are hidden while an import runs and the activity log has no finished one, except rows with `ShowsDuringFirstImport`.
 
+## What is on it
+
+| Class | Tiles and rows |
+|-------|----------------|
+| `LibraryDashboard` | Items, Media files, Library data; offline folders, failed, missing, duplicates |
+| `ProcessingDashboard` | Indexed; unavailable AI providers, outdated analysis |
+| `ReviewDashboard` | Items to review, new suggestions |
+
+Rows are ordered by their order number: providers 100, folders 200, failed 300, missing 400, review 500, suggestions 600, duplicates 700, outdated 800.
+
+- **Analyze** goes through `AnalysisRunner`, as the Analyze commands do: it asks from 500 items and offers to stage the results. Each item runs only its outdated analyzers.
+- **Outdated analysis** is counted by the browser's own search, so it matches the filter, and at most every 10 s.
+
 ## Behaviour
 
 - **Start view:** Settings ▸ General ▸ Open the dashboard on startup (`general.startOnDashboard`) is off by default. It applies when the app starts with the last library, not when a notification starts it. Another library opened from the dashboard keeps the dashboard.

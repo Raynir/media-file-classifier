@@ -76,7 +76,9 @@ public sealed class AnalysisRunner(ISender sender, IAnalysisDialogs dialogs, Loc
         }
 
         var description = AnalyzeScopeCommandHandler.Describe(scope, items.Count);
-        var result = await sender.Send(new AnalyzeScopeCommand(AnalysisScope.Items(items.ItemIds), analyzers, description, staged)
+        // The outdated scope is resolved again by the command, so each item runs only its outdated analyzers.
+        var target = scope is AnalysisScope.OutdatedScope ? scope : AnalysisScope.Items(items.ItemIds);
+        var result = await sender.Send(new AnalyzeScopeCommand(target, analyzers, description, staged)
         {
             ReduceLongVideos = reduce,
         });

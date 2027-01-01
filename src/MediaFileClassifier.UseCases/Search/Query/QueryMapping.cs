@@ -31,6 +31,9 @@ public static class QueryFilterIds
 
     /// <summary>The tag filter, for <c>tag:</c>.</summary>
     public const string Tags = "tags";
+
+    /// <summary>The Outdated analysis filter.</summary>
+    public const string Outdated = "outdated";
 }
 
 /// <summary>

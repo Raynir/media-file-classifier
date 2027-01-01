@@ -10559,6 +10559,87 @@ Destination: {2}</value>
   <data name="Dashboard_Opens_Information" xml:space="preserve">
     <value>Opens Library information.</value>
   </data>
+  <data name="Dashboard_Providers" xml:space="preserve">
+    <value>AI providers</value>
+  </data>
+  <data name="Dashboard_ProviderUnavailable_One" xml:space="preserve">
+    <value>{0} unavailable</value>
+  </data>
+  <data name="Dashboard_ProviderUnavailable_Other" xml:space="preserve">
+    <value>{0} AI providers unavailable</value>
+  </data>
+  <data name="Dashboard_CheckNow" xml:space="preserve">
+    <value>Check now</value>
+  </data>
+  <data name="Dashboard_Folders" xml:space="preserve">
+    <value>Offline folders</value>
+  </data>
+  <data name="Dashboard_FoldersOffline_One" xml:space="preserve">
+    <value>{0} folder offline</value>
+  </data>
+  <data name="Dashboard_FoldersOffline_Other" xml:space="preserve">
+    <value>{0} folders offline</value>
+  </data>
+  <data name="Dashboard_Failed" xml:space="preserve">
+    <value>Failed items</value>
+  </data>
+  <data name="Dashboard_FailedItems_One" xml:space="preserve">
+    <value>{0} item failed</value>
+  </data>
+  <data name="Dashboard_FailedItems_Other" xml:space="preserve">
+    <value>{0} items failed</value>
+  </data>
+  <data name="Dashboard_Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
+  <data name="Dashboard_Review" xml:space="preserve">
+    <value>Items to review</value>
+  </data>
+  <data name="Dashboard_ToReview_One" xml:space="preserve">
+    <value>{0} item to review</value>
+  </data>
+  <data name="Dashboard_ToReview_Other" xml:space="preserve">
+    <value>{0} items to review</value>
+  </data>
+  <data name="Dashboard_Suggestions" xml:space="preserve">
+    <value>New suggestions</value>
+  </data>
+  <data name="Dashboard_WithSuggestions_One" xml:space="preserve">
+    <value>{0} item with new suggestions</value>
+  </data>
+  <data name="Dashboard_WithSuggestions_Other" xml:space="preserve">
+    <value>{0} items with new suggestions</value>
+  </data>
+  <data name="Dashboard_Duplicates" xml:space="preserve">
+    <value>Duplicates</value>
+  </data>
+  <data name="Dashboard_DuplicateGroups_One" xml:space="preserve">
+    <value>{0} duplicate group</value>
+  </data>
+  <data name="Dashboard_DuplicateGroups_Other" xml:space="preserve">
+    <value>{0} duplicate groups</value>
+  </data>
+  <data name="Dashboard_CouldBeFreed" xml:space="preserve">
+    <value>{0} could be freed</value>
+  </data>
+  <data name="Dashboard_Outdated" xml:space="preserve">
+    <value>Outdated analysis</value>
+  </data>
+  <data name="Dashboard_OutdatedItems_One" xml:space="preserve">
+    <value>{0} item with outdated analysis</value>
+  </data>
+  <data name="Dashboard_OutdatedItems_Other" xml:space="preserve">
+    <value>{0} items with outdated analysis</value>
+  </data>
+  <data name="Dashboard_Analyze" xml:space="preserve">
+    <value>Analyze</value>
+  </data>
+  <data name="Dashboard_Opens_Folders" xml:space="preserve">
+    <value>Opens the indexed folders.</value>
+  </data>
+  <data name="Dashboard_Opens_ModelSettings" xml:space="preserve">
+    <value>Opens the AI model settings.</value>
+  </data>
   <data name="Dashboard_Empty_Title" xml:space="preserve">
     <value>Your library is empty</value>
   </data>

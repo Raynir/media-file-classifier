@@ -1,0 +1,302 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:c="using:MediaFileClassifier.Ui.Controls"
+             xmlns:d="using:MediaFileClassifier.Ui.Dashboard"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Dashboard"
+             x:Class="MediaFileClassifier.Ui.Views.Dashboard.DashboardView"
+             x:DataType="vm:DashboardViewModel">
+  <!--
+    The dashboard (E15-S05): tiles under "Your library", the rows of "Needs attention", and the parts between and after
+    them. Everything comes from IDashboardContributor; to add a tile, this view needs no change. The view sets the classes
+    Medium, Small and Narrow from its own width.
+  -->
+  <UserControl.Styles>
+    <Style Selector="Button.Card">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Control}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Divider}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+    </Style>
+    <Style Selector="Button.Card:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Control}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
+    </Style>
+    <Style Selector="Button.Card:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Tile}" />
+    </Style>
+    <Style Selector="Button.Flat">
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" />
+    </Style>
+    <Style Selector="Button.Flat:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Hover}" />
+    </Style>
+    <Style Selector="Button.Flat:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource Brush.State.Pressed}" />
+    </Style>
+    <Style Selector="Button.Line">
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Padding" Value="{DynamicResource Padding.Row}" />
+    </Style>
+    <Style Selector="Button.Line:pointerover TextBlock">
+      <Setter Property="TextDecorations" Value="Underline" />
+    </Style>
+    <Style Selector="TextBlock.Value">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.DashboardValue}" />
+      <Setter Property="FontWeight" Value="{DynamicResource FontWeight.Label}" />
+    </Style>
+    <Style Selector="ProgressBar">
+      <Setter Property="MinWidth" Value="0" />
+      <Setter Property="Height" Value="{DynamicResource Size.Dashboard.Bar}" />
+      <Setter Property="MinHeight" Value="{DynamicResource Size.Dashboard.Bar}" />
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Chart.Images}" />
+    </Style>
+    <Style Selector="Border.Square">
+      <Setter Property="Width" Value="{DynamicResource Size.Dashboard.Square}" />
+      <Setter Property="Height" Value="{DynamicResource Size.Dashboard.Square}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.Square.Images">
+      <Setter Property="Background" Value="{DynamicResource Brush.Chart.Images}" />
+    </Style>
+    <Style Selector="Border.Square.Animated">
+      <Setter Property="Background" Value="{DynamicResource Brush.Chart.Animated}" />
+    </Style>
+    <Style Selector="Border.Square.Videos">
+      <Setter Property="Background" Value="{DynamicResource Brush.Chart.Videos}" />
+    </Style>
+
+    <!-- 4 tiles in a row, 2 below 900, 1 below 480. -->
+    <Style Selector="ItemsControl#TileList UniformGrid">
+      <Setter Property="Columns" Value="4" />
+    </Style>
+    <Style Selector="Panel#Page.Medium ItemsControl#TileList UniformGrid">
+      <Setter Property="Columns" Value="2" />
+    </Style>
+    <Style Selector="Panel#Page.Small ItemsControl#TileList UniformGrid">
+      <Setter Property="Columns" Value="1" />
+    </Style>
+
+    <!-- A row's detail stands beside the text, or under it in a narrow page. -->
+    <Style Selector="TextBlock.Detail">
+      <Setter Property="Grid.Row" Value="0" />
+      <Setter Property="Grid.Column" Value="2" />
+    </Style>
+    <Style Selector="Panel#Page.Narrow TextBlock.Detail">
+      <Setter Property="Grid.Row" Value="1" />
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+    <Style Selector="Panel#Page.Narrow TextBlock.RowText">
+      <Setter Property="Grid.ColumnSpan" Value="2" />
+    </Style>
+  </UserControl.Styles>
+
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="d:DashboardPart">
+      <StackPanel IsVisible="{Binding IsShown}" Spacing="{DynamicResource Space.S}">
+        <DockPanel>
+          <HyperlinkButton DockPanel.Dock="Right"
+                           Content="{Binding Link}"
+                           IsVisible="{Binding Link, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Command="{Binding OpenLinkCommand}" />
+          <TextBlock Classes="Title" Text="{Binding Heading}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="2" />
+        </DockPanel>
+        <ContentControl Content="{Binding Content}" IsVisible="{Binding !HasFailed}" />
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasFailed}">
+          <TextBlock Classes="Secondary" Text="{l:Loc Dashboard_LoadFailed}" VerticalAlignment="Center" />
+          <Button Content="{l:Loc Dashboard_TryAgain}" Command="{Binding TryAgainCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Panel x:Name="Page">
+    <c:EmptyStateView x:Name="EmptyState"
+                      IsVisible="{Binding IsEmpty}"
+                      Icon="{StaticResource Icon.Library}"
+                      Title="{l:Loc Dashboard_Empty_Title}"
+                      Body="{l:Loc Dashboard_Empty_Body}">
+      <Button x:Name="AddFolderButton"
+              Classes="accent"
+              Content="{l:Loc Dashboard_AddFolder}"
+              IsVisible="{Binding CanAddFolder}"
+              Command="{Binding AddFolderCommand}" />
+    </c:EmptyStateView>
+
+    <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEmpty}">
+      <StackPanel Margin="{DynamicResource Padding.Dashboard}"
+                  MaxWidth="{DynamicResource Size.Dashboard.MaxWidth}"
+                  Spacing="{DynamicResource Space.XL}">
+        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <TextBlock x:Name="PageHeading"
+                     Classes="Title"
+                     Text="{l:Loc Dashboard_Title}"
+                     Focusable="True"
+                     AutomationProperties.HeadingLevel="1" />
+          <TextBlock x:Name="LibraryNameText" Classes="Secondary" Text="{Binding LibraryName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <StackPanel x:Name="Sections" Spacing="{DynamicResource Space.XL}" IsVisible="{Binding IsContentShown}">
+          <StackPanel Spacing="{DynamicResource Space.S}">
+            <TextBlock Classes="Subtitle" Text="{l:Loc Dashboard_Library}" AutomationProperties.HeadingLevel="2" />
+            <ItemsControl x:Name="TileList" ItemsSource="{Binding Tiles}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <UniformGrid RowSpacing="{DynamicResource Space.M}" ColumnSpacing="{DynamicResource Space.M}" />
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="d:DashboardTile">
+                  <!-- The button lies under the texts, so the lines on it can be links of their own. -->
+                  <Panel>
+                    <Button Classes="Card" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding AccessibleName}" />
+                    <StackPanel Margin="{DynamicResource Padding.DashboardTile}" Spacing="{DynamicResource Space.S}">
+                      <TextBlock Classes="Secondary" Text="{Binding Title}" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+                      <TextBlock Classes="Value"
+                                 Text="{Binding Value}"
+                                 IsVisible="{Binding !HasFailed}"
+                                 IsHitTestVisible="False"
+                                 AutomationProperties.AccessibilityView="Raw" />
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}" IsVisible="{Binding HasProgress}" IsHitTestVisible="False">
+                        <ProgressBar Maximum="1" Value="{Binding Progress}" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Grid.Column="1" Classes="Secondary" Text="{Binding ProgressText}" AutomationProperties.AccessibilityView="Raw" />
+                      </Grid>
+                      <c:StackedBar Height="{DynamicResource Size.Dashboard.Bar}"
+                                    Parts="{Binding Bar}"
+                                    IsVisible="{Binding HasBar}"
+                                    ImagesBrush="{DynamicResource Brush.Chart.Images}"
+                                    AnimatedBrush="{DynamicResource Brush.Chart.Animated}"
+                                    VideosBrush="{DynamicResource Brush.Chart.Videos}"
+                                    AutomationProperties.AccessibilityView="Raw" />
+                      <ItemsControl ItemsSource="{Binding Lines}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="d:DashboardLine">
+                            <Panel>
+                              <TextBlock Classes="Secondary"
+                                         Text="{Binding Text}"
+                                         IsVisible="{Binding !IsLink}"
+                                         TextWrapping="Wrap"
+                                         IsHitTestVisible="False"
+                                         AutomationProperties.AccessibilityView="Raw" />
+                              <Button Classes="Flat Line" IsVisible="{Binding IsLink}" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding Text}">
+                                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+                                  <Border Classes="Square"
+                                          Classes.Images="{Binding Color, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static d:ChartColor.Images}}"
+                                          Classes.Animated="{Binding Color, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static d:ChartColor.Animated}}"
+                                          Classes.Videos="{Binding Color, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static d:ChartColor.Videos}}"
+                                          IsVisible="{Binding Color, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                  <TextBlock Text="{Binding Text}" />
+                                </StackPanel>
+                              </Button>
+                            </Panel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <ContentControl Content="{Binding Button}" IsVisible="{Binding Button, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <ContentControl.ContentTemplate>
+                          <DataTemplate DataType="d:DashboardButton">
+                            <Button Content="{Binding Label}" Command="{Binding Command}" ToolTip.Tip="{Binding ToolTip}" ToolTip.ShowOnDisabled="True" />
+                          </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                      </ContentControl>
+                      <StackPanel Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasFailed}">
+                        <TextBlock Classes="Secondary" Text="{l:Loc Dashboard_LoadFailed}" IsHitTestVisible="False" />
+                        <Button Classes="TryAgain" Content="{l:Loc Dashboard_TryAgain}" Command="{Binding TryAgainCommand}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Panel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+          <ItemsControl x:Name="MiddlePartList" ItemsSource="{Binding MiddleParts}" IsVisible="{Binding MiddleParts.Count}" />
+
+          <StackPanel x:Name="Attention" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsAttentionShown}">
+            <TextBlock Classes="Subtitle" Text="{l:Loc Dashboard_Attention}" AutomationProperties.HeadingLevel="2" />
+            <StackPanel x:Name="NothingText" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding NothingNeedsAttention}">
+              <PathIcon Data="{StaticResource Icon.Check}" Foreground="{DynamicResource Brush.Text.Secondary}" AutomationProperties.AccessibilityView="Raw" />
+              <TextBlock Text="{l:Loc Dashboard_NothingNeedsAttention}" VerticalAlignment="Center" />
+            </StackPanel>
+            <Border Background="{DynamicResource Brush.Surface.Control}"
+                    BorderBrush="{DynamicResource Brush.Border.Divider}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource Radius.Control}"
+                    Padding="{DynamicResource Padding.Compact}"
+                    IsVisible="{Binding !NothingNeedsAttention}">
+              <ItemsControl x:Name="RowList" ItemsSource="{Binding AttentionRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="d:AttentionRow">
+                    <Panel>
+                      <Button Classes="Flat Row" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding AccessibleName}" />
+                      <Grid ColumnDefinitions="Auto,2*,3*,Auto,Auto"
+                            RowDefinitions="Auto,Auto"
+                            ColumnSpacing="{DynamicResource Space.S}"
+                            Margin="{DynamicResource Padding.DashboardRow}">
+                        <Panel Grid.RowSpan="2" VerticalAlignment="Center" IsHitTestVisible="False">
+                          <PathIcon Data="{StaticResource Icon.Status.Error}"
+                                    Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                                    IsVisible="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static d:AttentionSeverity.Error}}"
+                                    AutomationProperties.AccessibilityView="Raw" />
+                          <PathIcon Data="{StaticResource Icon.Warning}"
+                                    Foreground="{DynamicResource Brush.Status.Missing.Foreground}"
+                                    IsVisible="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static d:AttentionSeverity.Warning}}"
+                                    AutomationProperties.AccessibilityView="Raw" />
+                          <PathIcon Data="{StaticResource Icon.Info}"
+                                    Foreground="{DynamicResource Brush.Text.Secondary}"
+                                    IsVisible="{Binding Severity, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static d:AttentionSeverity.Information}}"
+                                    AutomationProperties.AccessibilityView="Raw" />
+                        </Panel>
+                        <TextBlock Grid.Column="1" Classes="RowText" Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Classes="Secondary Detail"
+                                   Text="{Binding Detail}"
+                                   IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   VerticalAlignment="Center"
+                                   TextWrapping="Wrap"
+                                   IsHitTestVisible="False"
+                                   AutomationProperties.AccessibilityView="Raw" />
+                        <TextBlock Classes="Secondary Detail"
+                                   Text="{l:Loc Dashboard_LoadFailed}"
+                                   IsVisible="{Binding HasFailed}"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False" />
+                        <ContentControl Grid.Column="3"
+                                        Grid.RowSpan="2"
+                                        VerticalAlignment="Center"
+                                        Content="{Binding Button}"
+                                        IsVisible="{Binding Button, Converter={x:Static ObjectConverters.IsNotNull}}">
+                          <ContentControl.ContentTemplate>
+                            <DataTemplate DataType="d:DashboardButton">
+                              <Button Content="{Binding Label}" Command="{Binding Command}" ToolTip.Tip="{Binding ToolTip}" ToolTip.ShowOnDisabled="True" />
+                            </DataTemplate>
+                          </ContentControl.ContentTemplate>
+                        </ContentControl>
+                        <Button Grid.Column="3"
+                                Grid.RowSpan="2"
+                                Classes="TryAgain"
+                                VerticalAlignment="Center"
+                                Content="{l:Loc Dashboard_TryAgain}"
+                                IsVisible="{Binding HasFailed}"
+                                Command="{Binding TryAgainCommand}" />
+                        <TextBlock Grid.Column="4" Grid.RowSpan="2" Text="›" VerticalAlignment="Center" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw" />
+                      </Grid>
+                    </Panel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+          </StackPanel>
+
+          <ItemsControl x:Name="EndPartList" ItemsSource="{Binding EndParts}" IsVisible="{Binding EndParts.Count}" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Panel>
+</UserControl>

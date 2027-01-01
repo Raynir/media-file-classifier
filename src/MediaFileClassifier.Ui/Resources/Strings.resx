@@ -10443,4 +10443,91 @@ Destination: {2}</value>
   <data name="Viewer_NothingToShow" xml:space="preserve">
     <value>Nothing in this slideshow can be shown.</value>
   </data>
+  <data name="Navigation_Dashboard" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Command_ShowDashboard" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Command_NoDetailsHere" xml:space="preserve">
+    <value>The dashboard has no details panel.</value>
+  </data>
+  <data name="Setting_StartOnDashboard" xml:space="preserve">
+    <value>Open the dashboard on startup</value>
+  </data>
+  <data name="Setting_StartOnDashboard_Help" xml:space="preserve">
+    <value>When off, the app opens in the media browser.</value>
+  </data>
+  <data name="Dashboard_Title" xml:space="preserve">
+    <value>Dashboard</value>
+  </data>
+  <data name="Dashboard_Library" xml:space="preserve">
+    <value>Your library</value>
+  </data>
+  <data name="Dashboard_Items" xml:space="preserve">
+    <value>Items</value>
+    <comment>A dashboard tile: how many images and videos the library has.</comment>
+  </data>
+  <data name="Dashboard_Images_One" xml:space="preserve">
+    <value>{0} image</value>
+  </data>
+  <data name="Dashboard_Images_Other" xml:space="preserve">
+    <value>{0} images</value>
+  </data>
+  <data name="Dashboard_Animated_One" xml:space="preserve">
+    <value>{0} animated</value>
+    <comment>Short for animated images.</comment>
+  </data>
+  <data name="Dashboard_Animated_Other" xml:space="preserve">
+    <value>{0} animated</value>
+    <comment>Short for animated images.</comment>
+  </data>
+  <data name="Dashboard_Videos_One" xml:space="preserve">
+    <value>{0} video</value>
+  </data>
+  <data name="Dashboard_Videos_Other" xml:space="preserve">
+    <value>{0} videos</value>
+  </data>
+  <data name="Dashboard_Attention" xml:space="preserve">
+    <value>Needs attention</value>
+  </data>
+  <data name="Dashboard_NothingNeedsAttention" xml:space="preserve">
+    <value>Nothing needs attention</value>
+  </data>
+  <data name="Dashboard_Missing" xml:space="preserve">
+    <value>Missing files</value>
+  </data>
+  <data name="Dashboard_MissingFiles_One" xml:space="preserve">
+    <value>{0} missing file</value>
+  </data>
+  <data name="Dashboard_MissingFiles_Other" xml:space="preserve">
+    <value>{0} missing files</value>
+  </data>
+  <data name="Dashboard_Opens_All" xml:space="preserve">
+    <value>Opens all media.</value>
+    <comment>Read by screen readers after a tile's figures.</comment>
+  </data>
+  <data name="Dashboard_Opens_List" xml:space="preserve">
+    <value>Opens the list.</value>
+    <comment>Read by screen readers after a row's text.</comment>
+  </data>
+  <data name="Dashboard_Empty_Title" xml:space="preserve">
+    <value>Your library is empty</value>
+  </data>
+  <data name="Dashboard_Empty_Body" xml:space="preserve">
+    <value>Add a folder to see its photos and videos here.</value>
+  </data>
+  <data name="Dashboard_AddFolder" xml:space="preserve">
+    <value>Add folder…</value>
+  </data>
+  <data name="Dashboard_LoadFailed" xml:space="preserve">
+    <value>Couldn't load.</value>
+  </data>
+  <data name="Dashboard_TryAgain" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="Dashboard_TryAgain_Name" xml:space="preserve">
+    <value>Try again: {0}</value>
+    <comment>{0} is the title of what could not be loaded.</comment>
+  </data>
 </root>

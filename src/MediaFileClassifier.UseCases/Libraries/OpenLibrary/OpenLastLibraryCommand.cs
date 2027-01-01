@@ -47,4 +47,14 @@ public static class LibraryStartupSettings
         HelpKey = "Setting_OpenLastLibrary_Help",
         Order = 100,
     };
+
+    /// <summary>
+    /// Whether the dashboard shows, instead of the media browser, when a library opens at startup (E15-S05, D1360).
+    /// </summary>
+    public static readonly BooleanSetting StartOnDashboard = new(
+        "general.startOnDashboard", SettingScope.App, SettingCategories.General, "Setting_StartOnDashboard", defaultValue: false)
+    {
+        HelpKey = "Setting_StartOnDashboard_Help",
+        Order = 101,
+    };
 }

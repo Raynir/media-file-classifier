@@ -238,6 +238,7 @@ internal static partial class Program
                     // Before the power status: both hear of a wake-up, and the time asleep must not count as idle by then.
                     host.Services.GetRequiredService<WindowsUserActivityMonitor>().Attach(lifetime);
                     host.Services.GetRequiredService<WindowsPowerStatus>().Attach(lifetime);
+                    host.Services.GetRequiredService<WindowsAnimationSettings>().Attach(lifetime);
                     if (!isSmoke)
                     {
                         host.Services.GetRequiredService<CopyRequestServer>().Attach(lifetime);

@@ -663,8 +663,6 @@ public static class UiModule
         services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.ReviewDashboard>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.DateChartDashboard>());
         services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.ActivityDashboard>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.DateChartDashboard>());
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<Dashboard.IDashboardContributor, Dashboard.ActivityDashboard>());
         services.TryAddSingleton<IDuplicateResolutionDialogs, DuplicateResolutionDialogs>();
         services.TryAddSingleton<IReviewGridDialog, ReviewGridDialog>();
         // The grid needs the thumbnail cache; a host without one (some headless tests) has no grid and Review shows only Single review.

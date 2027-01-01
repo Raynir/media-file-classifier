@@ -17,6 +17,7 @@ nav dashboard
 wait-for visible DashboardView
 wait-for hidden DetailsHost
 wait-for visible RowList 10s
+window 1400x1200
 wait 600ms
 shot 01-dark
 command view.theme-light
@@ -36,6 +37,13 @@ key Space
 wait-for visible ThumbnailGridView 10s
 wait-for visible DetailsHost
 shot 04-browser
+
+# "‹ Dashboard" goes back.
+focus DashboardBackLink
+key Space
+wait-for visible DashboardView
+wait-for visible RowList 10s
+
 
 # A search from the dashboard shows its results.
 command view.dashboard

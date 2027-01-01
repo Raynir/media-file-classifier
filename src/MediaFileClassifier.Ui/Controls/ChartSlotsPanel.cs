@@ -70,7 +70,8 @@ public sealed class ChartSlotsPanel : Panel
     /// <param name="slot">The width of a slot.</param>
     /// <returns>1 when every text fits.</returns>
     public static int Step(double textWidth, double slot) =>
-        textWidth <= slot ? 1 : (int)Math.Ceiling((textWidth + LabelSpacing) / (slot + Gap));
+        // The text at an end is moved inward, by up to half of what it is wider than its slot.
+        textWidth <= slot ? 1 : (int)Math.Ceiling((textWidth + ((textWidth - slot) / 2) + LabelSpacing) / (slot + Gap));
 
     /// <inheritdoc />
     protected override Size MeasureOverride(Size availableSize)

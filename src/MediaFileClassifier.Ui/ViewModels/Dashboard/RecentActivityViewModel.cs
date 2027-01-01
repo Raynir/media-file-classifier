@@ -84,5 +84,6 @@ public sealed class RecentActivityRow
     public string AccessibleName => $"{When}, {Title}. {Detail}";
 
     internal bool Reads(RecentActivityRow other) =>
-        Id == other.Id && When == other.When && Title == other.Title && Detail == other.Detail;
+        Id == other.Id && When == other.When && Title == other.Title && Detail == other.Detail
+        && (ShowItemsCommand is null) == (other.ShowItemsCommand is null);
 }

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.UseCases.Search.LoadReferenceImage;
@@ -97,7 +98,7 @@ public sealed partial class DashboardLink : ViewModelBase
 
         if (services.GetService<ILibrarySession>() is { } session)
         {
-            session.CurrentChanged += (_, _) => Forget();
+            session.CurrentChanged += (_, _) => Dispatcher.UIThread.Post(Forget);
         }
     }
 

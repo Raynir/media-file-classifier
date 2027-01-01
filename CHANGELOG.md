@@ -2,6 +2,10 @@
 
 Notable changes per release. Each release branch moves the Unreleased entries under its version (docs/development-workflow.md).
 
+### Added
+
+- **Command palette** (E13-S09): Ctrl+K, or View ▸ Command palette, finds any command by name and runs it. It lists recently used commands first, opens the collections list as a second step, and shows why a command is unavailable.
+
 ## Unreleased
 
 ### Added

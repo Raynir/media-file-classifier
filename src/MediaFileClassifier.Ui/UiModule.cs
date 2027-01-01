@@ -3,6 +3,7 @@ using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Browser.Previews;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.Commands.Palette;
 using MediaFileClassifier.Ui.CustomFields;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Duplicates;
@@ -539,6 +540,9 @@ public static class UiModule
             provider.GetRequiredService<UseCases.Search.History.SearchHistoryRecorder>()));
 
         // Shortcuts (E16-S01): one keymap, bound to physical keys.
+        services.AddSingleton<CommandPaletteState>();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, PaletteCommands>());
+        services.AddSingleton<CommandPaletteViewModel>();
         services.AddSingleton<ShortcutReferenceState>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ShortcutCommands>());
         services.AddSingleton<Keymap>();

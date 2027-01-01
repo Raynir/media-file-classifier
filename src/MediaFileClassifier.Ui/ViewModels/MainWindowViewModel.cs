@@ -1,3 +1,4 @@
+using MediaFileClassifier.Ui.Commands.Palette;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Shortcuts;
@@ -39,6 +40,7 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// <param name="shortcuts">The shortcut reference. Taking it also builds the keymap, which gives the
     /// commands their shortcuts.</param>
     /// <param name="about">The About overlay (MFC-1023).</param>
+    /// <param name="palette">The command palette (E13-S09).</param>
     public MainWindowViewModel(
         ShellLayout layout,
         ShellRegions regions,
@@ -53,8 +55,17 @@ public sealed class MainWindowViewModel : ViewModelBase
         Diagnostics.CrashReportViewModel? crashReport = null,
         Updates.UpdateViewModel? update = null,
         Libraries.LibrarySwitcherViewModel? switcher = null,
-        Notifications.NotificationPanelViewModel? notificationPanel = null)
+        Notifications.NotificationPanelViewModel? notificationPanel = null,
+        CommandPaletteViewModel? palette = null)
     {
+        Palette = palette;
+        if (palette is not null)
+        {
+            // Not over a card or the full-screen viewer (D1354 design, E14-S08).
+            palette.CanOpen = () => Regions!.Viewer is null && CrashReport?.IsOpen != true && Update?.IsOpen != true
+                && !About!.State.IsOpen && !Shortcuts!.State.IsOpen;
+        }
+
         NotificationPanel = notificationPanel;
         Switcher = switcher;
         if (switcher is not null)
@@ -146,6 +157,11 @@ public sealed class MainWindowViewModel : ViewModelBase
     /// Gets the shortcut reference overlay.
     /// </summary>
     public ShortcutReferenceViewModel Shortcuts { get; }
+
+    /// <summary>
+    /// Gets the command palette (E13-S09), or <see langword="null"/>.
+    /// </summary>
+    public CommandPaletteViewModel? Palette { get; }
 
     /// <summary>
     /// Gets the About overlay (MFC-1023).

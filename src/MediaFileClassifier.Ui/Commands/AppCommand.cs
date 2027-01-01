@@ -86,6 +86,17 @@ public sealed class AppCommand : ObservableObject, ICommand, IMenuEntry
     public string? IconKey { get; init; }
 
     /// <summary>
+    /// Gets the resource key of the label the command palette shows, for a command whose menu label isn't clear on
+    /// its own. A command outside the menus is listed in the palette only when it has one (D1354).
+    /// </summary>
+    public string? PaletteLabelKey { get; init; }
+
+    /// <summary>
+    /// Gets the resource key of the palette's heading for a command outside the menus.
+    /// </summary>
+    public string? PaletteGroupKey { get; init; }
+
+    /// <summary>
     /// Gets the resource key of the submenu header that the command is listed under in the main menu, e.g.
     /// <c>Menu_NavigationPanel</c>, or <c>null</c> to list it in its group directly. The submenu takes the
     /// position of its first command.

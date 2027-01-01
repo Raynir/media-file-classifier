@@ -128,6 +128,7 @@ public sealed class DefaultKeymapTests
         (LibraryCommands.ImportFiles, ShortcutScopes.Global, PhysicalKey.I, CtrlShift),
         (SettingsCommands.OpenSettings, ShortcutScopes.Global, PhysicalKey.Comma, Ctrl),
         (MediaFileClassifier.Ui.Notifications.NotificationCommands.Toggle, ShortcutScopes.Global, PhysicalKey.N, KeyModifiers.Control | KeyModifiers.Shift),
+        (MediaFileClassifier.Ui.Commands.Palette.PaletteCommands.Open, ShortcutScopes.Global, PhysicalKey.K, Ctrl),
         (ShortcutCommands.ShowReference, ShortcutScopes.Global, PhysicalKey.F1, KeyModifiers.None),
         (ShortcutCommands.ShowReference, ShortcutScopes.Global, PhysicalKey.Slash, KeyModifiers.Shift),
     ];

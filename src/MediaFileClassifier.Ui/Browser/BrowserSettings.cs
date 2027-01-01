@@ -18,6 +18,17 @@ public static class BrowserSettings
     };
 
     /// <summary>
+    /// Whether resting the pointer on a tile plays its preview (E14-S09). Windows' animation effects turn previews off
+    /// too, whatever this says.
+    /// </summary>
+    public static readonly BooleanSetting HoverPreviews = new(
+        "appearance.hoverPreviews", SettingScope.App, SettingCategories.Appearance, "Setting_HoverPreviews", defaultValue: true)
+    {
+        HelpKey = "Setting_HoverPreviews_Help",
+        Order = 110,
+    };
+
+    /// <summary>
     /// The list view's column setup (E14-S02-T02), as <see cref="ViewModels.Browser.ListColumnsViewModel.Serialize"/>
     /// writes it; empty for the default setup. It isn't registered, so the Settings window doesn't show it; the list
     /// header changes it.

@@ -5,7 +5,7 @@ namespace MediaFileClassifier.Desktop.Platform;
 /// <summary>
 /// Windows functions used by <see cref="WindowsKeyboardLayout"/>, <see cref="WindowsPowerStatus"/>,
 /// <see cref="WindowsUserActivityMonitor"/>, <see cref="WindowsFullScreenMonitor"/>,
-/// <see cref="WindowsShutdownBlocker"/> and the <c>--benchmark</c> console output.
+/// <see cref="WindowsShutdownBlocker"/>, <see cref="WindowsAnimationSettings"/> and the <c>--benchmark</c> console output.
 /// </summary>
 internal static unsafe partial class NativeMethods
 {
@@ -13,6 +13,11 @@ internal static unsafe partial class NativeMethods
     /// <c>DWMWA_CLOAKED</c>.
     /// </summary>
     internal const uint DwmCloaked = 14;
+
+    /// <summary>
+    /// <c>SPI_GETCLIENTAREAANIMATION</c>.
+    /// </summary>
+    internal const uint ClientAreaAnimation = 0x1042;
 
     /// <summary>
     /// <c>MONITOR_DEFAULTTONEAREST</c>.
@@ -28,6 +33,13 @@ internal static unsafe partial class NativeMethods
     /// <c>GWL_EXSTYLE</c>.
     /// </summary>
     internal const int WindowExtendedStyle = -20;
+
+    /// <summary>
+    /// <c>SystemParametersInfo</c> with <see cref="ClientAreaAnimation"/>.
+    /// </summary>
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetClientAreaAnimation(uint action, uint param, out int value, uint flags);
 
     /// <summary>
     /// Says why a window holds up a shutdown.

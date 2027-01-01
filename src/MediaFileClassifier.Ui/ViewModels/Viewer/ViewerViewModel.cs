@@ -64,6 +64,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     private readonly IResultAnnotations? annotations;
     private readonly IEjectNotifications? ejects;
     private readonly IPlatformServices? platform;
+    private readonly IAnimationSettings? animations;
     private readonly SelectionModel? selection;
     private readonly Func<IMediaResultSource>? results;
     private readonly Func<Id<MediaItem>, bool, Task>? reveal;
@@ -100,6 +101,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// <param name="results">The results to go through; without them only the opened item shows.</param>
     /// <param name="reveal">Focuses an item in the browser on leaving; the flag keeps the selection.</param>
     /// <param name="platform">Opens a file in its default app.</param>
+    /// <param name="animations">Windows' animation setting; without one animations count as on.</param>
     public ViewerViewModel(
         ISender sender,
         PreviewLoader previews,
@@ -117,9 +119,11 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         SelectionModel? selection = null,
         Func<IMediaResultSource>? results = null,
         Func<Id<MediaItem>, bool, Task>? reveal = null,
-        IPlatformServices? platform = null)
+        IPlatformServices? platform = null,
+        IAnimationSettings? animations = null)
     {
         this.platform = platform;
+        this.animations = animations;
         this.selection = selection;
         this.results = results;
         this.reveal = reveal;
@@ -143,6 +147,12 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         ahead = new ViewerPreloader((id, token) => sender.Send(new GetItemDetailsQuery(id), token)!, previews, this.logger);
         regions.PropertyChanged += OnRegionsChanged;
     }
+
+    /// <summary>
+    /// Gets a value indicating whether a slideshow fades each item in: not while Windows' animation effects are off
+    /// (E14-S09).
+    /// </summary>
+    public bool Fades => animations?.AreAnimationsEnabled != false;
 
     /// <summary>
     /// Gets the video player, or <see langword="null"/> without in-app playback.

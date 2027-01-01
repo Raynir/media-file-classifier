@@ -601,6 +601,23 @@ public sealed class DuplicateResolutionFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Bulk_CountsAsRunningWork_UntilItEnds()
+    {
+        await AddCopiesAsync(2, hash: 7);
+        await AddCopiesAsync(2, hash: 8, first: 10);
+        var work = bed.Services.GetRequiredService<LibraryWorkRegistry>();
+        List<bool> seen = [];
+        trash.Moving = () => seen.Add(work.HasRunningWork);
+        var plan = await bed.Sender.Send(new GetBulkResolutionPlanQuery(), Token);
+        Assert.False(work.HasRunningWork);
+
+        await bed.Sender.Send(new ResolveExactGroupsCommand(plan.Groups, new DuplicateResolutionOptions(MoveToTrash: true)), Token);
+
+        Assert.Equal([true, true], seen);
+        Assert.False(work.HasRunningWork);
+    }
+
+    [Fact]
     public async Task Bulk_GroupChangedSinceThePlan_IsSkipped()
     {
         await AddCopiesAsync(2, hash: 7);

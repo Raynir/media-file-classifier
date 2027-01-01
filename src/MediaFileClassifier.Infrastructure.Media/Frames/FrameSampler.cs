@@ -155,6 +155,11 @@ public sealed partial class FrameSampler(
             }
         }
 
+        if (misses < MaxConsecutiveMisses)
+        {
+            options.Progress?.Report(new FrameReadProgress(positions.Count, positions.Count));
+        }
+
         if (selector.Offered == 0)
         {
             return FrameSample.Failed(new(FrameSamplingWarnings.FrameSamplingFailed, lastError?.Message ?? "FFmpeg read no frame."));

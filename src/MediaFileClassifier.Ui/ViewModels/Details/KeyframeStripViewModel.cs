@@ -377,9 +377,13 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
             // The new strip is made ready aside, then swapped in, so the shown one doesn't blink: the frames on screen
             // get their pictures first.
             pending = keyframes;
-            var visible = onScreen.Select(keyframe => keyframe.Index).ToHashSet();
-            foreach (var keyframe in keyframes.Where(keyframe => visible.Contains(keyframe.Index)))
+            var ready = keyframes.ToDictionary(frame => frame.Index);
+            var tried = new HashSet<int>();
+            while (onScreen.Select(frame => frame.Index).Where(index => ready.ContainsKey(index) && !tried.Contains(index)).Cast<int?>().FirstOrDefault() is { } next)
             {
+                // Asked again after each one: the strip can be scrolled meanwhile.
+                tried.Add(next);
+                var keyframe = ready[next];
                 var lease = await LoadPictureAsync(item.Id, keyframe, token);
                 if (load != loads)
                 {
@@ -388,6 +392,12 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
                 }
 
                 keyframe.SetPicture(lease);
+            }
+
+            var visible = onScreen.Select(frame => frame.Index).ToHashSet();
+            foreach (var index in tried.Where(index => !visible.Contains(index)))
+            {
+                ready[index].SetPicture(null);
             }
 
             Swap(keyframes);
@@ -401,6 +411,16 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
         {
             // The strip stays empty or without pictures; the preview works without it.
             LogLoadFailed(logger, ex);
+
+            // The old strip stays after a failed reload, which cancelled the pictures it was still loading.
+            if (reload && load == loads)
+            {
+                foreach (var keyframe in onScreen.Where(frame => frame.Picture is null).ToList())
+                {
+                    onScreen.Remove(keyframe);
+                    _ = ShowPictureAsync(keyframe);
+                }
+            }
         }
         finally
         {

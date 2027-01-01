@@ -219,6 +219,8 @@
             </Style>
             <Style Selector="TextBlock.BestFrameTag.NotBest">
               <Setter Property="Opacity" Value="0" />
+              <!-- Not read out on a frame that isn't the best match. -->
+              <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
             </Style>
             <Style Selector="Button.KeyframeButton.Selected">
               <Setter Property="BorderBrush" Value="{DynamicResource Brush.State.Focus}" />

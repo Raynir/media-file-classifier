@@ -49,7 +49,7 @@ public sealed class SingleReviewShellTests : IAsyncDisposable
         Assert.True(Regions.IsFullWindow);
         Assert.False(Regions.IsChromeVisible);
         Assert.False(Regions.IsToolbarShown);
-        await TestWait.UntilAsync(() => Review.HasItem, () => "Review.HasItem");
+        await TestWait.UntilAsync(() => Review.HasItem && !Review.IsLoading, () => "the first item and its editor load");
 
         await Review.LeaveAsync();
 
@@ -71,7 +71,7 @@ public sealed class SingleReviewShellTests : IAsyncDisposable
         Assert.False(Commands[SingleReviewCommands.Leave].IsApplicable);
 
         page.StartReviewing();
-        await TestWait.UntilAsync(() => Review.HasItem, () => "Review.HasItem");
+        await TestWait.UntilAsync(() => Review.HasItem && !Review.IsLoading, () => "the first item and its editor load");
 
         Assert.True(Commands[SingleReviewCommands.Accept].IsApplicable);
         Assert.True(Commands[SingleReviewCommands.Leave].IsApplicable);
@@ -115,7 +115,7 @@ public sealed class SingleReviewShellTests : IAsyncDisposable
         var guard = app.Services.GetRequiredService<UnsavedChangesGuard>();
         pages.ShowReview();
         app.Services.GetRequiredService<ReviewPageViewModel>().StartReviewing();
-        await TestWait.UntilAsync(() => Review.HasItem, () => "Review.HasItem");
+        await TestWait.UntilAsync(() => Review.HasItem && !Review.IsLoading, () => "the first item and its editor load");
         Review.EditCommand.Execute(null);
         Review.Editor.Descriptive[0].Text = "Puppy";
 
@@ -150,7 +150,7 @@ public sealed class SingleReviewShellTests : IAsyncDisposable
         };
         pages.ShowReview();
         app.Services.GetRequiredService<ReviewPageViewModel>().StartReviewing();
-        await TestWait.UntilAsync(() => Review.HasItem, () => "Review.HasItem");
+        await TestWait.UntilAsync(() => Review.HasItem && !Review.IsLoading, () => "the first item and its editor load");
         Review.EditCommand.Execute(null);
         Review.Editor.Descriptive[0].Text = "Puppy";
 

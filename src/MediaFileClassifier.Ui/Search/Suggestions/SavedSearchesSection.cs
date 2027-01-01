@@ -4,12 +4,11 @@ using Avalonia.Threading;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
-using MediaFileClassifier.Ui.Libraries;
+using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.SavedSearches;
 using MediaFileClassifier.Ui.Search.Popup;
 using MediaFileClassifier.UseCases.Browsing;
-using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.SavedSearches.GetSavedSearches;
 using MediaFileClassifier.UseCases.Search.Suggestions;
 using MediatR;
@@ -40,8 +39,7 @@ public sealed class SavedSearchesSection : ISearchPopupSection, IDisposable
     private readonly SavedSearchManager manager;
     private readonly Localizer localizer;
     private readonly ILibrarySession session;
-    private readonly BrowserPages? pages;
-    private readonly LibraryItemsSource? items;
+    private readonly BrowserNavigator? browser;
     private readonly Action<Action> post;
     private readonly ILogger logger;
     private IReadOnlyList<Saved> saved = [];
@@ -55,8 +53,7 @@ public sealed class SavedSearchesSection : ISearchPopupSection, IDisposable
     /// <param name="manager">Opens a saved search and tells when the list changed.</param>
     /// <param name="localizer">UI strings.</param>
     /// <param name="session">Holds the open library.</param>
-    /// <param name="pages">Swaps pages such as Duplicates with the media browser, or <see langword="null"/>.</param>
-    /// <param name="items">The media browser's items, whose scope opening sets to the whole library, or <see langword="null"/>.</param>
+    /// <param name="browser">Shows the media browser over the whole library when a saved search opens, or <see langword="null"/>.</param>
     /// <param name="post">Runs an action on the UI thread, or <see langword="null"/> for the Avalonia dispatcher.</param>
     /// <param name="logger">Logs a list that couldn't be read.</param>
     public SavedSearchesSection(
@@ -64,8 +61,7 @@ public sealed class SavedSearchesSection : ISearchPopupSection, IDisposable
         SavedSearchManager manager,
         Localizer localizer,
         ILibrarySession session,
-        BrowserPages? pages = null,
-        LibraryItemsSource? items = null,
+        BrowserNavigator? browser = null,
         Action<Action>? post = null,
         ILogger<SavedSearchesSection>? logger = null)
     {
@@ -73,8 +69,7 @@ public sealed class SavedSearchesSection : ISearchPopupSection, IDisposable
         this.manager = manager;
         this.localizer = localizer;
         this.session = session;
-        this.pages = pages;
-        this.items = items;
+        this.browser = browser;
         this.post = post ?? (action => Dispatcher.UIThread.Post(action));
         this.logger = logger ?? NullLogger<SavedSearchesSection>.Instance;
         manager.Changed += OnChanged;
@@ -115,12 +110,7 @@ public sealed class SavedSearchesSection : ISearchPopupSection, IDisposable
         if (row.Payload is Saved search)
         {
             // As its entry in the navigation panel does: the whole library in the media browser (D816).
-            pages?.ShowBrowser();
-            if (items is not null)
-            {
-                items.Scope = BrowseScope.All;
-            }
-
+            browser?.OpenScope(BrowseScope.All);
             _ = manager.OpenAsync(search.Id);
         }
 

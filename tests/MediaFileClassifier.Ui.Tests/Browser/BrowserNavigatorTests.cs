@@ -3,6 +3,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
+using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.CustomFields;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Navigation;
@@ -18,9 +19,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MediaFileClassifier.Ui.Tests.Browser;
 
 /// <summary>
-/// The callers that leave their page for a filtered browser: only their filter is left, over the whole library.
+/// Opening the media browser over given items (<see cref="BrowserNavigator"/>), also through the callers that leave their
+/// page for a filtered browser: only their filter is left, over the whole library.
 /// </summary>
-public sealed class ItemsNavigatorTests : IAsyncDisposable
+public sealed class BrowserNavigatorTests : IAsyncDisposable
 {
     private readonly TestServices app = TestServices.Build(fullStack: true);
 
@@ -51,6 +53,42 @@ public sealed class ItemsNavigatorTests : IAsyncDisposable
         AssertOnly(FilterState.Empty.Set(ItemListValue.FilterId, new ItemListValue(ids, "1 item")));
     });
 
+    [Fact]
+    public Task Open_WithAnotherScope_HighlightsItsEntry() => TestApp.RunAsync(() =>
+    {
+        StartElsewhere();
+
+        app.Services.GetRequiredService<BrowserNavigator>().Open(BrowseScope.Favorites, FilterState.Empty);
+
+        AssertOnly(FilterState.Empty, BrowseScope.Favorites, LibraryNavigation.FavoritesKey);
+    });
+
+    [Fact]
+    public Task Open_WithAScopeThePanelDoesntList_KeepsTheHighlightedEntry() => TestApp.RunAsync(() =>
+    {
+        StartElsewhere();
+        var folder = new FolderScope(Id<IndexedFolder>.New());
+
+        app.Services.GetRequiredService<BrowserNavigator>().Open(folder, FilterState.Empty);
+
+        AssertOnly(FilterState.Empty, folder, LibraryNavigation.TagsKey);
+    });
+
+    [Fact]
+    public Task OpenScope_KeepsTheTextTheFiltersAndTheHighlightedEntry() => TestApp.RunAsync(() =>
+    {
+        StartElsewhere();
+        var filters = Results.Filters;
+
+        app.Services.GetRequiredService<BrowserNavigator>().OpenScope(BrowseScope.All);
+
+        Assert.False(app.Services.GetRequiredService<BrowserPages>().IsTagsShown);
+        Assert.Equal(BrowseScope.All, Items.Scope);
+        Assert.Equal("beach", Results.Capture().Text);
+        Assert.Equal(filters, Results.Filters);
+        Assert.Equal(LibraryNavigation.TagsKey, Panel.SelectedEntry?.Key);
+    });
+
     public ValueTask DisposeAsync() => app.DisposeAsync();
 
     // The Tags page over a browser with a folder, a text and a filter.
@@ -65,11 +103,11 @@ public sealed class ItemsNavigatorTests : IAsyncDisposable
         Panel.HighlightEntry(LibraryNavigation.SectionKey, LibraryNavigation.TagsKey);
     }
 
-    private void AssertOnly(FilterState expected)
+    private void AssertOnly(FilterState expected, BrowseScope? scope = null, string entry = LibraryNavigation.AllMediaKey)
     {
         Assert.False(app.Services.GetRequiredService<BrowserPages>().IsTagsShown);
-        Assert.Equal(BrowseScope.All, Items.Scope);
-        Assert.Equal(LibraryNavigation.AllMediaKey, Panel.SelectedEntry?.Key);
+        Assert.Equal(scope ?? BrowseScope.All, Items.Scope);
+        Assert.Equal(entry, Panel.SelectedEntry?.Key);
         var search = Results.Capture();
         Assert.Equal(string.Empty, search.Text);
         Assert.Equal(expected, Results.Filters);

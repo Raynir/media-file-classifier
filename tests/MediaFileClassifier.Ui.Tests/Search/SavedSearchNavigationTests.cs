@@ -572,7 +572,7 @@ public sealed class SavedSearchNavigationTests
         {
             Items = new LibraryItemsSource(Sender, new FakeBrowserSession(open: false), Clock);
             Manager = new SavedSearchManager(Sender, Dialogs, localizer, new FakeNotifications()) { ShowSearch = search => Shown = search };
-            Navigation = new SavedSearchNavigation(Sender, Manager, localizer, settings, Items, thumbnails: thumbnails, currentSearch: () => Current, clock: Clock, logger: logger);
+            Navigation = new SavedSearchNavigation(Sender, Manager, localizer, settings, new BrowserNavigator(new ServiceCollection().AddSingleton(Items).BuildServiceProvider()), thumbnails: thumbnails, currentSearch: () => Current, clock: Clock, logger: logger);
         }
 
         public StoreSender Sender { get; } = new();

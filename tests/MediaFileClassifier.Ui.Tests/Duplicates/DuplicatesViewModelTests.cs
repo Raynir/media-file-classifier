@@ -1,10 +1,13 @@
 using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Testing.UseCases;
 using MediaFileClassifier.Ui.Tests.Browser;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
+using MediaFileClassifier.UseCases.Duplicates;
 using MediaFileClassifier.UseCases.Duplicates.DetectDuplicates;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.IgnoreDuplicateGroup;
 using MediaFileClassifier.UseCases.Duplicates.Review;
@@ -117,6 +120,79 @@ public sealed class DuplicatesViewModelTests
     }
 
     [Theory]
+    [InlineData(DetectDuplicatesOutcome.Started, ProcessingJobState.Completed)]
+    [InlineData(DetectDuplicatesOutcome.Started, ProcessingJobState.Failed)]
+    [InlineData(DetectDuplicatesOutcome.Started, ProcessingJobState.Cancelled)]
+    [InlineData(DetectDuplicatesOutcome.Busy, ProcessingJobState.Completed)]
+    public async Task FindDuplicates_TheRunEnds_ItsTextGoes(DetectDuplicatesOutcome outcome, ProcessingJobState state)
+    {
+        var jobs = new FakeJobProgress();
+        var model = Create(new ListSender { Detect = new DetectDuplicatesResult(outcome) }, jobs);
+        await model.FindDuplicatesCommand.ExecuteAsync(null);
+        Assert.NotEmpty(model.Status);
+
+        End(jobs, state);
+
+        Assert.Empty(model.Status);
+    }
+
+    [Theory]
+    [InlineData(ProcessingJobState.Completed)]
+    [InlineData(ProcessingJobState.Failed)]
+    [InlineData(ProcessingJobState.Cancelled)]
+    public async Task FindDuplicates_TheRunEndsWhileThePageIsLeft_ItsTextIsGoneOnReturn(ProcessingJobState state)
+    {
+        var jobs = new FakeJobProgress();
+        var model = Create(new ListSender(), jobs);
+        await model.ActivateAsync();
+        await model.FindDuplicatesCommand.ExecuteAsync(null);
+        model.Deactivate();
+
+        End(jobs, state);
+        await model.ActivateAsync();
+
+        Assert.Empty(model.Status);
+    }
+
+    [Fact]
+    public async Task FindDuplicates_TheRunEndsBeforeTheStartAnswers_NoTextIsShown()
+    {
+        var jobs = new FakeJobProgress();
+        var sender = new ListSender { OnDetect = () => End(jobs, ProcessingJobState.Completed) };
+        var model = Create(sender, jobs);
+
+        await model.FindDuplicatesCommand.ExecuteAsync(null);
+
+        Assert.Empty(model.Status);
+    }
+
+    [Fact]
+    public async Task FindDuplicates_AnotherJobEnds_TheTextStays()
+    {
+        var jobs = new FakeJobProgress();
+        var model = Create(new ListSender(), jobs);
+        await model.FindDuplicatesCommand.ExecuteAsync(null);
+
+        End(jobs, ProcessingJobState.Completed, "import");
+
+        Assert.Contains("background", model.Status);
+    }
+
+    [Fact]
+    public async Task FindDuplicates_ALaterMessageSurvivesTheEndOfTheRun()
+    {
+        var jobs = new FakeJobProgress();
+        var model = Create(new ListSender(Group(2, 10)) { Ignored = true }, jobs);
+        await model.RefreshAsync();
+        await model.FindDuplicatesCommand.ExecuteAsync(null);
+        await model.IgnoreSelectedCommand.ExecuteAsync(null);
+
+        End(jobs, ProcessingJobState.Completed);
+
+        Assert.Contains("Marked as not duplicates", model.Status);
+    }
+
+    [Theory]
     [InlineData(true, "Marked as not duplicates")]
     [InlineData(false, "changed or was resolved")]
     public async Task IgnoreSelected_SendsTheSelectedGroupAndReports(bool ignored, string expected)
@@ -144,8 +220,21 @@ public sealed class DuplicatesViewModelTests
         Assert.Null(sender.LastIgnore);
     }
 
-    private static DuplicatesViewModel Create(ListSender sender) =>
-        new(sender, new FakeBrowserSession(open: false), TestLocalizer.EnUs(), DuplicateTestBed.Comparison(sender), new NoDialogs());
+    private static DuplicatesViewModel Create(ListSender sender, FakeJobProgress? jobs = null) =>
+        new(sender, new FakeBrowserSession(open: false), TestLocalizer.EnUs(), DuplicateTestBed.Comparison(sender), new NoDialogs(), jobs: jobs, post: action => action());
+
+    private static void End(FakeJobProgress jobs, ProcessingJobState state, string type = DuplicateStages.DetectJob)
+    {
+        var args = new JobFinishedEventArgs(new JobProgress(Id<ProcessingJob>.New(), type, "Find duplicates", [], null), state);
+        if (state == ProcessingJobState.Cancelled)
+        {
+            jobs.Cancel(args);
+        }
+        else
+        {
+            jobs.Finish(args);
+        }
+    }
 
     private static DuplicateGroupSummary Group(int members, long wasted) =>
         new(Id<DuplicateGroup>.New(), DuplicateGroupType.Exact, members, wasted, Start);
@@ -160,6 +249,8 @@ public sealed class DuplicatesViewModelTests
 
         public bool Ignored { get; init; } = true;
 
+        public Action? OnDetect { get; init; }
+
         public IgnoreDuplicateGroupCommand? LastIgnore { get; private set; }
 
         public Task WaitForQueryAsync(DuplicateGroupSort sort) => TestWait.UntilAsync(() => sorts.Contains(sort), () => $"a query sorted by {sort}");
@@ -173,6 +264,7 @@ public sealed class DuplicatesViewModelTests
                     sorts.Add(query.Sort);
                     return DuplicateGroupList.Create(groups, query.Sort, query.Filter);
                 case DetectDuplicatesCommand:
+                    OnDetect?.Invoke();
                     return Detect;
                 case IgnoreDuplicateGroupCommand ignore:
                     LastIgnore = ignore;

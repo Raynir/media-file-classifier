@@ -1,14 +1,16 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Duplicates;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Ui.Duplicates;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.UseCases.Duplicates;
 using MediaFileClassifier.UseCases.Duplicates.DetectDuplicates;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.BulkResolution;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.IgnoreDuplicateGroup;
@@ -33,10 +35,13 @@ public sealed partial class DuplicatesViewModel : ViewModelBase, IBrowserPage
     private readonly Localizer localizer;
     private readonly IDuplicateResolutionDialogs dialogs;
     private readonly ILogger logger;
+    private readonly Action<Action> post;
     private IDuplicateGroupRepository? watched;
     private int generation;
     private bool constructed;
     private bool reloading;
+    private int endedRuns;
+    private string? runningText;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DuplicatesViewModel"/> class.
@@ -47,13 +52,17 @@ public sealed partial class DuplicatesViewModel : ViewModelBase, IBrowserPage
     /// <param name="comparison">The comparison of the selected group.</param>
     /// <param name="dialogs">Shows the resolve dialog.</param>
     /// <param name="logger">Logs a resolution or undo that failed.</param>
+    /// <param name="jobs">Tells when a "Find duplicates" run ended; without it, its text stays.</param>
+    /// <param name="post">Runs an action on the UI thread, or <see langword="null"/> for the Avalonia dispatcher.</param>
     public DuplicatesViewModel(
         ISender sender,
         ILibrarySession session,
         Localizer localizer,
         DuplicateComparisonViewModel comparison,
         IDuplicateResolutionDialogs dialogs,
-        ILogger<DuplicatesViewModel>? logger = null)
+        ILogger<DuplicatesViewModel>? logger = null,
+        IJobProgress? jobs = null,
+        Action<Action>? post = null)
     {
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentNullException.ThrowIfNull(comparison);
@@ -80,6 +89,15 @@ public sealed partial class DuplicatesViewModel : ViewModelBase, IBrowserPage
         ];
         Header = localizer.Get("Duplicates_Title");
         Status = string.Empty;
+        this.post = post ?? (action => UiDispatch.Post(action));
+
+        // Followed for as long as the app runs, not only while the page is shown: a run can end while the user is away.
+        if (jobs is not null)
+        {
+            jobs.JobFinished += OnJobEnded;
+            jobs.JobCancelled += OnJobEnded;
+        }
+
         constructed = true;
     }
 
@@ -256,14 +274,29 @@ public sealed partial class DuplicatesViewModel : ViewModelBase, IBrowserPage
     [RelayCommand]
     public async Task FindDuplicatesAsync()
     {
+        var endedBefore = Volatile.Read(ref endedRuns);
         var result = await sender.Send(new DetectDuplicatesCommand()).ConfigureAwait(true);
-        Status = localizer.Get(result.Outcome switch
+        var text = localizer.Get(result.Outcome switch
         {
             DetectDuplicatesOutcome.Started => "Duplicates_Find_Started",
             DetectDuplicatesOutcome.Busy => "Duplicates_Find_Busy",
             DetectDuplicatesOutcome.NothingToDo => "Duplicates_Find_NothingToDo",
             _ => "Duplicates_Find_Unavailable",
         });
+
+        if (result.Outcome is DetectDuplicatesOutcome.Started or DetectDuplicatesOutcome.Busy)
+        {
+            runningText = text;
+
+            // A short run can end before this line: then there is nothing left to say.
+            if (Volatile.Read(ref endedRuns) != endedBefore)
+            {
+                ClearRunningText();
+                return;
+            }
+        }
+
+        Status = text;
     }
 
     /// <summary>
@@ -528,6 +561,27 @@ public sealed partial class DuplicatesViewModel : ViewModelBase, IBrowserPage
     }
 
     // Reconciling raises Changed once per batch on a pool thread; the list reloads on the UI thread.
+    // Raised off the UI thread. The count is read by a "Find duplicates" still waiting for its start to answer.
+    private void OnJobEnded(object? sender, JobFinishedEventArgs e)
+    {
+        if (e.Progress.Type != DuplicateStages.DetectJob)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref endedRuns);
+        post(ClearRunningText);
+    }
+
+    // Only the run's own text goes: a later message, such as a resolution's, stays.
+    private void ClearRunningText()
+    {
+        if (Status == runningText)
+        {
+            Status = string.Empty;
+        }
+    }
+
     private void OnGroupsChanged(object? sender, EventArgs e) => UiDispatch.Post(() => _ = RefreshAsync());
 }
 

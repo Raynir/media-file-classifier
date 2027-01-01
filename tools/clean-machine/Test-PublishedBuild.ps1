@@ -37,6 +37,8 @@ $expected = @(
     'onnxruntime.dll', 'onnxruntime_providers_shared.dll', 'DirectML.dll',                                # ONNX Runtime, DirectML build
     'libSkiaSharp.dll', 'libHarfBuzzSharp.dll', 'av_libglesv2.dll',                                       # Avalonia rendering
     'e_sqlite3.dll',                                                                                      # SQLite
+    'runtimes/win-x64/whisper.dll', 'runtimes/win-x64/ggml-whisper.dll',                                  # Whisper, CPU build
+    'runtimes/win-x64/ggml-base-whisper.dll', 'runtimes/win-x64/ggml-cpu-whisper.dll',
     'libvlc/win-x64/libvlc.dll', 'libvlc/win-x64/libvlccore.dll', 'libvlc/win-x64/plugins',               # LibVLC
     'LICENSE', 'THIRD_PARTY_NOTICES.md', 'licenses/LGPL-2.1.txt', 'licenses/DirectML-LICENSE.txt'
 )
@@ -50,7 +52,7 @@ Write-Host 'FFmpeg is not bundled (D068): video analysis needs a local install a
 # 2. Imports.
 Write-Host "`nImports:"
 & (Join-Path $PSScriptRoot 'Get-NativeImports.ps1') $root
-if ($LASTEXITCODE -eq 2) { $failures.Add('Imports other than the Visual C++ runtime of onnxruntime are missing or unreadable (see the table).') }
+if ($LASTEXITCODE -eq 2) { $failures.Add('Imports other than the Visual C++ runtime of onnxruntime and Whisper are missing or unreadable (see the table).') }
 
 # 3. Start-up with a stripped environment.
 $appData = Join-Path ([IO.Path]::GetTempPath()) ("mfc-clean-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -88,9 +90,9 @@ else {
     $lines | Where-Object { $_ -match 'Native dependency|SkiaSharp|Hardware|LibVLC|ONNX|\[ERR\]|\[FTL\]' } | ForEach-Object { Write-Host "  $_" }
     if ($lines | Where-Object { $_ -match '\[(ERR|FTL)\]' }) { $failures.Add('The log has errors.') }
     foreach ($needed in 'SkiaSharp', 'LibVLC') {
-        if (-not ($lines | Where-Object { $_ -match "Native dependency ${needed}: available" })) { $failures.Add("The log doesn't show $needed as available.") }
+        if (-not ($lines | Where-Object { $_ -match "Native dependency `"?${needed}`"?: available" })) { $failures.Add("The log doesn't show $needed as available.") }
     }
-    if (-not ($lines | Where-Object { $_ -match 'Native dependency FFmpeg: unavailable' })) { Write-Host '  (FFmpeg was found on this machine; on a clean machine it is not.)' }
+    if (-not ($lines | Where-Object { $_ -match 'Native dependency "?FFmpeg"?: unavailable' })) { Write-Host '  (FFmpeg was found on this machine; on a clean machine it is not.)' }
 }
 
 # 4. LoadLibrary of every native library.

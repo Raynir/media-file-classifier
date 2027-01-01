@@ -7,6 +7,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Added
 
 - Dashboard (MFC-216), the first entry of the navigation panel and in the View menu: tiles for the library's items, how many are indexed, the size of the media files and of the library's own data, and under Needs attention the unavailable AI providers, offline folders, failed and missing items, items to review or with new suggestions, duplicates and outdated analysis; a chart of photos and videos by year or month; and the newest activity. Each opens its list, and Check now, Retry and Analyze act from the page. Results opened from it have "‹ Dashboard" to go back. Settings ▸ General ▸ Open the dashboard on startup; off by default.
+- External player (MFC-211): Settings ▸ General ▸ Video player picks the Windows default app, VLC, mpv, MPC-HC or a custom program. "Open in player" (Ctrl+Alt+O, also in the Item menu, context menu and full-screen viewer) opens a video at the moment you're looking at.
 - Settings ▸ Processing ▸ Most frames per video (MFC-1240): 4 to 256, or No limit; 16 by default. Long videos are warned about, and an analysis you start that would read more than 256 frames of a video asks first and offers 16 for this time (MFC-1246).
 - After the frame limit is raised, Settings shows how many analysed videos may get more frames and can analyse their search index and text again (MFC-1246).
 - Notification history (MFC-213): results of background work, every warning and error, and update news are kept for 30 days, at most 200 per library and 200 for the app, also while informational notifications are off. They are stored in the app data folder, not in the library. A bell at the right end of the status bar counts the unread ones; it, View ▸ Notifications or Ctrl+Shift+N opens a panel with their buttons, removing, and Clear all with Undo.
@@ -35,6 +36,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 ### Fixed
 
 - The Outdated analysis filter also finds the videos that can be transcribed since speech recognition became available, as re-analysis does.
+- Cancelling "Find duplicates now", or closing the library meanwhile, no longer waits for up to 200 videos to be compared, which could take half a minute or more when the videos have many keyframes (MFC-1251).
 - Rotated videos, such as many portrait phone videos, showed no picture in the details preview. They play upright now, there and in the full-screen viewer (MFC-484).
 - Starting the app again, or quitting one of two open copies, no longer installs a downloaded update while another copy runs, which closed that copy. The update waits for the last copy to quit or a later start, and Restart now says so (MFC-1249).
 - Scrolling to the focused row and dropping items between rows in the list view counted rows closer together than they were drawn (MFC-212).

@@ -238,11 +238,10 @@ public sealed class VisualDuplicateDetector(TimeProvider clock, IItemVectorSimil
             await ReachAsync(queued, frontier, repository, cancellationToken).ConfigureAwait(false);
             while (frontier.Count > 0)
             {
-                cancellationToken.ThrowIfCancellationRequested();
                 var reached = new List<Id<MediaItem>>();
                 foreach (var node in frontier)
                 {
-                    foreach (var other in Neighbours(node))
+                    foreach (var other in Neighbours(node, cancellationToken))
                     {
                         Union(node, other);
                         if (!visited.Contains(other))
@@ -289,8 +288,10 @@ public sealed class VisualDuplicateDetector(TimeProvider clock, IItemVectorSimil
             }
         }
 
-        private IEnumerable<Id<MediaItem>> Neighbours(Id<MediaItem> node)
+        // With many keyframes per video a batch takes long, so a cancel is checked for each item, keyframe and comparison.
+        private IEnumerable<Id<MediaItem>> Neighbours(Id<MediaItem> node, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var candidate = indexes.Items[node];
             var found = new HashSet<Id<MediaItem>>();
             if (candidate.MediaType == MediaType.Image)
@@ -304,6 +305,7 @@ public sealed class VisualDuplicateDetector(TimeProvider clock, IItemVectorSimil
             {
                 foreach (var hash in Indexes.HashesOf(candidate))
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     found.UnionWith(indexes.Moving.FindWithin(hash, rules.CandidateHashDistance).Select(match => match.Key));
                 }
             }
@@ -316,7 +318,11 @@ public sealed class VisualDuplicateDetector(TimeProvider clock, IItemVectorSimil
             }
 
             found.Remove(node);
-            return found.Where(other => rules.Matches(candidate, indexes.Items[other], similarity(node, other)));
+            return found.Where(other =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return rules.Matches(candidate, indexes.Items[other], similarity(node, other));
+            });
         }
 
         private Id<MediaItem> Find(Id<MediaItem> node)

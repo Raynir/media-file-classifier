@@ -155,6 +155,19 @@
             </StackPanel>
           </Border>
         </Panel>
+        <!-- "Open in player" at the moment the in-app player is at (E14-S10). -->
+        <Button x:Name="PlayerBarButton"
+                Classes="Small"
+                HorizontalAlignment="Right"
+                Margin="{DynamicResource Padding.Compact}"
+                IsVisible="{Binding ShowsPlayerBarButton}"
+                Command="{Binding OpenShownInPlayerCommand}"
+                AutomationProperties.Name="{Binding PlayerButtonName}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
+            <TextBlock x:Name="PlayerBarText" Text="{Binding PlayerButtonText}" VerticalAlignment="Center" />
+            <PathIcon Classes="Small" Data="{StaticResource Icon.OpenExternal}" AutomationProperties.AccessibilityView="Raw" />
+          </StackPanel>
+        </Button>
         <Thumb x:Name="PreviewResizer"
                Height="{DynamicResource Size.Splitter}"
                Cursor="SizeNorthSouth"
@@ -194,7 +207,8 @@
                     Classes="Small"
                     IsVisible="{Binding ShowsOpenInPlayer}"
                     Command="{Binding OpenInPlayerCommand}"
-                    Content="{l:Loc Keyframes_OpenInPlayer}" />
+                    Content="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonText}"
+                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonName}" />
           </WrapPanel>
         </Border>
         <!--
@@ -271,7 +285,8 @@
                     IsVisible="{Binding ShowsOpenInPlayer}"
                     HorizontalAlignment="Left"
                     Command="{Binding OpenInPlayerCommand}"
-                    Content="{l:Loc Keyframes_OpenInPlayer}" />
+                    Content="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonText}"
+                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonName}" />
             <TextBlock x:Name="MomentText"
                        Text="{Binding MomentText}"
                        IsVisible="{Binding MomentText, Converter={x:Static ObjectConverters.IsNotNull}}"

@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Settings"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Settings.VideoPlayerSettingView"
+             x:DataType="vm:VideoPlayerSettingViewModel">
+  <StackPanel Margin="{DynamicResource Padding.Compact}" Spacing="{DynamicResource Space.S}">
+    <TextBlock Classes="Secondary" Text="{l:Loc Setting_VideoPlayer_Help}" TextWrapping="Wrap" />
+    <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.M}">
+      <ComboBox x:Name="VideoPlayerBox"
+                MinWidth="{DynamicResource Size.SettingControl}"
+                ItemsSource="{Binding Options}"
+                SelectedItem="{Binding Selected}"
+                AutomationProperties.Name="{l:Loc Setting_VideoPlayer}"
+                AutomationProperties.HelpText="{l:Loc Setting_VideoPlayer_Help}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:VideoPlayerOption">
+            <TextBlock Text="{Binding Label}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Button x:Name="VideoPlayerTest"
+              Content="{l:Loc Player_Test}"
+              IsVisible="{Binding CanTest}"
+              Command="{Binding TestCommand}"
+              AutomationProperties.Name="{l:Loc Player_TestName}" />
+    </StackPanel>
+    <StackPanel Orientation="Horizontal"
+                Spacing="{DynamicResource Space.XS}"
+                IsVisible="{Binding TestError, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                AutomationProperties.AccessibilityView="Raw" />
+      <TextBlock x:Name="VideoPlayerTestError" Classes="Error" Text="{Binding TestError}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+    <TextBlock x:Name="VideoPlayerFound" Classes="Secondary" Text="{Binding Program}" IsVisible="{Binding ShowsFoundProgram}"
+               TextWrapping="Wrap" />
+    <Button x:Name="VideoPlayerChoose"
+            Content="{l:Loc Player_ChooseProgram}"
+            IsVisible="{Binding ShowsChooseProgram}"
+            Command="{Binding BrowseCommand}" />
+
+    <StackPanel x:Name="VideoPlayerCustom" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsCustom}">
+      <TextBlock Text="{l:Loc Player_Name}" />
+      <TextBox x:Name="VideoPlayerName" Text="{Binding Name}" MaxLength="40" AutomationProperties.Name="{l:Loc Setting_VideoPlayerName}" />
+      <TextBlock Text="{l:Loc Player_Program}" />
+      <DockPanel>
+        <Button x:Name="VideoPlayerBrowse" DockPanel.Dock="Right" Content="{l:Loc Player_Browse}" Command="{Binding BrowseCommand}"
+                Margin="{DynamicResource Margin.SettingButton}"
+                AutomationProperties.Name="{l:Loc Player_BrowseName}" />
+        <TextBox x:Name="VideoPlayerProgram" Text="{Binding Program}" AutomationProperties.Name="{l:Loc Setting_VideoPlayerPath}" />
+      </DockPanel>
+    <StackPanel Orientation="Horizontal"
+                Spacing="{DynamicResource Space.XS}"
+                IsVisible="{Binding ProgramError, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                AutomationProperties.AccessibilityView="Raw" />
+      <TextBlock x:Name="VideoPlayerProgramError" Classes="Error" Text="{Binding ProgramError}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+      <TextBlock Text="{l:Loc Player_Arguments}" />
+      <TextBox x:Name="VideoPlayerArguments" Text="{Binding Arguments}"
+               AutomationProperties.Name="{l:Loc Setting_VideoPlayerArguments}"
+               AutomationProperties.HelpText="{l:Loc Player_Placeholders}" />
+    <StackPanel Orientation="Horizontal"
+                Spacing="{DynamicResource Space.XS}"
+                IsVisible="{Binding ArgumentsError, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <PathIcon Classes="Small" Data="{StaticResource Icon.Warning}" Foreground="{DynamicResource Brush.Status.Error.Foreground}"
+                AutomationProperties.AccessibilityView="Raw" />
+      <TextBlock x:Name="VideoPlayerArgumentsError" Classes="Error" Text="{Binding ArgumentsError}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+      <Border Classes="Note" IsVisible="{Binding ArgumentsNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <DockPanel>
+          <PathIcon DockPanel.Dock="Left" Classes="Small" Data="{StaticResource Icon.Info}" VerticalAlignment="Top"
+                    Margin="{DynamicResource Padding.Compact}" AutomationProperties.AccessibilityView="Raw" />
+          <TextBlock x:Name="VideoPlayerNote" Text="{Binding ArgumentsNote}" VerticalAlignment="Center" TextWrapping="Wrap"
+                     AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+      </Border>
+      <TextBlock Classes="Secondary" Text="{l:Loc Player_Placeholders}" TextWrapping="Wrap" />
+      <TextBlock x:Name="VideoPlayerRuns" Classes="Secondary" Text="{Binding RunsText}" TextWrapping="Wrap"
+                 IsVisible="{Binding RunsText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

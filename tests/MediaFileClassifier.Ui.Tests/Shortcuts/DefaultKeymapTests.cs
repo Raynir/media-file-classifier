@@ -21,6 +21,7 @@ public sealed class DefaultKeymapTests
 {
     private const KeyModifiers Ctrl = KeyModifiers.Control;
     private const KeyModifiers CtrlShift = KeyModifiers.Control | KeyModifiers.Shift;
+    private const KeyModifiers CtrlAlt = KeyModifiers.Control | KeyModifiers.Alt;
 
     private static readonly (string CommandId, string Scope, PhysicalKey Key, KeyModifiers Modifiers)[] Rows =
     [
@@ -61,6 +62,7 @@ public sealed class DefaultKeymapTests
         (ViewerCommands.Favorite, ShortcutScopes.FullScreenViewer, PhysicalKey.F, KeyModifiers.None),
         (ViewerCommands.Favorite, ShortcutScopes.FullScreenViewer, PhysicalKey.D, Ctrl),
         (ViewerCommands.OpenDefaultApp, ShortcutScopes.FullScreenViewer, PhysicalKey.O, Ctrl),
+        (ViewerCommands.OpenPlayer, ShortcutScopes.FullScreenViewer, PhysicalKey.O, CtrlAlt),
         (SingleReviewCommands.Accept, ShortcutScopes.Review, PhysicalKey.A, KeyModifiers.None),
         (SingleReviewCommands.Edit, ShortcutScopes.Review, PhysicalKey.E, KeyModifiers.None),
         (SingleReviewCommands.Skip, ShortcutScopes.Review, PhysicalKey.S, KeyModifiers.None),
@@ -95,6 +97,7 @@ public sealed class DefaultKeymapTests
         (BrowserCommands.OpenItem, ShortcutScopes.Browser, PhysicalKey.Enter, KeyModifiers.None),
         (ItemCommands.OpenInDefaultApp, ShortcutScopes.Viewer, PhysicalKey.Enter, KeyModifiers.None),
         (ItemCommands.OpenInDefaultApp, ShortcutScopes.Global, PhysicalKey.O, Ctrl),
+        (ItemCommands.OpenInPlayer, ShortcutScopes.Global, PhysicalKey.O, CtrlAlt),
         (RemoveItemsCommands.Remove, ShortcutScopes.Browser, PhysicalKey.Delete, KeyModifiers.None),
         (CollectionCommands.Rename, ShortcutScopes.Navigation, PhysicalKey.F2, KeyModifiers.None),
         (CollectionCommands.Delete, ShortcutScopes.Navigation, PhysicalKey.Delete, KeyModifiers.None),

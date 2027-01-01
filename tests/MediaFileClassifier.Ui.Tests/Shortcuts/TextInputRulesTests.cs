@@ -28,6 +28,9 @@ public sealed class TextInputRulesTests
     [InlineData(PhysicalKey.F, KeyModifiers.Control, false)]
     [InlineData(PhysicalKey.F, KeyModifiers.Control | KeyModifiers.Shift, false)]
     [InlineData(PhysicalKey.A, KeyModifiers.Alt, false)]
+    [InlineData(PhysicalKey.O, KeyModifiers.Control | KeyModifiers.Alt, true)]
+    [InlineData(PhysicalKey.O, KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Shift, true)]
+    [InlineData(PhysicalKey.Digit1, KeyModifiers.Control | KeyModifiers.Alt, false)]
     public void IsReservedForText_KeepsTypingAndEditingKeys(PhysicalKey key, KeyModifiers modifiers, bool expected)
         => Assert.Equal(expected, TextInputRules.IsReservedForText(new KeyChord(key, modifiers)));
 

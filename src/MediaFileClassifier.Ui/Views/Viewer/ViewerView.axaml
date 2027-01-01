@@ -187,6 +187,10 @@
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
                 <MenuItem x:Name="MoreOpen" Header="{l:Loc Command_OpenInDefaultApp}" Command="{Binding OpenInDefaultAppCommand}" />
+                <MenuItem x:Name="MorePlayer"
+                          Header="{Binding PlayerMenuText}"
+                          IsVisible="{Binding CanOpenInPlayer}"
+                          Command="{Binding OpenInPlayerCommand}" />
                 <MenuItem x:Name="MoreShow" Header="{l:Loc Viewer_ShowInBrowser}" Command="{Binding ShowInBrowserCommand}" />
                 <MenuItem x:Name="MoreInterval" Header="{l:Loc Viewer_SlideshowInterval}" />
               </MenuFlyout>

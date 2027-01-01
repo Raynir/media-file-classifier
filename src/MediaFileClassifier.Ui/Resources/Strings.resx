@@ -10458,6 +10458,129 @@ Destination: {2}</value>
   <data name="Viewer_NothingToShow" xml:space="preserve">
     <value>Nothing in this slideshow can be shown.</value>
   </data>
+  <data name="Command_OpenInPlayer" xml:space="preserve">
+    <value>Open video in player</value>
+  </data>
+  <data name="Player_OpenIn" xml:space="preserve">
+    <value>Open in {0}</value>
+  </data>
+  <data name="Player_Noun" xml:space="preserve">
+    <value>player</value>
+  </data>
+  <data name="Player_OpenAtName" xml:space="preserve">
+    <value>Open in {0} at {1}, opens another app</value>
+  </data>
+  <data name="Player_OpenName" xml:space="preserve">
+    <value>Open in {0}, opens another app</value>
+  </data>
+  <data name="Player_NotFound" xml:space="preserve">
+    <value>{0} wasn't found.</value>
+  </data>
+  <data name="Player_CouldNotStart" xml:space="preserve">
+    <value>{0} couldn't be started.</value>
+  </data>
+  <data name="Player_UseDefault" xml:space="preserve">
+    <value>Use default app</value>
+  </data>
+  <data name="Player_Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Setting_VideoPlayer" xml:space="preserve">
+    <value>Video player</value>
+  </data>
+  <data name="Setting_VideoPlayer_Help" xml:space="preserve">
+    <value>Opens a video at the moment you're looking at.</value>
+  </data>
+  <data name="Setting_VideoPlayer_Default" xml:space="preserve">
+    <value>Windows default app (copies the time)</value>
+  </data>
+  <data name="Setting_VideoPlayer_Vlc" xml:space="preserve">
+    <value>VLC</value>
+  </data>
+  <data name="Setting_VideoPlayer_Mpv" xml:space="preserve">
+    <value>mpv</value>
+  </data>
+  <data name="Setting_VideoPlayer_Mpchc" xml:space="preserve">
+    <value>MPC-HC</value>
+  </data>
+  <data name="Setting_VideoPlayer_Custom" xml:space="preserve">
+    <value>Custom…</value>
+  </data>
+  <data name="Setting_VideoPlayerPath" xml:space="preserve">
+    <value>Player program</value>
+  </data>
+  <data name="Setting_VideoPlayerName" xml:space="preserve">
+    <value>Player name</value>
+  </data>
+  <data name="Setting_VideoPlayerArguments" xml:space="preserve">
+    <value>Player arguments</value>
+  </data>
+  <data name="Player_OptionNotFound" xml:space="preserve">
+    <value>{0} (not found)</value>
+  </data>
+  <data name="Player_ChooseProgram" xml:space="preserve">
+    <value>Choose program…</value>
+  </data>
+  <data name="Player_Test" xml:space="preserve">
+    <value>Test…</value>
+  </data>
+  <data name="Player_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Player_Program" xml:space="preserve">
+    <value>Program</value>
+  </data>
+  <data name="Player_Browse" xml:space="preserve">
+    <value>Browse…</value>
+  </data>
+  <data name="Player_Arguments" xml:space="preserve">
+    <value>Arguments</value>
+  </data>
+  <data name="Player_Placeholders" xml:space="preserve">
+    <value>{file}: the video · {seconds}: the time in seconds · {time}: the time as 00:01:24</value>
+  </data>
+  <data name="Player_Runs" xml:space="preserve">
+    <value>Runs: {0}</value>
+  </data>
+  <data name="Player_NeedsFile" xml:space="preserve">
+    <value>The arguments need {file}.</value>
+  </data>
+  <data name="Player_NoTime" xml:space="preserve">
+    <value>The video will open at the start: the arguments have no {seconds} or {time}.</value>
+  </data>
+  <data name="Player_UnknownPlaceholder" xml:space="preserve">
+    <value>"{0}" isn't a placeholder. Use {{file}}, {{seconds}} or {{time}}.</value>
+  </data>
+  <data name="Player_MissingQuote" xml:space="preserve">
+    <value>A quotation mark is missing.</value>
+  </data>
+  <data name="Player_NotExe" xml:space="preserve">
+    <value>Choose a program (.exe).</value>
+  </data>
+  <data name="Player_TestName" xml:space="preserve">
+    <value>Test the video player</value>
+  </data>
+  <data name="Player_BrowseName" xml:space="preserve">
+    <value>Browse for the program</value>
+  </data>
+  <data name="Player_PickVideoTitle" xml:space="preserve">
+    <value>Choose a video to test</value>
+  </data>
+  <data name="Player_PickProgramTitle" xml:space="preserve">
+    <value>Choose the player program</value>
+  </data>
+  <data name="Player_Videos" xml:space="preserve">
+    <value>Videos</value>
+  </data>
+  <data name="Player_Programs" xml:space="preserve">
+    <value>Programs</value>
+  </data>
+  <data name="SettingError_PlayerArguments" xml:space="preserve">
+    <value>The arguments aren't valid.</value>
+  </data>
+  <data name="SettingError_TooLong" xml:space="preserve">
+    <value>That is too long.</value>
+  </data>
   <data name="Navigation_Dashboard" xml:space="preserve">
     <value>Dashboard</value>
   </data>

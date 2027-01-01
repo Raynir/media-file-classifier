@@ -99,6 +99,10 @@ public static class UseCasesModule
         services.AddSetting(KnownSettings.WindowsNotifications);
         services.AddSetting(KnownSettings.CloseWindow);
         services.AddSetting(KnownSettings.QuitWhenDone);
+        services.AddSetting(KnownSettings.VideoPlayer);
+        services.AddSetting(KnownSettings.VideoPlayerPath);
+        services.AddSetting(KnownSettings.VideoPlayerName);
+        services.AddSetting(KnownSettings.VideoPlayerArguments);
         services.AddSetting(KnownSettings.OpenAiCompatibleEndpoint);
         services.AddSetting(KnownSettings.AnalyzeAutomatically);
         services.TryAddSingleton<Analysis.AutoAnalyze.AutoAnalyzeBatcher>();

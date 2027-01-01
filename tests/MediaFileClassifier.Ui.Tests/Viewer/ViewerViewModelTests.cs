@@ -2,6 +2,11 @@ using Avalonia;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
+using MediaFileClassifier.Infrastructure.Abstractions.Playback;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
+using MediaFileClassifier.Testing.Settings;
+using MediaFileClassifier.Ui.Playback;
+using MediaFileClassifier.Ui.Tests.Playback;
 using MediaFileClassifier.Infrastructure.Media.Images;
 using MediaFileClassifier.Infrastructure.Media.Thumbnails;
 using MediaFileClassifier.Testing.Files;
@@ -408,6 +413,38 @@ public sealed partial class ViewerViewModelTests : IDisposable
         Assert.False(bed.Viewer.Fades);
     });
 
+    [Fact]
+    public Task OpenInPlayer_AVideo_OpensWherePlaybackIs_LeavesFullScreenAndPauses() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this) { File = "video.mp4", Type = MediaType.Video };
+        await bed.ShowAsync();
+        var player = bed.ViewerPlayers.Player;
+        player.SetState(PlaybackState.Playing, TimeSpan.FromMinutes(5));
+        player.SetPosition(TimeSpan.FromSeconds(84));
+        await TestWait.UntilAsync(() => bed.Viewer.Video!.Position == TimeSpan.FromSeconds(84), () => "the position");
+        Assert.True(bed.Viewer.CanOpenInPlayer);
+        Assert.Equal("Open in VLC", bed.Viewer.PlayerMenuText);
+
+        await bed.Viewer.OpenInPlayerAsync();
+
+        Assert.Equal(TimeSpan.FromSeconds(84), Assert.Single(bed.ExternalPlayers.Started).Start);
+        Assert.False(bed.Regions.IsViewerFullScreen);
+        Assert.Equal("Pause", player.Requests[^1]);
+    });
+
+    [Fact]
+    public Task OpenInPlayer_APicture_DoesNothing() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new Bed(this);
+        await bed.ShowAsync();
+        Assert.False(bed.Viewer.CanOpenInPlayer);
+
+        await bed.Viewer.OpenInPlayerAsync();
+
+        Assert.Empty(bed.ExternalPlayers.Started);
+        Assert.True(bed.Regions.IsViewerFullScreen);
+    });
+
     private sealed class Bed : ISender, IDisposable
     {
         private readonly ViewerViewModelTests test;
@@ -465,8 +502,11 @@ public sealed partial class ViewerViewModelTests : IDisposable
                     Revealed.Add((id, keepSelection));
                     return Task.CompletedTask;
                 },
-                animations: Animations);
+                animations: Animations,
+                player: CreateLauncher());
         }
+
+        public FakeExternalPlayers ExternalPlayers { get; } = new();
 
         public FakeAnimationSettings Animations { get; } = new();
 
@@ -511,6 +551,14 @@ public sealed partial class ViewerViewModelTests : IDisposable
         public bool Gone { get; init; }
 
         public ItemAvailability Availability { get; init; } = ItemAvailability.Available;
+
+        private VideoPlayerLauncher CreateLauncher()
+        {
+            var settings = new InMemorySettingsStore();
+            settings.SetValue(KnownSettings.VideoPlayer, VideoPlayerKind.Vlc);
+            ExternalPlayers.Install(VideoPlayerKind.Vlc, @"C:\vlc.exe");
+            return new VideoPlayerLauncher(Localizer.Current, settings, ExternalPlayers);
+        }
 
         public void Select(int index) => _ = Selection.ApplyAsync(index, SelectionGesture.Replace);
 

@@ -11,4 +11,10 @@ namespace MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 /// <param name="FolderId">The indexed folder it's in.</param>
 /// <param name="Path">Its path within the folder.</param>
 /// <param name="Status">Its status, e.g. Missing.</param>
-public sealed record MediaItemPath(Id<MediaItem> Id, Id<IndexedFolder> FolderId, RelativePath Path, MediaItemStatus Status);
+public sealed record MediaItemPath(Id<MediaItem> Id, Id<IndexedFolder> FolderId, RelativePath Path, MediaItemStatus Status)
+{
+    /// <summary>
+    /// Gets what kind of media the item is.
+    /// </summary>
+    public MediaType MediaType { get; init; }
+}

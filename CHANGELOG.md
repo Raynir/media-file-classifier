@@ -16,7 +16,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - The app has an icon of its own, a provisional one until the icon set is designed (MFC-609).
 - Full-screen viewer (MFC-209): double-click an item, or press F11, to see a picture, video or animation over the whole screen; F11 switches between the screen and the app window, and Esc leaves. A double-click no longer only shows the details preview; Enter still does. The arrows go through the results, or the selected items, in their order, with the position shown; the metadata can be shown beside the item. A slideshow (S) goes through them with 3 to 30 seconds per picture and videos to their end, pauses while the window is minimized or in the tray, and keeps the screen on while it runs, as a playing video does (MFC-484, MFC-487, MFC-490).
 - Select items by dragging a rectangle from empty space in the grid or the list (MFC-212): Ctrl or Shift adds to the selection, Esc cancels, and the view scrolls at its edges.
-- Rest the pointer on an animated image in the grid and it plays in its tile (MFC-210). It stays still while Windows' animation effects are off, or when it would take more than 64 MB of memory.
+- Rest the pointer on a tile in the grid and it plays, without sound (MFC-210): a video shows its keyframes one after another (up to 16 of them; the video needs to be analyzed first), and an animated image plays unless it would take more than 64 MB of memory. **Play previews on hover** in Settings > Appearance turns this off. While Windows' animation effects are off, nothing plays and the full-screen viewer doesn't fade.
 
 ### Changed
 

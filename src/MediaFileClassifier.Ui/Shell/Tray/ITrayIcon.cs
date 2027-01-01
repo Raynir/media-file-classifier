@@ -16,6 +16,11 @@ public interface ITrayIcon
     event EventHandler? QuitRequested;
 
     /// <summary>
+    /// Raised when the user turns quitting when the work is done on or off in the menu.
+    /// </summary>
+    event EventHandler? QuitWhenDoneRequested;
+
+    /// <summary>
     /// Gets whether the system can show the icon now. Without it a hidden window couldn't be brought back.
     /// </summary>
     bool IsAvailable { get; }

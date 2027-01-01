@@ -616,6 +616,15 @@
   <data name="Tray_Ready" xml:space="preserve">
     <value>Ready</value>
   </data>
+  <data name="Tray_QuitWhenDone" xml:space="preserve">
+    <value>Quit when the work is done</value>
+  </data>
+  <data name="Tray_Downloading" xml:space="preserve">
+    <value>Downloading</value>
+  </data>
+  <data name="Tray_Working" xml:space="preserve">
+    <value>Working</value>
+  </data>
   <data name="CloseQuestion_Title" xml:space="preserve">
     <value>Keep working in the background?</value>
   </data>
@@ -2541,6 +2550,12 @@
   <data name="Setting_CloseWindow_AlwaysKeepRunning" xml:space="preserve">
     <value>Always keep running</value>
   </data>
+  <data name="Setting_QuitWhenDone" xml:space="preserve">
+    <value>Quit when the work is done</value>
+  </data>
+  <data name="Setting_QuitWhenDone_Help" xml:space="preserve">
+    <value>Only while the app runs in the notification area.</value>
+  </data>
   <data name="Setting_DetectScenes" xml:space="preserve">
     <value>Choose video keyframes by scene</value>
   </data>
@@ -2656,6 +2671,15 @@
   </data>
   <data name="SystemNotification_UpdateAvailable" xml:space="preserve">
     <value>Update available</value>
+  </data>
+  <data name="SystemNotification_WorkDone" xml:space="preserve">
+    <value>All work is done</value>
+  </data>
+  <data name="SystemNotification_StillWorking" xml:space="preserve">
+    <value>Media File Classifier is still working</value>
+  </data>
+  <data name="SystemNotification_StillWorking_Details" xml:space="preserve">
+    <value>Open it from the notification area of the taskbar.</value>
   </data>
   <data name="SystemNotification_Part_Import" xml:space="preserve">
     <value>{0} imported</value>

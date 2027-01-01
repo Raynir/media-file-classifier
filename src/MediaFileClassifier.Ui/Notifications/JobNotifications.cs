@@ -44,6 +44,11 @@ public sealed class JobNotifications(
     private int started;
 
     /// <summary>
+    /// Raised with the results of a job that made a notification, once that is in the history. It can come on any thread.
+    /// </summary>
+    public event EventHandler<WorkTotals>? Reported;
+
+    /// <summary>
     /// Starts listening. Calling it again does nothing.
     /// </summary>
     public void Start()
@@ -75,8 +80,7 @@ public sealed class JobNotifications(
             return null;
         }
 
-        // Every item goes through each per-item stage, so the busiest one counts the items.
-        var items = job.Stages.Where(stage => !stage.IsWholeTarget).Select(stage => stage.Total).DefaultIfEmpty(0).Max();
+        var items = CountItems(job);
         if (items == 0)
         {
             return null;
@@ -135,12 +139,47 @@ public sealed class JobNotifications(
         };
     }
 
-    // The parts above zero, e.g. "1,204 imported, 12 failed".
-    private string Counts(string kind, int done, int failed) => string.Join(
+    /// <summary>
+    /// Describes results added up, e.g. "1,204 imported, 1,192 analysed, 12 failed".
+    /// </summary>
+    /// <param name="totals">The results.</param>
+    /// <returns>The text, or <see langword="null"/> without results.</returns>
+    public string? Describe(WorkTotals totals)
+    {
+        ArgumentNullException.ThrowIfNull(totals);
+
+        return Join((totals.Imported, "Import"), (totals.Analysed, "Analysis"), (totals.Failed, "Failed")) is { Length: > 0 } text ? text : null;
+    }
+
+    // Every item goes through each per-item stage, so the busiest one counts the items.
+    private static int CountItems(JobProgress job) =>
+        job.Stages.Where(stage => !stage.IsWholeTarget).Select(stage => stage.Total).DefaultIfEmpty(0).Max();
+
+    // The parts above zero.
+    private string Join(params (int Count, string Part)[] parts) => string.Join(
         ", ",
-        new[] { (done, $"SystemNotification_Part_{kind}"), (failed, "SystemNotification_Part_Failed") }
-            .Where(part => part.Item1 > 0)
-            .Select(part => localizer.Format(part.Item2, Format.Number(part.Item1))));
+        parts.Where(part => part.Count > 0).Select(part => localizer.Format("SystemNotification_Part_" + part.Part, Format.Number(part.Count))));
+
+    private string Counts(string kind, int done, int failed) => Join((done, kind), (failed, "Failed"));
+
+    private WorkTotals TotalsOf(JobProgress job)
+    {
+        var items = CountItems(job);
+        var failed = Math.Min(items, job.Failed);
+        if (job.Type != ImportStages.ImportJob)
+        {
+            return new WorkTotals(Analysed: items - failed, Failed: failed);
+        }
+
+        if (tally?.Get(job.JobId) is not { } changes)
+        {
+            return new WorkTotals(Imported: items - failed, Failed: failed);
+        }
+
+        // Of the changes in a watched folder, only the new files were imported.
+        failed = Math.Min(changes.Total, job.Failed);
+        return new WorkTotals(Imported: Math.Min(changes.Added, changes.Total - failed), Failed: failed);
+    }
 
     /// <summary>
     /// Makes the notification for a finished monitoring job (E04-S06-T03): what the changes of a watched folder did, or
@@ -193,13 +232,16 @@ public sealed class JobNotifications(
     /// <param name="finished">The finished job.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The notification, or <see langword="null"/> when nothing changed, the job isn't a quick sync, or it can't be told.</returns>
-    public async Task<Notification?> DescribeQuickSyncAsync(JobFinishedEventArgs finished, CancellationToken cancellationToken = default)
+    public async Task<Notification?> DescribeQuickSyncAsync(JobFinishedEventArgs finished, CancellationToken cancellationToken = default) =>
+        (await FindQuickSyncAsync(finished, cancellationToken).ConfigureAwait(false)).Notification;
+
+    private async Task<(Notification? Notification, int New)> FindQuickSyncAsync(JobFinishedEventArgs finished, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(finished);
 
         if (finished.Progress.Type != RescanStages.QuickSyncJob || finished.State != ProcessingJobState.Completed || summaries is null)
         {
-            return null;
+            return default;
         }
 
         // The job's end may be stored a moment after it's reported.
@@ -215,26 +257,28 @@ public sealed class JobNotifications(
 
         if (summary?.Counts is not { } counts || counts.New + counts.Moved + counts.Missing + counts.Modified == 0)
         {
-            return null;
+            return default;
         }
 
-        return new Notification(
+        return (new Notification(
             localizer.Format("Notification_QuickSyncDone", Format.Number(counts.New), Format.Number(counts.Moved), Format.Number(counts.Missing), Format.Number(counts.Modified)),
             NotificationSeverity.Info,
             counts.New > 0 ? new NotificationAction(localizer.Get("Notification_ShowImported"), ImportedItemsCommand) { IsLasting = true } : null)
         {
             Title = localizer.Get("SystemNotification_LibraryUpdated"),
             Details = localizer.Format("SystemNotification_QuickSync", Format.Number(counts.New), Format.Number(counts.Moved), Format.Number(counts.Missing), Format.Number(counts.Modified)),
-        };
+        }, counts.New);
     }
 
     private async Task NotifyQuickSyncAsync(JobFinishedEventArgs finished)
     {
         try
         {
-            if (await DescribeQuickSyncAsync(finished).ConfigureAwait(false) is { } notification)
+            var (notification, added) = await FindQuickSyncAsync(finished, CancellationToken.None).ConfigureAwait(false);
+            if (notification is not null)
             {
-                Notify(notification, finished);
+                var failed = Math.Min(CountItems(finished.Progress), finished.Progress.Failed);
+                Notify(notification, finished, new WorkTotals(Imported: Math.Max(0, added - failed), Failed: failed));
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -245,8 +289,11 @@ public sealed class JobNotifications(
     }
 
     // The history keeps the end of every job (D1345), with the library it ran in: while that one closes, the next is open already.
-    private void Notify(Notification notification, JobFinishedEventArgs finished) =>
+    private void Notify(Notification notification, JobFinishedEventArgs finished, WorkTotals totals)
+    {
         notifications.Notify(notification with { Kept = true, Library = NotificationLibrary.From(finished.Library), Duration = finished.Elapsed });
+        Reported?.Invoke(this, totals);
+    }
 
     private void OnJobFinished(object? sender, JobFinishedEventArgs e)
     {
@@ -258,7 +305,7 @@ public sealed class JobNotifications(
 
         if (Describe(e) is { } notification)
         {
-            Notify(notification, e);
+            Notify(notification, e, TotalsOf(e.Progress));
         }
     }
 }

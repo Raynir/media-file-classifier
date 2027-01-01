@@ -20,6 +20,7 @@ internal sealed partial class WindowsTrayIcon : ITrayIcon, IDisposable
     private readonly NativeMenuItem status = new() { IsEnabled = false };
     private readonly NativeMenuItem open;
     private readonly NativeMenuItem pause;
+    private readonly NativeMenuItem quitWhenDone;
     private readonly NativeMenuItem quit;
     private TrayIcon? icon;
     private bool broken;
@@ -29,6 +30,8 @@ internal sealed partial class WindowsTrayIcon : ITrayIcon, IDisposable
         this.logger = logger;
         open = Item(() => OpenRequested?.Invoke(this, EventArgs.Empty));
         pause = Item(() => PauseRequested?.Invoke(this, EventArgs.Empty));
+        quitWhenDone = Item(() => QuitWhenDoneRequested?.Invoke(this, EventArgs.Empty));
+        quitWhenDone.ToggleType = MenuItemToggleType.CheckBox;
         quit = Item(() => QuitRequested?.Invoke(this, EventArgs.Empty));
     }
 
@@ -40,6 +43,9 @@ internal sealed partial class WindowsTrayIcon : ITrayIcon, IDisposable
 
     /// <inheritdoc />
     public event EventHandler? QuitRequested;
+
+    /// <inheritdoc />
+    public event EventHandler? QuitWhenDoneRequested;
 
     /// <inheritdoc />
     /// <remarks>Avalonia doesn't tell when Windows refuses the icon, which happens without a taskbar, so this looks for one.</remarks>
@@ -56,6 +62,9 @@ internal sealed partial class WindowsTrayIcon : ITrayIcon, IDisposable
             open.Header = content.OpenLabel;
             pause.Header = content.PauseLabel;
             pause.IsEnabled = content.CanPause;
+            quitWhenDone.Header = content.QuitWhenDoneLabel;
+            quitWhenDone.IsVisible = content.QuitWhenDoneLabel is not null;
+            quitWhenDone.IsChecked = content.QuitsWhenDone;
             quit.Header = content.QuitLabel;
 
             icon ??= Create();
@@ -104,7 +113,7 @@ internal sealed partial class WindowsTrayIcon : ITrayIcon, IDisposable
         var created = new TrayIcon
         {
             IsVisible = false,
-            Menu = [library, status, new NativeMenuItemSeparator(), open, pause, new NativeMenuItemSeparator(), quit],
+            Menu = [library, status, new NativeMenuItemSeparator(), open, pause, quitWhenDone, new NativeMenuItemSeparator(), quit],
         };
         created.Clicked += (_, _) => OpenRequested?.Invoke(this, EventArgs.Empty);
 

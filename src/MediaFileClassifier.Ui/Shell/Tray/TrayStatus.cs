@@ -1,5 +1,6 @@
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Notifications;
@@ -23,6 +24,8 @@ namespace MediaFileClassifier.Ui.Shell.Tray;
 /// <param name="backups">The running backup.</param>
 /// <param name="restores">The running restore.</param>
 /// <param name="work">The running undos.</param>
+/// <param name="remaining">The other work, such as downloads.</param>
+/// <param name="settings">The settings the menu shows.</param>
 public sealed class TrayStatus(
     Localizer localizer,
     ProcessingStatusSegment processing,
@@ -33,7 +36,9 @@ public sealed class TrayStatus(
     NotificationService? notifications = null,
     LibraryBackupRunner? backups = null,
     RestoreActivity? restores = null,
-    LibraryWorkRegistry? work = null)
+    LibraryWorkRegistry? work = null,
+    RemainingWork? remaining = null,
+    ISettingsStore? settings = null)
 {
     // The system's limit is 128 characters with the closing zero.
     internal const int MaxToolTipLength = 127;
@@ -111,7 +116,9 @@ public sealed class TrayStatus(
             localizer["Tray_Open"],
             localizer[pause.IsAnythingPaused ? "Processing_ResumeAll" : "Processing_PauseAll"],
             pause.IsAnythingPaused || feed.Current.ActiveJobCount > 0,
-            localizer["Tray_Quit"]);
+            localizer["Tray_Quit"],
+            settings is not null && HiddenWork.Applies(settings.Get(KnownSettings.CloseWindow)) ? localizer["Tray_QuitWhenDone"] : null,
+            settings?.Get(KnownSettings.QuitWhenDone) == true);
     }
 
     private static string Cut(string text, int length) => text.Length <= length ? text : text[..(length - 1)].TrimEnd() + "…";
@@ -138,6 +145,11 @@ public sealed class TrayStatus(
         if (backups is { State: BackupRunState.Running })
         {
             return (TrayBadge.Working, localizer["Tray_BackingUp"]);
+        }
+
+        if (remaining?.DescribeOther(localizer) is { } other)
+        {
+            return (TrayBadge.Working, other);
         }
 
         if (pause.IsPaused)

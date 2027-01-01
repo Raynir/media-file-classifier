@@ -45,7 +45,18 @@ public static class KnownSettings
         "general.closeWindow", SettingScope.App, SettingCategories.General, "Setting_CloseWindow", CloseWindowBehavior.Ask)
     {
         HelpKey = "Setting_CloseWindow_Help",
-        Order = 110,
+        Order = 111,
+    };
+
+    /// <summary>
+    /// Whether the app quits by itself once nothing is left to do while its window is hidden (E05-S07-T03). It only
+    /// applies with the values of <see cref="CloseWindow"/> that hide the window for work that remains.
+    /// </summary>
+    public static readonly BooleanSetting QuitWhenDone = new(
+        "general.quitWhenDone", SettingScope.App, SettingCategories.General, "Setting_QuitWhenDone", defaultValue: false)
+    {
+        HelpKey = "Setting_QuitWhenDone_Help",
+        Order = 112,
     };
 
     /// <summary>

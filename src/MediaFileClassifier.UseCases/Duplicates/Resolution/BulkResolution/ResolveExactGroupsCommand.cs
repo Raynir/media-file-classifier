@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Duplicates;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolveDuplicateGroup;
+using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -43,7 +44,8 @@ public sealed record ResolveExactGroupsResult(
 /// </summary>
 /// <param name="sender">Resolves each group.</param>
 /// <param name="logger">Logs the totals.</param>
-public sealed class ResolveExactGroupsCommandHandler(ISender sender, ILogger<ResolveExactGroupsCommandHandler> logger)
+/// <param name="work">Keeps the hidden app from quitting by itself meanwhile.</param>
+public sealed class ResolveExactGroupsCommandHandler(ISender sender, ILogger<ResolveExactGroupsCommandHandler> logger, LibraryWorkRegistry? work = null)
     : IRequestHandler<ResolveExactGroupsCommand, ResolveExactGroupsResult>
 {
     /// <summary>
@@ -57,6 +59,7 @@ public sealed class ResolveExactGroupsCommandHandler(ISender sender, ILogger<Res
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Options);
 
+        using var running = work?.Hold();
         List<Id<DuplicateResolution>> resolved = [];
         List<DuplicateResolutionMember> members = [];
         var skipped = 0;

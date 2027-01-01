@@ -23,6 +23,13 @@ internal sealed class NoTrayIcon : ITrayIcon
     }
 
     /// <inheritdoc />
+    public event EventHandler? QuitWhenDoneRequested
+    {
+        add { }
+        remove { }
+    }
+
+    /// <inheritdoc />
     public event EventHandler? QuitRequested
     {
         add { }

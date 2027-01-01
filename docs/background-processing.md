@@ -80,6 +80,7 @@ Whoever opens and closes libraries (E02) calls the `IJobSystem`:
 - **After opening:** `StartAsync(library)`. Work items left `Running` by a crash or by quitting go back to `Queued`, and their jobs too. Processing then resumes at once, or waits for `Resume()` when `AppSettings.Processing.ResumeOnOpen` is `Ask`.
 - **Before closing:** `StopAsync()`. No new work starts, running work gets 2 seconds to finish, and the rest is cancelled and put back in the queue. Nothing is written to the library after it returns.
 - **Closing (D1339, D1340, D1342):** `QuitGuard` handles the main window's closing, and `CloseDecision` says what it does from the reason, the setting "When I close the window" and the running work: quit, ask, or hide to the system tray (`WindowTray`). Only the window's own closing hides by itself. Before it quits, it stops the jobs. **Library › Exit** closes the window the same way.
+- **When the work is done while hidden (MFC-612):** `HiddenWork` looks once a second, and every 5 seconds while work is left. `RemainingWork` counts more than closing does: also downloads, maintenance, bulk actions, duplicate resolution, sidecar writing and an update restart that waits for the work. After 30 seconds without work, and not while everything is paused, Windows says "All work is done" (only for the work that remained when the window was hidden, then for new results), and with `general.quitWhenDone` the app quits as from the icon's menu. Work that can't be counted, such as after a lost drive, keeps the app running.
 
 ## Progress (E05-S02)
 

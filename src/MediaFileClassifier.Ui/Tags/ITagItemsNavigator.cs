@@ -1,14 +1,13 @@
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Search.Filters;
+using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Tags;
 using MediaFileClassifier.UseCases.Browsing;
-using MediaFileClassifier.UseCases.Browsing.LibraryItems;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.Query;
-using MediaFileClassifier.UseCases.Search.SearchResults;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace MediaFileClassifier.Ui.Tags;
@@ -48,23 +47,7 @@ public sealed class TagItemsNavigator(IServiceProvider services) : ITagItemsNavi
     }
 
     /// <inheritdoc />
-    public void ShowItems(TagName tag)
-    {
-        services.GetRequiredService<BrowserPages>().ShowBrowser();
-        services.GetService<NavigationPanelViewModel>()?.HighlightEntry(LibraryNavigation.SectionKey, LibraryNavigation.AllMediaKey);
-        if (services.GetService<LibraryItemsSource>() is { } browse)
-        {
-            browse.Scope = BrowseScope.All;
-        }
-
-        if (services.GetService<SearchResultSource>() is not { } source)
-        {
-            return;
-        }
-
-        source.SetText(string.Empty);
-        source.SetReferenceImage(null);
-        source.ClearSimilar();
-        source.SetFilters(FilterState.Empty.Set(QueryFilterIds.Tags, new IncludeExcludeValue([tag.Value], null, true)));
-    }
+    public void ShowItems(TagName tag) => services.GetRequiredService<BrowserNavigator>().Open(
+        BrowseScope.All,
+        FilterState.Empty.Set(QueryFilterIds.Tags, new IncludeExcludeValue([tag.Value], null, true)));
 }

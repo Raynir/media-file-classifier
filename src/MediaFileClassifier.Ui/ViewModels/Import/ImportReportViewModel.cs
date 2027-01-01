@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MediaFileClassifier.Infrastructure.Abstractions.LibraryPackages;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.UseCases.LibraryPackages.ResolveImport;
 using Microsoft.Extensions.Logging;
@@ -29,7 +30,7 @@ public enum ImportReportTab
 /// <summary>
 /// The Report page of the last metadata import (E07-S09 sections 5 to 7), in the place of the item view.
 /// </summary>
-public sealed partial class ImportReportViewModel : ViewModelBase
+public sealed partial class ImportReportViewModel : ViewModelBase, IBrowserPage
 {
     private readonly ImportReportContext context;
     private IPackageImportReportStore? shownStore;
@@ -204,6 +205,9 @@ public sealed partial class ImportReportViewModel : ViewModelBase
         Watch(context.Session.Current?.ImportReport);
         await RefreshAsync();
     }
+
+    /// <inheritdoc />
+    public bool HasNavigationEntry => false;
 
     /// <summary>Stops watching and drops the rows, when the page is left.</summary>
     public void Deactivate()

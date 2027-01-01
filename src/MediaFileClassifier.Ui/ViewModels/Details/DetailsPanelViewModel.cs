@@ -19,6 +19,7 @@ using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Playback;
 using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels.Browser;
@@ -53,6 +54,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
 
     private readonly SelectionModel selection;
     private readonly IResultAnnotations? annotations;
+    private readonly VideoPlayerLauncher? player;
     private readonly IMediaResultSource? resultSource;
     private Id<MediaItem>? matchOpenedFor;
     private bool cardRefreshPending;
@@ -113,6 +115,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
     /// <see langword="null"/> for no match bar.</param>
     /// <param name="history">The History tab (E07-S07), or <see langword="null"/> for none.</param>
     /// <param name="settings">Remembers whether the "My fields" section is open.</param>
+    /// <param name="player">"Open in player" (E14-S10), or <see langword="null"/>.</param>
+    /// <param name="settingsStore">Says when the chosen player changes, or <see langword="null"/>.</param>
     /// <param name="transcript">The Transcript tab of videos (E06-S09-T06), or <see langword="null"/> for none.</param>
     public DetailsPanelViewModel(
         SelectionModel selection,
@@ -137,8 +141,17 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
         TranscriptTabViewModel? transcript = null,
         PairedFilesViewModel? pairedFiles = null,
         HistoryTabViewModel? history = null,
-        ISettingsService? settings = null)
+        ISettingsService? settings = null,
+        VideoPlayerLauncher? player = null,
+        ISettingsStore? settingsStore = null)
     {
+        this.player = player;
+        if (settingsStore is not null)
+        {
+            settingsStore.Changed += OnPlayerSettingChanged;
+        }
+
+        localizer.Changed += (_, _) => RefreshPlayerButtons();
         History = history;
         PairedFiles = pairedFiles;
         Transcript = transcript;
@@ -178,6 +191,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
         {
             strip.Chosen += OnKeyframeChosen;
             strip.OpenPlayer = OpenInPlayer;
+            strip.OpenExternal = OpenStripInExternalPlayerAsync;
+            strip.MomentToOpen = () => Item is { MediaType: MediaType.Video } ? CurrentMoment : null;
         }
 
         WhyCard = new WhyItMatchedCardViewModel(localizer)
@@ -817,6 +832,11 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
         {
             MatchBar.CanSeek = Video is { IsReady: true };
         }
+
+        if (e.PropertyName is nameof(VideoPlayerViewModel.State) or nameof(VideoPlayerViewModel.Position))
+        {
+            OnPropertyChanged(nameof(PlayerButtonName));
+        }
     }
 
     // D026: a video that can't play in the app, or an animation too large to, shows its frame and the strip, and the
@@ -858,6 +878,8 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
         {
             Strip.HasMatchBar = MatchBar.IsVisible && MatchBar.Action == MatchBarAction.OpenInPlayer;
         }
+
+        RefreshPlayerButtons();
     }
 
     // Back to start and Go to match seek paused (D886): the user starts playback.
@@ -917,6 +939,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
         MatchBar.Show(match?.BestMoment, item.MediaType == MediaType.AnimatedImage);
         Video?.ShowMatch(Video is { IsActive: true, FailureText: null } ? match?.BestMoment?.Time : null);
         Strip?.ShowBest(match?.KeyframeMoment?.Time);
+        OnPropertyChanged(nameof(PlayerButtonName));
         ShowTranscriptMatch(match);
         if (match?.BestMoment is null)
         {
@@ -972,6 +995,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
 
     private void OnKeyframeChosen(object? sender, TimeSpan time)
     {
+        OnPropertyChanged(nameof(PlayerButtonName));
         if (Animation is { } animation)
         {
             animation.JumpTo(time);
@@ -1138,6 +1162,7 @@ public sealed partial class DetailsPanelViewModel : ViewModelBase, IDisposable
 
         IsPinned = false;
         IsBulk = count > 1;
+        OnPropertyChanged(nameof(ShowsPlayerBarButton));
         if (IsBulk)
         {
             _ = BulkEditor.LoadAsync(selectedIds);

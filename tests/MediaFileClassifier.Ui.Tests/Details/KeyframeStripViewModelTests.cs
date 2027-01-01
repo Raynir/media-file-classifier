@@ -262,6 +262,7 @@ public sealed class KeyframeStripViewModelTests
         Pump.Until(() => strip.Keyframes[0].TimeText == "00:20");
 
         Assert.Null(strip.Moment);
+        Assert.Null(strip.ChosenMoment);
         Assert.All(strip.Keyframes, keyframe => Assert.False(keyframe.IsSelected));
     });
 
@@ -322,6 +323,21 @@ public sealed class KeyframeStripViewModelTests
     });
 
     private static KeyframeMarker Marker(int index, int seconds) => new(Id<Keyframe>.New(), index, TimeSpan.FromSeconds(seconds));
+
+    [Fact]
+    public Task ShowBest_DroppingTheBestMatch_DropsTheChosenMomentToo() => TestApp.RunAsync(() =>
+    {
+        keyframes.Result = [Marker(0, 10), Marker(1, 157)];
+        using var strip = Create();
+        strip.Show(Item(MediaType.Video, "a.mp4"), TimeSpan.FromSeconds(157));
+        Pump.Until(() => strip.HasKeyframes);
+        strip.ChooseCommand.Execute(strip.Keyframes[1]);
+
+        strip.ShowBest(null);
+
+        Assert.Null(strip.Moment);
+        Assert.Null(strip.ChosenMoment);
+    });
 
     private static ItemDetails Item(MediaType type, string fileName)
     {

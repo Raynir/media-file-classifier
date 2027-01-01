@@ -18,12 +18,18 @@ public static class TextInputRules
     /// <summary>
     /// Checks whether a text field keeps the keys, so no shortcut runs: every key without Ctrl or Alt
     /// (typing, Shift+key, Enter, arrows, Delete, Esc) except function keys, and the Ctrl and Ctrl+Shift
-    /// editing chords. Esc reaches shortcuts only if the text field doesn't handle it.
+    /// editing chords, and Ctrl+Alt+letter, which is AltGr+letter and types a character on some keyboards. Esc reaches
+    /// shortcuts only if the text field doesn't handle it.
     /// </summary>
     /// <param name="chord">The keys pressed.</param>
     /// <returns>Whether the text field keeps them.</returns>
     public static bool IsReservedForText(KeyChord chord)
     {
+        if ((chord.Modifiers & ~KeyModifiers.Shift) == (KeyModifiers.Control | KeyModifiers.Alt))
+        {
+            return chord.Key is >= PhysicalKey.A and <= PhysicalKey.Z;
+        }
+
         if ((chord.Modifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) != 0)
         {
             return false;

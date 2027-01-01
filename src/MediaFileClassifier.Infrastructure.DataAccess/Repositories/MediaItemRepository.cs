@@ -481,9 +481,9 @@ internal sealed partial class MediaItemRepository(LibraryConnectionFactory conne
                 {
                     var rows = await db.MediaItems
                         .Where(item => batch.Contains(item.Id))
-                        .Select(item => new { item.Id, item.FolderId, item.Path, item.Status })
+                        .Select(item => new { item.Id, item.FolderId, item.Path, item.Status, item.MediaType })
                         .ToListAsync(token).ConfigureAwait(false);
-                    paths.AddRange(rows.Select(row => new MediaItemPath(row.Id, row.FolderId, row.Path, row.Status)));
+                    paths.AddRange(rows.Select(row => new MediaItemPath(row.Id, row.FolderId, row.Path, row.Status) { MediaType = row.MediaType }));
                 }
 
                 return paths;

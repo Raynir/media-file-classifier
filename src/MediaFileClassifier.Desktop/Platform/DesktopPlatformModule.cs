@@ -5,6 +5,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Images;
 using MediaFileClassifier.Infrastructure.Abstractions.NativeDependencies;
 using MediaFileClassifier.Infrastructure.Abstractions.Notifications;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
+using MediaFileClassifier.Infrastructure.Abstractions.Playback;
 using MediaFileClassifier.Infrastructure.Abstractions.Watching;
 using MediaFileClassifier.Infrastructure.Files;
 using MediaFileClassifier.Ui.Platform;
@@ -28,6 +29,7 @@ internal static class DesktopPlatformModule
     {
         services.TryAddSingleton<IPlatformServices, WindowsPlatformServices>();
         services.TryAddSingleton<IFileDialogs, WindowsFileDialogs>();
+        services.TryAddSingleton<IExternalPlayers, WindowsExternalPlayers>();
         services.TryAddSingleton<IMediaFileSource, FileSystemMediaFileSource>();
         services.TryAddSingleton<WindowsEjectNotifications>();
         services.TryAddSingleton<IEjectNotifications>(provider => provider.GetRequiredService<WindowsEjectNotifications>());

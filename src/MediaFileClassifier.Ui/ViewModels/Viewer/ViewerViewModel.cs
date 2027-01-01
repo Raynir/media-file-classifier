@@ -13,6 +13,7 @@ using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Details;
 using MediaFileClassifier.Ui.Editing;
 using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.Playback;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Viewer;
 using MediaFileClassifier.Ui.ViewModels.Details;
@@ -63,6 +64,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     private readonly UnsavedChangesGuard? guard;
     private readonly IResultAnnotations? annotations;
     private readonly IEjectNotifications? ejects;
+    private readonly VideoPlayerLauncher? player;
     private readonly IPlatformServices? platform;
     private readonly IAnimationSettings? animations;
     private readonly SelectionModel? selection;
@@ -102,6 +104,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// <param name="reveal">Focuses an item in the browser on leaving; the flag keeps the selection.</param>
     /// <param name="platform">Opens a file in its default app.</param>
     /// <param name="animations">Windows' animation setting; without one animations count as on.</param>
+    /// <param name="player">"Open in player" (E14-S10), or <see langword="null"/>.</param>
     public ViewerViewModel(
         ISender sender,
         PreviewLoader previews,
@@ -120,8 +123,10 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
         Func<IMediaResultSource>? results = null,
         Func<Id<MediaItem>, bool, Task>? reveal = null,
         IPlatformServices? platform = null,
-        IAnimationSettings? animations = null)
+        IAnimationSettings? animations = null,
+        VideoPlayerLauncher? player = null)
     {
+        this.player = player;
         this.platform = platform;
         this.animations = animations;
         this.selection = selection;
@@ -169,6 +174,7 @@ public sealed partial class ViewerViewModel : ViewModelBase, IDisposable
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PictureName), nameof(PictureHelp), nameof(FileName), nameof(ShowsFileName), nameof(CanZoom))]
+    [NotifyPropertyChangedFor(nameof(CanOpenInPlayer), nameof(PlayerMenuText))]
     public partial ItemDetails? Item { get; private set; }
 
     /// <summary>

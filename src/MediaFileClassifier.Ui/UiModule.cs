@@ -173,7 +173,8 @@ public static class UiModule
             .Register<LibraryFoldersSectionViewModel, LibraryEmbeddedSectionView>()
             .Register<LibraryExcludedItemsSectionViewModel, LibraryEmbeddedSectionView>()
             .Register<PowerScheduleSettingsViewModel, PowerScheduleSettingsView>()
-            .Register<MaxVideoFramesSettingViewModel, MaxVideoFramesSettingView>());
+            .Register<MaxVideoFramesSettingViewModel, MaxVideoFramesSettingView>()
+            .Register<VideoPlayerSettingViewModel, VideoPlayerSettingView>());
         services.AddSingleton(Localizer.Current);
         services.AddSingleton<ThemeService>();
         services.AddSetting(ThemeService.ThemeSetting);
@@ -224,6 +225,10 @@ public static class UiModule
         // Settings window (E17-S01).
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SettingsWindowPresenter>();
+
+        // "Open in player" (E14-S10); the settings window is made only when its message's button is pressed.
+        services.TryAddSingleton(provider => new Lazy<SettingsWindowPresenter>(provider.GetRequiredService<SettingsWindowPresenter>));
+        services.TryAddSingleton<Playback.VideoPlayerLauncher>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, SettingsCommands>());
 
         // Power and schedule (E05-S06): the settings draw themselves as one group after the jobs at once.
@@ -265,6 +270,15 @@ public static class UiModule
                 Order = KeyframeSettings.MaxVideoFrames.Order,
                 Settings = [KeyframeSettings.MaxVideoFrames],
             };
+        });
+
+        // The video player (E14-S10): a list, a program and arguments, so it is drawn by hand.
+        services.AddSingleton<VideoPlayerSettingViewModel>();
+        services.AddSingleton(provider => new CustomSettingsSection(
+            SettingCategories.General, "Setting_VideoPlayer", provider.GetRequiredService<VideoPlayerSettingViewModel>)
+        {
+            Order = KnownSettings.VideoPlayer.Order,
+            Settings = [KnownSettings.VideoPlayer, KnownSettings.VideoPlayerPath, KnownSettings.VideoPlayerName, KnownSettings.VideoPlayerArguments],
         });
 
         // App data (MFC-865, D832): the last section of General, after every generated setting.
@@ -748,7 +762,8 @@ public static class UiModule
                 provider.GetService<IMediaResultSource>() is null ? null : provider.GetRequiredService<IMediaResultSource>,
                 (id, keepSelection) => provider.GetRequiredService<Func<ThumbnailGridViewModel>>()().RevealAsync(id, keepSelection),
                 provider.GetService<IPlatformServices>(),
-                provider.GetService<IAnimationSettings>());
+                provider.GetService<IAnimationSettings>(),
+                provider.GetService<Playback.VideoPlayerLauncher>());
         });
     }
 

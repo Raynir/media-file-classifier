@@ -148,6 +148,8 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
                 .Select(group => new ItemStatisticsCount(group.Key.MediaType, group.Key.Status, group.Count(), group.Sum(item => item.SizeBytes))),
         ]);
 
+    public Action? BeforeCountByDate { get; set; }
+
     // The file dates as they are, without a time zone.
     public Task<(DateTime First, DateTime Last)?> GetDateSpanAsync(DateTime before, CancellationToken cancellationToken = default)
     {
@@ -157,6 +159,7 @@ internal sealed class FakeMediaItemRepository : IMediaItemRepository
 
     public Task<IReadOnlyList<int>> CountByDateAsync(IReadOnlyList<DateTime> bounds, CancellationToken cancellationToken = default)
     {
+        BeforeCountByDate?.Invoke();
         var counts = new int[bounds.Count + 1];
         foreach (var item in Items)
         {

@@ -120,6 +120,20 @@ public sealed class ItemsByDateTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ADateBeforeEveryInstant_CountsInEarlier()
+    {
+        // The start of year 1 in UTC+3 is three hours before it in UTC.
+        await AddAsync(DateTime.MinValue, TimeSpan.FromHours(3), LibraryTestBed.Start);
+        await AddAsync(new DateTime(2026, 5, 5), null, LibraryTestBed.Start);
+
+        var result = await RunAsync();
+
+        Assert.Equal(30, result.Bars.Count);
+        Assert.Equal(new ItemsByDateBar(null, new DateTime(1998, 1, 1), 1), result.Bars[0]);
+        await AssertMatchesTheFilterAsync(result);
+    }
+
+    [Fact]
     public async Task ExcludedItems_DontCount_AndMissingOnesDo()
     {
         await AddAsync(new DateTime(1990, 5, 5), null, LibraryTestBed.Start, status: MediaItemStatus.Excluded);

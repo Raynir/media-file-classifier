@@ -41,10 +41,10 @@ public sealed class GetItemsByDateQueryHandler(ILibrarySession session, TimeProv
 
         var nextYear = new DateTime(clock.GetLocalNow().Year + 1, 1, 1);
         var span = await library.Items.GetDateSpanAsync(nextYear, cancellationToken).ConfigureAwait(false);
-        var (byMonth, bounds) = span is var (first, last) ? Divide(first, last) : (false, [nextYear]);
-        var counts = await library.Items.CountByDateAsync(bounds, cancellationToken).ConfigureAwait(false);
+        var (byMonth, bounds) = span is var (first, last) ? Divide(first, last) : (false, []);
 
-        // Items added since the span was read may lie outside the bounds; the next refresh has them.
+        // Items added since the span was read may lie before, between or after the bars; the next refresh has them.
+        var counts = await library.Items.CountByDateAsync([.. bounds, nextYear], cancellationToken).ConfigureAwait(false);
         var bars = new List<ItemsByDateBar>();
         if (!byMonth && bounds.Count == MaxYears && counts[0] > 0)
         {

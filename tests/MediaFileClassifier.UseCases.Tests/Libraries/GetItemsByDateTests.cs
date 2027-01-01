@@ -86,6 +86,39 @@ public sealed class GetItemsByDateTests
     [Fact]
     public async Task Handle_OnlyDatesAfterThisYear_IsOneBar() => Assert.Equal(["Later: 1"], Describe(await RunAsync("2099-01-01")));
 
+    [Fact]
+    public async Task Handle_AnItemAddedBetweenTheReads_IsNotALaterOne()
+    {
+        var session = new FakeLibrarySession();
+        var library = new FakeOpenLibrary(LibraryLayout.For(Path.GetTempPath(), "dates"), "dates");
+        library.ItemList.Items.Add(Item("2015-05-05"));
+        library.ItemList.BeforeCountByDate = () => library.ItemList.Items.Add(Item("2026-05-05"));
+        await session.SetCurrentAsync(library);
+
+        var result = await new GetItemsByDateQueryHandler(session, clock).Handle(new GetItemsByDateQuery(), Token);
+
+        Assert.Equal(["2015: 1"], Describe(result!));
+    }
+
+    [Fact]
+    public void FilterValue_HasTheDaysInTheSystemsTimeZone()
+    {
+        var (from, to) = (new DateTime(2024, 1, 1), new DateTime(2024, 7, 1));
+
+        var value = new ItemsByDateBar(from, to, 1).FilterValue;
+
+        // The filter's editor and chip read the days this way.
+        Assert.Equal((from, to), (value.From!.Value.LocalDateTime, value.To!.Value.LocalDateTime));
+        Assert.Null(new ItemsByDateBar(null, to, 1).FilterValue.From);
+        Assert.Null(new ItemsByDateBar(from, null, 1).FilterValue.To);
+    }
+
+    private static MediaItem Item(string text)
+    {
+        var date = DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
+        return MediaItem.Discover(default, RelativePath.From(text + ".jpg"), MediaType.Image, 1, date, date, 1, date);
+    }
+
     private static string[] Describe(ItemsByDate result) =>
     [
         .. result.Bars.Select(bar => $"{(bar.From is null ? "Earlier" : bar.To is null ? "Later" : bar.From.Value.Year.ToString(CultureInfo.InvariantCulture))}: {bar.Count}"),
@@ -95,12 +128,7 @@ public sealed class GetItemsByDateTests
     {
         var session = new FakeLibrarySession();
         var library = new FakeOpenLibrary(LibraryLayout.For(Path.GetTempPath(), "dates"), "dates");
-        foreach (var text in dates)
-        {
-            var date = DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
-            library.ItemList.Items.Add(MediaItem.Discover(default, RelativePath.From(text + ".jpg"), MediaType.Image, 1, date, date, 1, date));
-        }
-
+        library.ItemList.Items.AddRange(dates.Select(Item));
         await session.SetCurrentAsync(library);
         return (await new GetItemsByDateQueryHandler(session, clock).Handle(new GetItemsByDateQuery(), Token))!;
     }

@@ -22,6 +22,6 @@ public sealed record ItemsByDateBar(DateTime? From, DateTime? To, int Count)
     /// </summary>
     public DateRangeValue FilterValue => new(null, AtMidnight(From), AtMidnight(To));
 
-    // The filter reads the clock time only, so any offset will do.
-    private static DateTimeOffset? AtMidnight(DateTime? day) => day is { } value ? new DateTimeOffset(value.Ticks, TimeSpan.Zero) : null;
+    // With the system's offset, as the filter's editor and chip read the days in local time.
+    private static DateTimeOffset? AtMidnight(DateTime? day) => day is { } value ? new DateTimeOffset(DateTime.SpecifyKind(value, DateTimeKind.Local)) : null;
 }

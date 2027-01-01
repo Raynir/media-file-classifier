@@ -40,8 +40,12 @@ internal sealed partial class MediaItemRepository
             cancellationToken);
 
         static DateTime? FromClock(long? milliseconds) => milliseconds is { } value ? DateTime.UnixEpoch.AddMilliseconds(value) : null;
+
+        // A wrong date taken in the first hours of year 1 is before every instant once its offset is taken off.
         DateTime? FromInstant(long? milliseconds) =>
-            milliseconds is { } value ? DateFilter.ToClock(DateTimeOffset.FromUnixTimeMilliseconds(value), timeProvider.LocalTimeZone) : null;
+            milliseconds is { } value
+                ? DateFilter.ToClock(DateTimeOffset.FromUnixTimeMilliseconds(Math.Max(value, DateTimeOffset.MinValue.ToUnixTimeMilliseconds())), timeProvider.LocalTimeZone)
+                : null;
     }
 
     /// <inheritdoc />

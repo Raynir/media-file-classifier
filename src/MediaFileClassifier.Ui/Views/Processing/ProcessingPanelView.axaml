@@ -41,6 +41,11 @@
                        IsIndeterminate="{Binding IsIndeterminate}"
                        IsVisible="{Binding ShowsProgress}" />
           <TextBlock Classes="Secondary" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+          <TextBlock x:Name="FramesText"
+                     Classes="Secondary"
+                     Text="{Binding FramesText}"
+                     TextTrimming="CharacterEllipsis"
+                     IsVisible="{Binding FramesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <!-- A large job is confirmed here, in its row, like the folders dialog does. -->
           <DockPanel IsVisible="{Binding IsConfirmingCancel}">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" VerticalAlignment="Center">

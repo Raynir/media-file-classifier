@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -20,6 +20,8 @@ namespace MediaFileClassifier.Ui.Views.Details;
 /// </summary>
 public partial class DetailsPanelView : UserControl
 {
+    // The keyframe of each container of the virtualized strip, to release its picture when the container goes.
+    private readonly Dictionary<Control, KeyframeViewModel> keyframes = [];
     private DetailsPanelViewModel? viewModel;
     private Id<MediaItem>? shownItem;
 
@@ -38,7 +40,68 @@ public partial class DetailsPanelView : UserControl
         Preview.KeyDown += OnPreviewKeyDown;
         WhyCard.AddHandler(TappedEvent, OnWhyCardTapped);
         WhyCard.AddHandler(KeyDownEvent, OnWhyCardKeyDown);
+        KeyframeItems.ContainerPrepared += OnKeyframePrepared;
+        KeyframeItems.ContainerClearing += OnKeyframeClearing;
+        KeyframeItems.AddHandler(GotFocusEvent, OnKeyframeFocused);
+        KeyframeItems.AddHandler(KeyDownEvent, OnKeyframeKeyDown);
         ShowZoom();
+    }
+
+    private void OnKeyframePrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        if (KeyframeItems.ItemsView[e.Index] is KeyframeViewModel keyframe && KeyframeStrip.DataContext is KeyframeStripViewModel strip)
+        {
+            keyframes[e.Container] = keyframe;
+            _ = strip.ShowPictureAsync(keyframe);
+        }
+    }
+
+    private void OnKeyframeClearing(object? sender, ContainerClearingEventArgs e)
+    {
+        if (keyframes.Remove(e.Container, out var keyframe) && KeyframeStrip.DataContext is KeyframeStripViewModel strip)
+        {
+            strip.HidePicture(keyframe);
+        }
+    }
+
+    // Tab comes back to the frame that had the focus. The panel takes the frame's container here, and keeps it built
+    // while it is scrolled out of view.
+    private void OnKeyframeFocused(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.Source is Button { DataContext: KeyframeViewModel keyframe } && KeyframeItems.ContainerFromItem(keyframe) is { } container)
+        {
+            KeyboardNavigation.SetTabOnceActiveElement(KeyframeItems, container);
+        }
+    }
+
+    // The virtualized strip builds only the frames it shows, so the target is scrolled to, and so built, before it
+    // takes the focus.
+    private void OnKeyframeKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None || e.Source is not Button { DataContext: KeyframeViewModel keyframe })
+        {
+            return;
+        }
+
+        var last = KeyframeItems.ItemCount - 1;
+        var index = KeyframeItems.ItemsView.IndexOf(keyframe);
+        int? target = e.Key switch
+        {
+            Key.Left => Math.Max(0, index - 1),
+            Key.Right => Math.Min(last, index + 1),
+            Key.Home => 0,
+            Key.End => last,
+            _ => null,
+        };
+        if (target is not { } next)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        KeyframeItems.ScrollIntoView(next);
+        KeyframeItems.UpdateLayout();
+        KeyframeItems.ContainerFromIndex(next)?.GetVisualDescendants().OfType<Button>().FirstOrDefault()?.Focus(NavigationMethod.Directional);
     }
 
     /// <inheritdoc />

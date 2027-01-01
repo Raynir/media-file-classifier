@@ -1,6 +1,7 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
+using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Jobs;
@@ -39,6 +40,41 @@ public sealed class JobProgressTrackerTests
         Assert.Equal(4, progress.Pending);
         Assert.Equal(1, progress.Failed);
         Assert.False(progress.IsTotalGrowing);
+    }
+
+    [Fact]
+    public void FrameReads_ShowTheLongVideoThatStartedFirst_UntilItsReadingEnds()
+    {
+        var job = NewJob();
+        tracker.AddWork(job, Items(job, "analysis", 3));
+        var changes = 0;
+        tracker.Changed += (_, _) => changes++;
+
+        using var shortVideo = tracker.Start(job.Id);
+        shortVideo.Report(new FrameReadProgress(1, FrameReadProgress.ShownAbove));
+        var first = tracker.Start(job.Id);
+        first.Report(new FrameReadProgress(3, 200));
+        using var second = tracker.Start(job.Id);
+        second.Report(new FrameReadProgress(5, 300));
+        first.Report(new FrameReadProgress(4, 200));
+
+        Assert.Equal(new FrameReadProgress(4, 200), Assert.Single(tracker.Current.Jobs).Frames);
+        Assert.Equal(3, changes);
+
+        first.Dispose();
+        Assert.Equal(new FrameReadProgress(5, 300), Assert.Single(tracker.Current.Jobs).Frames);
+        second.Dispose();
+        Assert.Null(Assert.Single(tracker.Current.Jobs).Frames);
+    }
+
+    [Fact]
+    public void FrameReads_OfAJobThatIsNotTracked_AreIgnored()
+    {
+        using var reading = tracker.Start(NewJob().Id);
+
+        reading.Report(new FrameReadProgress(1, 500));
+
+        Assert.Empty(tracker.Current.Jobs);
     }
 
     [Fact]

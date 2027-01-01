@@ -4,6 +4,7 @@ using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Infrastructure.Abstractions.Formats;
 using MediaFileClassifier.Infrastructure.Abstractions.Frames;
+using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using MediaFileClassifier.Infrastructure.Abstractions.Metadata;
 using MediaFileClassifier.UseCases.Analysis.Keyframes;
@@ -70,6 +71,11 @@ public sealed class AnalysisInputs : IDisposable
     /// for none (D1386).
     /// </summary>
     public int? MaxFrames { get; init; }
+
+    /// <summary>
+    /// Gets what starts following the reading of the frames, for the processing page; <see langword="null"/> for none.
+    /// </summary>
+    public Func<IFrameReading>? StartReading { get; init; }
 
     /// <summary>
     /// Gets the item's content.
@@ -170,7 +176,8 @@ public sealed class AnalysisInputs : IDisposable
             return frames;
         }
 
-        frames = await keyframeSampler.SampleAndStoreAsync(library, Content, Format, Metadata, MaxFrames, cancellationToken).ConfigureAwait(false);
+        using var reading = StartReading?.Invoke();
+        frames = await keyframeSampler.SampleAndStoreAsync(library, Content, Format, Metadata, MaxFrames, reading, cancellationToken).ConfigureAwait(false);
         return frames;
     }
 

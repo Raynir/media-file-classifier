@@ -70,6 +70,12 @@ public sealed record FrameSamplingOptions
     public TimeSpan SceneDetectionTimeout { get; init; } = TimeSpan.FromSeconds(60);
 
     /// <summary>
+    /// Gets what hears how far a video's frames are read, or <see langword="null"/> for nothing. It changes nothing
+    /// about what is sampled.
+    /// </summary>
+    public IProgress<FrameReadProgress>? Progress { get; init; }
+
+    /// <summary>
     /// Gets how many positions a duration gets: one per <see cref="Interval"/>, rounded down, between
     /// <see cref="MinFrames"/> and <see cref="MaxFrames"/>.
     /// </summary>

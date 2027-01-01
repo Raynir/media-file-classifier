@@ -28,8 +28,9 @@ public sealed partial class HoverPreviewController : IDisposable
     private readonly ILogger logger;
     private readonly UiTimer rest;
 
-    // Items whose preview failed, so a damaged file is tried and logged once.
-    private readonly HashSet<(Id<MediaItem> Item, DateTimeOffset Modified)> failed = [];
+    // Items whose preview failed, logged once each; of those, the ones that can't be decoded aren't tried again.
+    private readonly HashSet<(Id<MediaItem> Item, DateTimeOffset Modified)> logged = [];
+    private readonly HashSet<(Id<MediaItem> Item, DateTimeOffset Modified)> undecodable = [];
 
     private IHoverPreviewSource? source;
     private MediaItemSummary? item;
@@ -106,7 +107,7 @@ public sealed partial class HoverPreviewController : IDisposable
         }
 
         Stop();
-        if (!IsAllowed || tile.Item is not { } shown || shown.Status == MediaItemStatus.Missing || failed.Contains((shown.Id, shown.FileModifiedAt))
+        if (!IsAllowed || tile.Item is not { } shown || shown.Status == MediaItemStatus.Missing || undecodable.Contains((shown.Id, shown.FileModifiedAt))
             || sources.FirstOrDefault(candidate => candidate.CanPreview(shown)) is not { } found)
         {
             return;
@@ -192,10 +193,18 @@ public sealed partial class HoverPreviewController : IDisposable
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // A corrupt or locked file leaves the still thumbnail.
-            if (!token.IsCancellationRequested && failed.Add((wanted.Id, wanted.FileModifiedAt)))
+            // A corrupt or locked file leaves the still thumbnail. A locked or unreachable one may open next time.
+            if (!token.IsCancellationRequested)
             {
-                LogPreviewFailed(logger, wanted.FileName, ex);
+                if (ex is InvalidDataException)
+                {
+                    undecodable.Add((wanted.Id, wanted.FileModifiedAt));
+                }
+
+                if (logged.Add((wanted.Id, wanted.FileModifiedAt)))
+                {
+                    LogPreviewFailed(logger, wanted.FileName, ex);
+                }
             }
 
             return;

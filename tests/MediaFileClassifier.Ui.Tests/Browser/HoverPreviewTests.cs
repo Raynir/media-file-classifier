@@ -245,13 +245,15 @@ public sealed class HoverPreviewTests
         Assert.Null(h.Controller.Preview);
     });
 
-    [Fact]
-    public Task AFailedLoad_LeavesTheThumbnail_AndIsNotTriedAgain() => TestApp.RunAsync(() =>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    public Task AFailedLoad_LeavesTheThumbnail_AndOnlyADamagedFileIsNotTriedAgain(bool damaged, int loads) => TestApp.RunAsync(() =>
     {
         var h = new Harness();
         h.Hover(1);
         h.Advance(500);
-        h.Previews.Loads[0].Result.SetException(new InvalidDataException("damaged"));
+        h.Previews.Loads[0].Result.SetException(damaged ? new InvalidDataException("damaged") : new IOException("locked"));
         h.Settle();
 
         h.Hover(2);
@@ -259,7 +261,7 @@ public sealed class HoverPreviewTests
         h.Advance(1000);
 
         Assert.Null(h.Controller.Preview);
-        Assert.Single(h.Previews.Loads);
+        Assert.Equal(loads, h.Previews.Loads.Count);
     });
 
     [Theory]

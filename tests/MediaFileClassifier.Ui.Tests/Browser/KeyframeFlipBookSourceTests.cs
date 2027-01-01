@@ -56,6 +56,29 @@ public sealed class KeyframeFlipBookSourceTests
     });
 
     [Fact]
+    public Task Load_WaitsAtTheLastLoadedPicture_UntilTheNextIsThere() => TestApp.RunAsync(async () =>
+    {
+        using var gate = new ManualResetEventSlim();
+        var bed = new Bed { Held = (2, gate) };
+        using var preview = await bed.Load(3);
+        Assert.NotNull(preview);
+
+        bed.Advance(KeyframeFlipBookSource.PictureTime);
+        bed.Advance(KeyframeFlipBookSource.PictureTime);
+        Assert.Equal(1, bed.Shown(preview));
+
+        gate.Set();
+        await bed.AllLoaded(3);
+        await TestWait.UntilAsync(
+            () =>
+            {
+                bed.Advance(KeyframeFlipBookSource.PictureTime);
+                return bed.Shown(preview) == 2;
+            },
+            () => "the last picture to be shown");
+    });
+
+    [Fact]
     public Task Load_MarksTheShownPicturesPart() => TestApp.RunAsync(async () =>
     {
         var bed = new Bed();
@@ -169,6 +192,9 @@ public sealed class KeyframeFlipBookSourceTests
 
         public HashSet<int> Damaged { get; } = [];
 
+        // The picture whose decoding waits for the gate.
+        public (int Index, ManualResetEventSlim Gate)? Held { get; init; }
+
         public List<string> Warnings { get; } = [];
 
         public IReadOnlyList<int> Asked
@@ -233,6 +259,11 @@ public sealed class KeyframeFlipBookSourceTests
         private Bitmap? Decode(string path)
         {
             var index = int.Parse(path[(path.LastIndexOf('-') + 1)..], System.Globalization.CultureInfo.InvariantCulture);
+            if (Held is { } held && held.Index == index)
+            {
+                held.Gate.Wait(TimeSpan.FromSeconds(30));
+            }
+
             if (Damaged.Contains(index))
             {
                 return null;

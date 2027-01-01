@@ -132,6 +132,7 @@ public sealed partial class KeyframeFlipBookSource : IHoverPreviewSource
         private readonly Image image = new() { Stretch = Stretch.Uniform };
         private readonly Grid line = new() { Height = 2, VerticalAlignment = VerticalAlignment.Bottom };
         private int next;
+        private int tried;
         private int shown;
         private bool isDisposed;
 
@@ -179,6 +180,7 @@ public sealed partial class KeyframeFlipBookSource : IHoverPreviewSource
                 return false;
             }
 
+            tried++;
             if (lease is not null)
             {
                 loaded.Add(lease);
@@ -243,7 +245,7 @@ public sealed partial class KeyframeFlipBookSource : IHoverPreviewSource
             {
                 Show(shown + 1);
             }
-            else if (next >= indexes.Count)
+            else if (tried == indexes.Count)
             {
                 Show(0);
             }

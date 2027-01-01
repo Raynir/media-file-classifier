@@ -1,5 +1,6 @@
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
+using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 
 namespace MediaFileClassifier.Infrastructure.Abstractions.Jobs;
 
@@ -49,4 +50,10 @@ public sealed record JobProgress(
     /// aren't failures yet, so they're shown as retrying, not as errors.
     /// </summary>
     public int Retrying { get; init; }
+
+    /// <summary>
+    /// Gets how far the job is through a long video's frames, or <see langword="null"/> when it isn't reading one with
+    /// more than <see cref="FrameReadProgress.ShownAbove"/>. With several, the one that started first.
+    /// </summary>
+    public FrameReadProgress? Frames { get; init; }
 }

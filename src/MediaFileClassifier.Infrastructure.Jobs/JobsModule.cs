@@ -35,6 +35,7 @@ public static class JobsModule
         services.TryAddSingleton(provider => new ProcessingSettings(provider.GetRequiredService<IHardwareInfo>().DefaultParallelism));
         services.TryAddSingleton<JobProgressTracker>();
         services.TryAddSingleton<IJobProgress>(provider => provider.GetRequiredService<JobProgressTracker>());
+        services.TryAddSingleton<IFrameReadTracker>(provider => provider.GetRequiredService<JobProgressTracker>());
         services.TryAddSingleton<IErrorClassifier, ErrorClassifier>();
         services.TryAddSingleton(RetryPolicy.Default);
         services.TryAddSingleton(JobRetention.Default);

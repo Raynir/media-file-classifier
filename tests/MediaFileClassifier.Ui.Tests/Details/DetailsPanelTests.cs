@@ -1,3 +1,5 @@
+﻿using MediaFileClassifier.Infrastructure.Abstractions.Frames;
+using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -1260,6 +1262,86 @@ public sealed class DetailsPanelTests : IDisposable
         Assert.StartsWith("Showing ", history.Showing);
     }
 
+    [Fact]
+    public Task KeyframeStrip_WithAThousandKeyframes_BuildsAndLoadsOnlyWhatShows() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withStrip: true) { Type = MediaType.Video, KeyframeCount = 1000 };
+        var view = new DetailsPanelView { DataContext = bed.Panel };
+        var window = new Window { Width = 400, Height = 800, Content = view };
+        window.Show();
+        bed.Settle();
+        bed.Select(0, SelectionGesture.Replace);
+        var strip = bed.Strip!;
+        Pump.Until(() => strip.HasKeyframes && strip.Keyframes[0].Picture is not null);
+
+        List<KeyframeViewModel> Built() => [.. view.GetVisualDescendants().OfType<Button>()
+            .Where(button => button.Classes.Contains("KeyframeButton") && button.IsEffectivelyVisible)
+            .Select(button => (KeyframeViewModel)button.DataContext!)];
+
+        Assert.InRange(Built().Count, 1, 20);
+        Assert.Null(strip.Keyframes[500].Picture);
+        Assert.InRange(strip.Keyframes.Count(keyframe => keyframe.Picture is not null), 1, 20);
+
+        var scroller = view.FindControl<ItemsControl>("KeyframeItems")!.FindAncestorOfType<ScrollViewer>()!;
+        scroller.Offset = new Vector(scroller.Extent.Width, 0);
+        Dispatcher.UIThread.RunJobs();
+        Pump.Until(() => strip.Keyframes[999].Picture is not null);
+
+        Assert.Contains(strip.Keyframes[999], Built());
+        Assert.Null(strip.Keyframes[0].Picture);
+        Assert.InRange(strip.Keyframes.Count(keyframe => keyframe.Picture is not null), 1, 20);
+        window.Close();
+    });
+
+    [Fact]
+    public Task KeyframeStrip_Keys_OneTabStop_AndArrowsReachEveryFrame() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 1, withStrip: true) { Type = MediaType.Video, KeyframeCount = 100 };
+        var view = new DetailsPanelView { DataContext = bed.Panel };
+        var window = new Window { Width = 400, Height = 800, Content = view };
+        window.Show();
+        bed.Settle();
+        bed.Select(0, SelectionGesture.Replace);
+        Pump.Until(() => bed.Strip!.HasKeyframes);
+        Dispatcher.UIThread.RunJobs();
+        view.GetVisualDescendants().OfType<Button>().First(button => button.Classes.Contains("KeyframeButton")).Focus(NavigationMethod.Tab);
+
+        void Press(Key key, PhysicalKey physical, RawInputModifiers modifiers = RawInputModifiers.None)
+        {
+            window.KeyPress(key, modifiers, physical, null);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        int? Focused() => (window.FocusManager!.GetFocusedElement() as Button)?.DataContext is KeyframeViewModel keyframe ? keyframe.Index : null;
+
+        for (var index = 1; index <= 30; index++)
+        {
+            Press(Key.Right, PhysicalKey.ArrowRight);
+            Assert.Equal(index, Focused());
+        }
+
+        for (var index = 29; index >= 5; index--)
+        {
+            Press(Key.Left, PhysicalKey.ArrowLeft);
+            Assert.Equal(index, Focused());
+        }
+
+        Press(Key.End, PhysicalKey.End);
+        Assert.Equal(99, Focused());
+        Press(Key.Right, PhysicalKey.ArrowRight);
+        Assert.Equal(99, Focused());
+        Press(Key.Home, PhysicalKey.Home);
+        Assert.Equal(0, Focused());
+        Press(Key.Right, PhysicalKey.ArrowRight);
+
+        // One Tab leaves the strip, and Shift+Tab comes back to the same frame.
+        Press(Key.Tab, PhysicalKey.Tab);
+        Assert.Null(Focused());
+        Press(Key.Tab, PhysicalKey.Tab, RawInputModifiers.Shift);
+        Assert.Equal(1, Focused());
+        window.Close();
+    });
+
     /// <summary>
     /// A selection over fake results, with the panel and fakes for the details, files and thumbnails.
     /// </summary>
@@ -1287,7 +1369,9 @@ public sealed class DetailsPanelTests : IDisposable
 
             var loader = new ThumbnailLoader(new FakeBrowserSession(), thumbnails, new ThumbnailBitmapCache());
             Registry = new CommandRegistry([new MetadataEditorCommands(Selection, () => Panel!)], Localizer.Current, new FakeCapabilityGate());
-            Strip = withStrip ? new KeyframeStripViewModel(this, null, null, Localizer.Current) : null;
+            var picture = test.WriteImage("keyframe.png", 192, 108);
+            var pictures = new KeyframePictureLoader(new FakeBrowserSession(), new OnePictureKeyframes(picture), new ThumbnailBitmapCache());
+            Strip = withStrip ? new KeyframeStripViewModel(this, pictures, null, Localizer.Current) : null;
             Video = withVideo ? new VideoPlayerViewModel(Players, null, null, Layout, Localizer.Current) : null;
             Panel = new DetailsPanelViewModel(
                 Selection, this, Regions, Layout, new PreviewLoader(loader, new FakeFiles(), Decoder), Registry, Localizer.Current, () => throw new NotSupportedException(), guard: Guard, undoStore: Undo, video: Video, strip: Strip, folderStatus: FolderStatus, ejects: Ejects, runComparison: runComparison, results: Source, transcript: withTranscript ? new TranscriptTabViewModel(this, Localizer.Current) : null, history: history);
@@ -1323,6 +1407,8 @@ public sealed class DetailsPanelTests : IDisposable
         public bool HasPreviousRun { get; set; }
 
         public KeyframeStripViewModel? Strip { get; }
+
+        public int? KeyframeCount { get; set; }
 
         public FolderStatusChanges FolderStatus { get; } = new();
 
@@ -1387,7 +1473,10 @@ public sealed class DetailsPanelTests : IDisposable
 
             if (request is GetItemKeyframesQuery)
             {
-                return Task.FromResult((TResponse)(object)(IReadOnlyList<KeyframeMarker>)[new KeyframeMarker(Id<Keyframe>.New(), 0, TimeSpan.FromSeconds(157))]);
+                IReadOnlyList<KeyframeMarker> markers = KeyframeCount is null
+                    ? [new KeyframeMarker(Id<Keyframe>.New(), 0, TimeSpan.FromSeconds(157))]
+                    : [.. Enumerable.Range(0, KeyframeCount.Value).Select(index => new KeyframeMarker(Id<Keyframe>.New(), index, TimeSpan.FromSeconds(5 * index)))];
+                return Task.FromResult((TResponse)(object)markers);
             }
 
             if (request is EditMetadataCommand edit)
@@ -1468,5 +1557,12 @@ public sealed class DetailsPanelTests : IDisposable
         public Task<bool> IsAvailableAsync(FolderHandle folder, CancellationToken cancellationToken = default) => throw new NotSupportedException();
 
         public string? GetPathInside(FolderHandle folder, FolderHandle parent) => throw new NotSupportedException();
+    }
+
+    private sealed class OnePictureKeyframes(string path) : IKeyframeThumbnails
+    {
+        public Task StoreAsync(LibraryLayout library, Id<MediaItem> itemId, IReadOnlyList<SampledFrame> frames, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public string? Find(LibraryLayout library, Id<MediaItem> itemId, int index) => path;
     }
 }

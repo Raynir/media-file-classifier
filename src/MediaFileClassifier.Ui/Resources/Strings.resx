@@ -1372,6 +1372,9 @@
     <value>{0}: {1} of {2}+ so far</value>
     <comment>Like Progress_Count, while the job is still finding more work, so the total grows.</comment>
   </data>
+  <data name="Progress_ReadingFrames" xml:space="preserve">
+    <value>Reading frames: {0} of {1}</value>
+  </data>
   <data name="Progress_Working" xml:space="preserve">
     <value>{0}…</value>
     <comment>Processing indicator while the job works on its whole target, e.g. finding files. {0} is a stage name or job description.</comment>

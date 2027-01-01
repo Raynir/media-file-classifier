@@ -22,6 +22,12 @@ public sealed class VideoTimeline : Control
     /// </summary>
     public const double MarkerHitRadius = 6;
 
+    /// <summary>
+    /// Keyframe markers closer than this to the last one drawn, in pixels, aren't drawn: a long video has more than a
+    /// thousand (MFC-1246).
+    /// </summary>
+    public const double MarkerSpacing = 6;
+
     private const double TrackHeight = 4;
     private const double ThumbRadius = 6;
     private const double DragThreshold = 3;
@@ -199,7 +205,40 @@ public sealed class VideoTimeline : Control
     }
 
     /// <summary>
-    /// Gets the marker nearest to a point on the track, within <see cref="MarkerHitRadius"/>.
+    /// Gets the markers to draw at the current width, in time order: keyframes closer than <see cref="MarkerSpacing"/>
+    /// are drawn as one, and a match is always drawn. Seeking still reaches every marker.
+    /// </summary>
+    /// <returns>The markers.</returns>
+    public IReadOnlyList<TimelineMarker> DrawnMarkers()
+    {
+        if (Markers is not { Count: > 0 } markers || Duration <= TimeSpan.Zero)
+        {
+            return [];
+        }
+
+        var drawn = new List<TimelineMarker>();
+        var next = double.NegativeInfinity;
+        foreach (var marker in markers.OrderBy(marker => marker.Time))
+        {
+            var x = XOf(marker.Time);
+            if (marker.Kind == TimelineMarkerKind.Match)
+            {
+                drawn.Add(marker);
+            }
+            else if (x >= next - 0.001)
+            {
+                drawn.Add(marker);
+                next = x + MarkerSpacing;
+            }
+        }
+
+        // Matches last, so no bar is drawn over a diamond.
+        return [.. drawn.OrderBy(marker => marker.Kind == TimelineMarkerKind.Match)];
+    }
+
+    /// <summary>
+    /// Gets the marker nearest to a point on the track, within <see cref="MarkerHitRadius"/>; a match within it wins,
+    /// as its diamond covers the keyframes around it.
     /// </summary>
     /// <param name="x">The x coordinate.</param>
     /// <returns>The marker, or <see langword="null"/>.</returns>
@@ -210,8 +249,11 @@ public sealed class VideoTimeline : Control
             return null;
         }
 
-        var nearest = markers.MinBy(marker => Math.Abs(XOf(marker.Time) - x))!;
-        return Math.Abs(XOf(nearest.Time) - x) <= MarkerHitRadius ? nearest : null;
+        return markers
+            .Where(marker => Math.Abs(XOf(marker.Time) - x) <= MarkerHitRadius)
+            .OrderByDescending(marker => marker.Kind == TimelineMarkerKind.Match)
+            .ThenBy(marker => Math.Abs(XOf(marker.Time) - x))
+            .FirstOrDefault();
     }
 
     /// <summary>
@@ -238,7 +280,8 @@ public sealed class VideoTimeline : Control
 
     private void RenderMarkers(DrawingContext context, double middle)
     {
-        if (Markers is not { Count: > 0 } markers)
+        var markers = DrawnMarkers();
+        if (markers.Count == 0)
         {
             return;
         }

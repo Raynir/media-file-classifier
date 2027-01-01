@@ -19,6 +19,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Changed
 
+- The keyframe strip and the video timeline stay usable with a thousand keyframes: the strip builds and loads only the frames on screen and is one Tab stop (arrow keys, Home and End move), and timeline markers closer than 6 px are drawn as one. The processing page shows how far a long video's frames are read (MFC-1246).
 - A click on empty space in the browser deselects when the button is released, not when it is pressed (MFC-212).
 - Rows of the browser's list touch, without the gap between them (MFC-212).
 - Analysing a video keeps at most 80 MB of its frames in memory. A video with more has them in a temporary file, deleted afterwards. Prepares the choice of more frames per video (MFC-1244).

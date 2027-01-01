@@ -280,7 +280,7 @@ public static class UiModule
         services.AddTransient<CustomFieldsViewModel>();
         services.AddSingleton<Func<CustomFieldsViewModel>>(provider => provider.GetRequiredService<CustomFieldsViewModel>);
         services.TryAddSingleton<ICustomFieldDialogs, CustomFieldDialogs>();
-        services.TryAddSingleton(provider => new CustomFieldItemsNavigator(provider));
+        services.TryAddSingleton<CustomFieldItemsNavigator>();
         services.AddTransient<DeleteLibraryViewModel>();
         services.AddSingleton<Func<DeleteLibraryViewModel>>(provider => provider.GetRequiredService<DeleteLibraryViewModel>);
         services.AddSingleton<LeaveLibraryGuard>();
@@ -350,8 +350,7 @@ public static class UiModule
             provider.GetRequiredService<SavedSearchManager>(),
             provider.GetRequiredService<Localizer>(),
             provider.GetService<ISettingsStore>(),
-            provider.GetService<UseCases.Browsing.LibraryItems.LibraryItemsSource>(),
-            provider.GetService<BrowserPages>(),
+            provider.GetRequiredService<BrowserNavigator>(),
             provider.GetService<IThumbnailCache>() is null ? null : provider.GetRequiredService<ThumbnailLoader>(),
             provider.GetService<SearchResultSource>() is null ? null : () => provider.GetRequiredService<SearchResultSource>().Capture(),
             provider.GetRequiredService<NavigationPanelViewModel>,
@@ -557,9 +556,7 @@ public static class UiModule
             provider.GetRequiredService<SavedSearchManager>(),
             provider.GetRequiredService<Localizer>(),
             provider.GetRequiredService<ILibrarySession>(),
-            // Without thumbnails (some test containers) there are no browser pages to swap.
-            provider.GetService<IThumbnailCache>() is null ? null : provider.GetService<BrowserPages>(),
-            provider.GetService<UseCases.Browsing.LibraryItems.LibraryItemsSource>(),
+            provider.GetRequiredService<BrowserNavigator>(),
             logger: provider.GetService<ILogger<Search.Suggestions.SavedSearchesSection>>())));
         services.AddSingleton<SearchPopupViewModel>();
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ISearchPopupSection, SearchSyntaxSection>());
@@ -648,6 +645,7 @@ public static class UiModule
         services.AddSingleton(provider => new Lazy<BrowserPages>(provider.GetRequiredService<BrowserPages>));
         services.AddSingleton(provider => new Lazy<ViewModels.Import.ImportReportViewModel>(provider.GetRequiredService<ViewModels.Import.ImportReportViewModel>));
         services.AddSingleton<BrowserPages>();
+        services.AddSingleton(provider => new BrowserNavigator(provider));
         services.AddSingleton<Func<NavigationPanelViewModel>>(provider => provider.GetRequiredService<NavigationPanelViewModel>);
 
         // Re-analysis comparison (E08-S06): a new page each time, which the host disposes when it closes.

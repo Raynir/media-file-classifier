@@ -19,6 +19,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Changed
 
+- Pages that take the browser's place, and the links that open the browser with a filter, share one implementation each. Nothing visible changes; prepares the dashboard (MFC-1242).
 - A click on empty space in the browser deselects when the button is released, not when it is pressed (MFC-212).
 - Rows of the browser's list touch, without the gap between them (MFC-212).
 - Analysing a video keeps at most 80 MB of its frames in memory. A video with more has them in a temporary file, deleted afterwards. Prepares the choice of more frames per video (MFC-1244).

@@ -237,7 +237,7 @@
                     <Panel>
                       <Button Classes="Flat Row" Command="{Binding OpenCommand}" AutomationProperties.Name="{Binding AccessibleName}" />
                       <Grid ColumnDefinitions="Auto,2*,3*,Auto,Auto"
-                            RowDefinitions="Auto,Auto"
+                            RowDefinitions="*,Auto"
                             ColumnSpacing="{DynamicResource Space.S}"
                             Margin="{DynamicResource Padding.DashboardRow}">
                         <Panel Grid.RowSpan="2" VerticalAlignment="Center" IsHitTestVisible="False">

@@ -2,14 +2,13 @@
 
 Notable changes per release. Each release branch moves the Unreleased entries under its version (docs/development-workflow.md).
 
+## Unreleased
+
+## 1.11.0 — 2027-01-01
+
 ### Added
 
 - **Command palette** (E13-S09): Ctrl+K, or View ▸ Command palette, finds any command by name and runs it. It lists recently used commands first, opens the collections list as a second step, and shows why a command is unavailable.
-
-## Unreleased
-
-### Added
-
 - Dashboard (MFC-216), the first entry of the navigation panel and in the View menu: tiles for the library's items, how many are indexed, the size of the media files and of the library's own data, and under Needs attention the unavailable AI providers, offline folders, failed and missing items, items to review or with new suggestions, duplicates and outdated analysis; a chart of photos and videos by year or month; and the newest activity. Each opens its list, and Check now, Retry and Analyze act from the page. Results opened from it have "‹ Dashboard" to go back. Settings ▸ General ▸ Open the dashboard on startup; off by default.
 - External player (MFC-211): Settings ▸ General ▸ Video player picks the Windows default app, VLC, mpv, MPC-HC or a custom program. "Open in player" (Ctrl+Alt+O, also in the Item menu, context menu and full-screen viewer) opens a video at the moment you're looking at.
 - Settings ▸ Processing ▸ Most frames per video (MFC-1240): 4 to 256, or No limit; 16 by default. Long videos are warned about, and an analysis you start that would read more than 256 frames of a video asks first and offers 16 for this time (MFC-1246).

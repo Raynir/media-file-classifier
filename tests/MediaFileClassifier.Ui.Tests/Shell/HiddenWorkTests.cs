@@ -12,10 +12,12 @@ using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.Shell.Tray;
 using MediaFileClassifier.Ui.Tests.Backups;
 using MediaFileClassifier.Ui.Tests.Browser;
+using MediaFileClassifier.Ui.Tests.Processing;
 using MediaFileClassifier.Ui.ViewModels.Settings;
 using MediaFileClassifier.UseCases.Analysis.Pipeline;
 using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
+using MediaFileClassifier.UseCases.Models.DownloadModel;
 using MediaFileClassifier.UseCases.Monitoring;
 using MediaFileClassifier.UseCases.Updates;
 using Microsoft.Extensions.DependencyInjection;
@@ -170,6 +172,37 @@ public sealed class HiddenWorkTests
 
         updater.ReleaseDownload();
         await TestWait.UntilAsync(() => updates.State != UpdateState.Downloading, () => updates.State.ToString());
+        Assert.False(await remaining.IsAnyLeftAsync());
+
+        // "Restart when jobs finish" brings the app back with the update; the quit must not come first.
+        updates.SetWaitingForJobs(true);
+        Assert.True(await remaining.IsAnyLeftAsync());
+        Assert.Null(remaining.DescribeOther(TestLocalizer.EnUs()));
+    });
+
+    [Fact]
+    public Task WorkThatBeginsWhileTheQueueIsCounted_Counts() => TestApp.RunAsync(async () =>
+    {
+        var jobs = new PausedJobSystem();
+        var downloads = new ModelDownloadActivity();
+        jobs.Counting = () => downloads.Begin();
+
+        Assert.True(await new RemainingWork(jobs, downloads: downloads).IsAnyLeftAsync());
+    });
+
+    [Fact]
+    public Task HeldWork_CountsUntilTheLastOneEnds() => TestApp.RunAsync(async () =>
+    {
+        var work = new LibraryWorkRegistry();
+        var remaining = new RemainingWork(work: work);
+        var all = work.Hold();
+        var one = work.Hold();
+        one.Dispose();
+        one.Dispose();
+        Assert.True(await remaining.IsAnyLeftAsync());
+        Assert.Empty(work.GetRunning(session.Current!));
+
+        all.Dispose();
         Assert.False(await remaining.IsAnyLeftAsync());
     });
 

@@ -14,6 +14,22 @@ public sealed class LibraryWorkRegistry
     private IOpenLibrary? closing;
     private readonly List<TaskCompletionSource> reopening = [];
     private bool quitting;
+    private int held;
+
+    /// <summary>
+    /// Counts work as running until the result is disposed, for work that closing or switching the library doesn't stop
+    /// or ask about, such as the resolution of duplicates.
+    /// </summary>
+    /// <returns>Ends the work's count when disposed.</returns>
+    public IDisposable Hold()
+    {
+        lock (gate)
+        {
+            held++;
+        }
+
+        return new Held(this);
+    }
 
     /// <summary>
     /// Gets a value indicating whether anything runs that quitting would cut off. The app's own clean-up doesn't count.
@@ -24,7 +40,7 @@ public sealed class LibraryWorkRegistry
         {
             lock (gate)
             {
-                return reopening.Count > 0 || running.Any(work => work.Kind != LibraryWorkKind.CleanUp);
+                return held > 0 || reopening.Count > 0 || running.Any(work => work.Kind != LibraryWorkKind.CleanUp);
             }
         }
     }
@@ -217,6 +233,20 @@ public sealed class LibraryWorkRegistry
             }
 
             ended.TrySetResult();
+        }
+    }
+
+    private sealed class Held(LibraryWorkRegistry owner) : IDisposable
+    {
+        private bool disposed;
+
+        public void Dispose()
+        {
+            lock (owner.gate)
+            {
+                owner.held -= disposed ? 0 : 1;
+                disposed = true;
+            }
         }
     }
 

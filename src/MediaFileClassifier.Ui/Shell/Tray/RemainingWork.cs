@@ -3,8 +3,10 @@ using MediaFileClassifier.Ui.Backups;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Maintenance;
 using MediaFileClassifier.UseCases.Analysis.AutoAnalyze;
+using MediaFileClassifier.UseCases.Duplicates;
 using MediaFileClassifier.UseCases.Libraries.LeaveLibrary;
 using MediaFileClassifier.UseCases.Models.DownloadModel;
+using MediaFileClassifier.UseCases.Sidecars;
 using MediaFileClassifier.UseCases.Updates;
 
 namespace MediaFileClassifier.Ui.Shell.Tray;
@@ -21,7 +23,9 @@ namespace MediaFileClassifier.Ui.Shell.Tray;
 /// <param name="restores">The running restore.</param>
 /// <param name="maintenance">Library maintenance.</param>
 /// <param name="downloads">The model downloads.</param>
-/// <param name="updates">The download of an app update.</param>
+/// <param name="updates">The download of an app update, and a restart that waits for the work to end.</param>
+/// <param name="sidecars">Writes XMP sidecars.</param>
+/// <param name="duplicates">Finds duplicates among new items.</param>
 public sealed class RemainingWork(
     IJobSystem? jobs = null,
     AutoAnalyzeBatcher? batcher = null,
@@ -30,9 +34,23 @@ public sealed class RemainingWork(
     RestoreActivity? restores = null,
     MaintenanceRunner? maintenance = null,
     ModelDownloadActivity? downloads = null,
-    UpdateService? updates = null)
+    UpdateService? updates = null,
+    SidecarSynchronizer? sidecars = null,
+    DuplicateGroupMaintainer? duplicates = null)
 {
     private bool IsDownloading => downloads is { Running: > 0 } || updates is { State: UpdateState.Downloading };
+
+    private bool IsWritingInBackground => sidecars is { IsRunning: true } || duplicates is { IsRunning: true };
+
+    // A restart that waits for the work brings the app back with the update, which quitting wouldn't.
+    private bool IsAnythingRunning =>
+        IsDownloading
+        || IsWritingInBackground
+        || updates is { IsWaitingForJobs: true }
+        || maintenance?.Current is not null
+        || work is { HasRunningWork: true }
+        || backups is { State: BackupRunState.Running }
+        || restores is { Finished.IsCompleted: false };
 
     /// <summary>
     /// Tells whether anything is left to do.
@@ -40,11 +58,7 @@ public sealed class RemainingWork(
     /// <returns><see langword="true"/> if so.</returns>
     public async Task<bool> IsAnyLeftAsync()
     {
-        if (IsDownloading
-            || maintenance?.Current is not null
-            || work is { HasRunningWork: true }
-            || backups is { State: BackupRunState.Running }
-            || restores is { Finished.IsCompleted: false })
+        if (IsAnythingRunning)
         {
             return true;
         }
@@ -55,7 +69,10 @@ public sealed class RemainingWork(
         }
 
         // Before the queue is asked: a batch sent meanwhile is then in the queue.
-        return batcher?.CountHeld(scheduler.Library) > 0 || await jobs.CountPendingAsync().ConfigureAwait(true) > 0;
+        return batcher?.CountHeld(scheduler.Library) > 0 || await jobs.CountPendingAsync().ConfigureAwait(true) > 0
+
+            // Something, such as an automatic backup, can begin while the queue is counted.
+            || IsAnythingRunning;
     }
 
     /// <summary>
@@ -69,7 +86,7 @@ public sealed class RemainingWork(
 
         return maintenance?.Current is { } task ? MaintenanceStatusSegment.Describe(localizer, task, maintenance.Progress)
             : IsDownloading ? localizer["Tray_Downloading"]
-            : work is { HasRunningWork: true } ? localizer["Tray_Working"]
+            : IsWritingInBackground || work is { HasRunningWork: true } ? localizer["Tray_Working"]
             : null;
     }
 }

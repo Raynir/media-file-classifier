@@ -277,7 +277,8 @@ public sealed class JobNotifications(
             var (notification, added) = await FindQuickSyncAsync(finished, CancellationToken.None).ConfigureAwait(false);
             if (notification is not null)
             {
-                Notify(notification, finished, new WorkTotals(Imported: added, Failed: Math.Min(CountItems(finished.Progress), finished.Progress.Failed)));
+                var failed = Math.Min(CountItems(finished.Progress), finished.Progress.Failed);
+                Notify(notification, finished, new WorkTotals(Imported: Math.Max(0, added - failed), Failed: failed));
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

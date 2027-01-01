@@ -492,6 +492,8 @@ public static class UiModule
             provider.GetService<IKeyframeThumbnails>() is null ? null : provider.GetRequiredService<KeyframePictureLoader>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetService<ILogger<KeyframeFlipBookSource>>())));
+        services.AddSetting(BrowserSettings.HoverPreviews);
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISettingStatus, HoverPreviewStatus>());
         services.TryAddSingleton<HoverPreviewController>();
         services.AddSingleton(provider => new VideoPlayerViewModel(
             provider.GetService<IMediaPreviewPlayerFactory>(),
@@ -744,7 +746,8 @@ public static class UiModule
                 provider.GetRequiredService<SelectionModel>(),
                 provider.GetService<IMediaResultSource>() is null ? null : provider.GetRequiredService<IMediaResultSource>,
                 (id, keepSelection) => provider.GetRequiredService<Func<ThumbnailGridViewModel>>()().RevealAsync(id, keepSelection),
-                provider.GetService<IPlatformServices>());
+                provider.GetService<IPlatformServices>(),
+                provider.GetService<IAnimationSettings>());
         });
     }
 

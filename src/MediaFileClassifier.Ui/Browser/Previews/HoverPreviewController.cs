@@ -1,8 +1,10 @@
 using System.ComponentModel;
+using Avalonia.Threading;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using Microsoft.Extensions.Logging;
@@ -25,6 +27,7 @@ public sealed partial class HoverPreviewController : IDisposable
     private readonly IReadOnlyList<IHoverPreviewSource> sources;
     private readonly ShellRegions regions;
     private readonly IAnimationSettings? animations;
+    private readonly ISettingsStore? settings;
     private readonly ILogger logger;
     private readonly UiTimer rest;
 
@@ -44,18 +47,21 @@ public sealed partial class HoverPreviewController : IDisposable
     /// <param name="clock">Times the rest.</param>
     /// <param name="animations">The system's animation setting, or <see langword="null"/> where it can't be told.</param>
     /// <param name="logger">Logs previews that can't be loaded.</param>
+    /// <param name="settings">Says whether previews are on; without one they are.</param>
     public HoverPreviewController(
         IEnumerable<IHoverPreviewSource> sources,
         ShellRegions regions,
         TimeProvider clock,
         IAnimationSettings? animations = null,
-        ILogger<HoverPreviewController>? logger = null)
+        ILogger<HoverPreviewController>? logger = null,
+        ISettingsStore? settings = null)
     {
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(regions);
         this.sources = [.. sources];
         this.regions = regions;
         this.animations = animations;
+        this.settings = settings;
         this.logger = logger ?? NullLogger<HoverPreviewController>.Instance;
         rest = new UiTimer(clock, RestDelay);
         rest.Tick += (_, _) =>
@@ -74,6 +80,26 @@ public sealed partial class HoverPreviewController : IDisposable
         {
             animations.Changed += (_, _) => StopIfNotAllowed();
         }
+
+        if (settings is not null)
+        {
+            settings.Changed += (_, e) =>
+            {
+                if (e.Setting != BrowserSettings.HoverPreviews)
+                {
+                    return;
+                }
+
+                if (Dispatcher.UIThread.CheckAccess())
+                {
+                    StopIfNotAllowed();
+                }
+                else
+                {
+                    Dispatcher.UIThread.Post(StopIfNotAllowed);
+                }
+            };
+        }
     }
 
     /// <summary>
@@ -91,8 +117,9 @@ public sealed partial class HoverPreviewController : IDisposable
     /// </summary>
     public IHoverPreview? Preview { get; private set; }
 
-    // The app's own setting joins here (E14-S09-T03), and E16-S06's reduced motion.
-    private bool IsAllowed => regions.Viewer is null && animations?.AreAnimationsEnabled != false;
+    // E16-S06's reduced motion joins here.
+    private bool IsAllowed => regions.Viewer is null && animations?.AreAnimationsEnabled != false
+        && settings?.Get(BrowserSettings.HoverPreviews) != false;
 
     /// <summary>
     /// The pointer is on a tile. Moving within the same tile changes nothing.

@@ -9,6 +9,7 @@ using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
 using MediaFileClassifier.Infrastructure.Abstractions.Thumbnails;
 using MediaFileClassifier.Testing.Platform;
+using MediaFileClassifier.Testing.Settings;
 using MediaFileClassifier.Testing.Timing;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Browser.Previews;
@@ -90,6 +91,7 @@ public sealed class HoverPreviewTests
     [InlineData("hide")]
     [InlineData("viewer")]
     [InlineData("animations off")]
+    [InlineData("setting off")]
     [InlineData("list view")]
     [InlineData("page left")]
     public Task Interruptions_StopThePreview_AndBringTheThumbnailBack(string interruption) => TestApp.RunAsync(() =>
@@ -139,6 +141,9 @@ public sealed class HoverPreviewTests
             case "animations off":
                 h.Animations.AreAnimationsEnabled = false;
                 break;
+            case "setting off":
+                h.Settings.SetValue(BrowserSettings.HoverPreviews, false);
+                break;
             case "list view":
                 h.Grid.ShowList();
                 break;
@@ -178,6 +183,7 @@ public sealed class HoverPreviewTests
 
     [Theory]
     [InlineData("animations off")]
+    [InlineData("setting off")]
     [InlineData("viewer")]
     [InlineData("list view")]
     [InlineData("nothing moves")]
@@ -191,6 +197,7 @@ public sealed class HoverPreviewTests
             list: reason == "list view");
         h.Animations.AreAnimationsEnabled = reason != "animations off";
         h.Regions.Viewer = reason == "viewer" ? new Page() : null;
+        h.Settings.SetValue(BrowserSettings.HoverPreviews, reason != "setting off");
 
         if (reason == "touch")
         {
@@ -333,7 +340,7 @@ public sealed class HoverPreviewTests
             Source = new FakeResultSource(200);
             Source.Override = index => FakeResultSource.Summary(Source.Ids[index], index, status) with { MediaType = type };
             var loader = new ThumbnailLoader(new FakeBrowserSession(), new FakeThumbnailCache(), new ThumbnailBitmapCache());
-            Controller = new HoverPreviewController([Previews], Regions, Clock, Animations);
+            Controller = new HoverPreviewController([Previews], Regions, Clock, Animations, settings: Settings);
             Grid = new ThumbnailGridViewModel(
                 Source, loader, new FakeItemOpener(), new FakeJobSystem(), new FakeTileSizeSender(), new SelectionModel(() => Source),
                 clock: Clock, hoverPreviews: Controller);
@@ -356,6 +363,8 @@ public sealed class HoverPreviewTests
         public ShellRegions Regions { get; } = new();
 
         public FakeAnimationSettings Animations { get; } = new();
+
+        public InMemorySettingsStore Settings { get; } = new();
 
         public HoverPreviewController Controller { get; }
 

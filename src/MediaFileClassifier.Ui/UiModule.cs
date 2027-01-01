@@ -487,6 +487,11 @@ public static class UiModule
 
         // Hover previews in the grid (E14-S09); the video flip-book is another source.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHoverPreviewSource, AnimatedImagePreviewSource>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IHoverPreviewSource, KeyframeFlipBookSource>(provider => new KeyframeFlipBookSource(
+            provider.GetRequiredService<ISender>(),
+            provider.GetService<IKeyframeThumbnails>() is null ? null : provider.GetRequiredService<KeyframePictureLoader>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetService<ILogger<KeyframeFlipBookSource>>())));
         services.TryAddSingleton<HoverPreviewController>();
         services.AddSingleton(provider => new VideoPlayerViewModel(
             provider.GetService<IMediaPreviewPlayerFactory>(),

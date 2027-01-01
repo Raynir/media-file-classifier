@@ -29,7 +29,7 @@ Each has an ID, a title key, an order and a load function. A row or a part whose
 
 Rows are ordered by their order number: providers 100, folders 200, failed 300, missing 400, review 500, suggestions 600, duplicates 700, outdated 800.
 
-- **Analyze** goes through `AnalysisRunner`, as the Analyze commands do: it asks from 500 items and offers to stage the results. Each item runs only its outdated analyzers.
+- **Analyze** goes through `AnalysisRunner`, as the Analyze commands do: it asks from 500 items and offers to stage the results. Each item runs only its outdated analyzers. The button is disabled while a re-analysis is queued or running.
 - **Outdated analysis** is counted by the browser's own search, so it matches the filter, and at most every 10 s.
 
 ## Behaviour

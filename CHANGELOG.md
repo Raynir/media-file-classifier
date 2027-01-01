@@ -34,6 +34,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Fixed
 
+- The Outdated analysis filter also finds the videos that can be transcribed since speech recognition became available, as re-analysis does.
 - Rotated videos, such as many portrait phone videos, showed no picture in the details preview. They play upright now, there and in the full-screen viewer (MFC-484).
 - Starting the app again, or quitting one of two open copies, no longer installs a downloaded update while another copy runs, which closed that copy. The update waits for the last copy to quit or a later start, and Restart now says so (MFC-1249).
 - Scrolling to the focused row and dropping items between rows in the list view counted rows closer together than they were drawn (MFC-212).

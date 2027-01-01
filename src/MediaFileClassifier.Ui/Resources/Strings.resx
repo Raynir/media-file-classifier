@@ -10640,6 +10640,9 @@ Destination: {2}</value>
   <data name="Dashboard_Opens_ModelSettings" xml:space="preserve">
     <value>Opens the AI model settings.</value>
   </data>
+  <data name="Dashboard_AnalysisQueued" xml:space="preserve">
+    <value>Re-analysis is already queued.</value>
+  </data>
   <data name="Dashboard_Empty_Title" xml:space="preserve">
     <value>Your library is empty</value>
   </data>

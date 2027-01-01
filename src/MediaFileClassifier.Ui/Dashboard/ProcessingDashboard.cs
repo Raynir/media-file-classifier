@@ -14,6 +14,7 @@ using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Processing;
 using MediaFileClassifier.Ui.ViewModels.Dashboard;
 using MediaFileClassifier.UseCases.Browsing;
+using MediaFileClassifier.UseCases.Processing.GetProcessingQueue;
 using MediaFileClassifier.UseCases.Search.Filters;
 
 namespace MediaFileClassifier.Ui.Dashboard;
@@ -74,6 +75,9 @@ public sealed class ProcessingDashboard(
             // Counting reads every analysis run, and a changed profile raises no item change.
             MinInterval = TimeSpan.FromSeconds(10),
             Every = TimeSpan.FromMinutes(1),
+
+            // A re-analysis that ends or is cancelled enables the button again.
+            Follow = FollowJobs,
         });
     }
 
@@ -120,6 +124,13 @@ public sealed class ProcessingDashboard(
         };
     }
 
+    private IDisposable FollowJobs(Action ask)
+    {
+        EventHandler<ProgressSummary> progressed = (_, _) => ask();
+        feed.Updated += progressed;
+        return new Following(() => feed.Updated -= progressed);
+    }
+
     private IDisposable FollowProviders(Action ask) =>
         breaker is null
             ? new Following(() => { })
@@ -149,11 +160,31 @@ public sealed class ProcessingDashboard(
             return null;
         }
 
-        var analyze = services.GetService<AnalysisRunner>() is { } runner
-            ? new DashboardButton(localizer.Get("Dashboard_Analyze"), new AsyncRelayCommand(() => runner.StartAsync(AnalysisScope.Outdated)))
-            : null;
+        var analyze = await AnalyzeButtonAsync(cancellationToken);
         var key = count == 1 ? "Dashboard_OutdatedItems_One" : "Dashboard_OutdatedItems_Other";
         return new AttentionFigures(localizer.Format(key, Format.Number(count)), Button: analyze);
+    }
+
+    // Disabled while a re-analysis waits or runs: the items stay outdated until it has processed them.
+    private async Task<DashboardButton?> AnalyzeButtonAsync(CancellationToken cancellationToken)
+    {
+        if (services.GetService<AnalysisRunner>() is not { } runner)
+        {
+            return null;
+        }
+
+        var queue = await sender.Send(new GetProcessingQueueQuery(0), cancellationToken);
+        var queued = queue.Unfinished.Any(job => AnalyzeScopeCommandHandler.IsOutdatedJob(job.Description));
+        AsyncRelayCommand command = null!;
+        command = new AsyncRelayCommand(
+            async () =>
+            {
+                // At once, not only when the row loads again.
+                queued = await runner.StartAsync(AnalysisScope.Outdated) is not null;
+                command.NotifyCanExecuteChanged();
+            },
+            () => !queued);
+        return new DashboardButton(localizer.Get("Dashboard_Analyze"), command, queued ? localizer.Get("Dashboard_AnalysisQueued") : null);
     }
 
     private void ShowModelSettings() => services.GetService<SettingsWindowPresenter>()?.Show(SettingCategories.AiModels);

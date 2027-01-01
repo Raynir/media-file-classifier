@@ -160,15 +160,19 @@ public sealed class AnalysisCommandsTests
         Assert.DoesNotContain("about", Assert.Single(bed.Dialogs.Questions));
     }
 
-    // Queued as the scope, not as item IDs, so each item runs only its outdated analyzers.
+    // The items the user was asked about are queued, each with only its outdated analyzers.
     [Fact]
-    public async Task Outdated_IsQueuedAsItsScope()
+    public async Task Outdated_QueuesTheResolvedItems_WithTheirAnalyzers()
     {
-        var bed = new Bed { Resolved = new AnalysisScopeItems([Id<MediaItem>.New()], 1, 0, 0) };
+        var id = Id<MediaItem>.New();
+        var analyzers = new Dictionary<Id<MediaItem>, IReadOnlyList<string>> { [id] = [AnalyzerKeys.Ocr] };
+        var bed = new Bed { Resolved = new AnalysisScopeItems([id], 1, 0, 0) { ItemAnalyzers = analyzers } };
 
         await bed.Runner.StartAsync(AnalysisScope.Outdated);
 
-        Assert.Equal(AnalysisScope.Outdated, Assert.Single(bed.Queued).Scope);
+        var command = Assert.Single(bed.Queued);
+        Assert.Equal([id], ((AnalysisScope.ItemsScope)command.Scope).ItemIds);
+        Assert.Same(analyzers, command.ItemAnalyzers);
     }
 
     [Fact]
@@ -372,7 +376,7 @@ public sealed class AnalysisCommandsTests
                         bed.Descriptions.Add(command.Description);
                         return new AnalyzeScopeResult(
                             bed.JobQueued ? Id<ProcessingJob>.New() : null,
-                            command.Scope is AnalysisScope.ItemsScope items ? items.ItemIds.Count : bed.Resolved.Count);
+                            ((AnalysisScope.ItemsScope)command.Scope).ItemIds.Count);
                     default:
                         throw new NotSupportedException(request.GetType().Name);
                 }

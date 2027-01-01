@@ -196,6 +196,10 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         var outdated = await RowAsync(ProcessingDashboard.OutdatedId);
         outdated.Button!.Command.Execute(null);
         await UntilQueuedAsync("Re-index 2 outdated items");
+
+        // The items stay outdated until processed, so a second click would queue them again.
+        await TestWait.UntilAsync(() => outdated.Button?.Command.CanExecute(null) == false, () => "Analyze is disabled");
+        await TestWait.UntilAsync(() => outdated.Button?.ToolTip == "Re-analysis is already queued.", () => "it says why");
         Assert.IsType<DashboardViewModel>(Regions.Browser);
 
         indexed.Button!.Command.Execute(null);

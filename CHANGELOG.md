@@ -17,6 +17,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - The app has an icon of its own, a provisional one until the icon set is designed (MFC-609).
 - Full-screen viewer (MFC-209): double-click an item, or press F11, to see a picture, video or animation over the whole screen; F11 switches between the screen and the app window, and Esc leaves. A double-click no longer only shows the details preview; Enter still does. The arrows go through the results, or the selected items, in their order, with the position shown; the metadata can be shown beside the item. A slideshow (S) goes through them with 3 to 30 seconds per picture and videos to their end, pauses while the window is minimized or in the tray, and keeps the screen on while it runs, as a playing video does (MFC-484, MFC-487, MFC-490).
 - Select items by dragging a rectangle from empty space in the grid or the list (MFC-212): Ctrl or Shift adds to the selection, Esc cancels, and the view scrolls at its edges.
+- Figures for the coming dashboard (MFC-216): the size of the media files by media type, and the number of items by year or month, which match the Date filter.
 
 ### Changed
 

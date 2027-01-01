@@ -118,6 +118,27 @@ public interface IMediaItemRepository
     Task<IReadOnlyList<ItemStatisticsCount>> CountByTypeAndStatusAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets the earliest and the latest date of the items before a day (MFC-868). The date is the Date filter's: the
+    /// date taken, else the file date, in local time. Excluded items and the hidden files of pairs don't count.
+    /// </summary>
+    /// <param name="before">The local day that ends the range; items from its start on don't count.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The two local clock times, or <see langword="null"/> when there are no such items.</returns>
+    Task<(DateTime First, DateTime Last)?> GetDateSpanAsync(DateTime before, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Counts the items between local days, by the date of <see cref="GetDateSpanAsync"/>, in one aggregate query
+    /// (MFC-868). Each count is the number of items the Date filter finds for the same range.
+    /// </summary>
+    /// <param name="bounds">The local days that separate the ranges, ascending, at least one.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// One count more than there are bounds: the items before the first bound, those from each bound to the next, and
+    /// those from the last bound on.
+    /// </returns>
+    Task<IReadOnlyList<int>> CountByDateAsync(IReadOnlyList<DateTime> bounds, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets the exact duplicate candidates: groups of items that share a full content hash (E03-S07-T06). Duplicate
     /// review and resolution build on them (E12).
     /// </summary>

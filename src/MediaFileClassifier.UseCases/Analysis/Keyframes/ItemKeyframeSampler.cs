@@ -32,6 +32,7 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
     /// <param name="format">The detected format.</param>
     /// <param name="metadata">The item's technical metadata (duration, orientation).</param>
     /// <param name="maxFrames">The most frames of this one analysis, which only ever lowers the setting's limit; <see langword="null"/> for none.</param>
+    /// <param name="progress">Hears how far a video's frames are read, or <see langword="null"/>.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The stored keyframes, in time order, whose pixels are readable until it is disposed, and the sampling warnings.</returns>
     public async Task<FrameInputs> SampleAndStoreAsync(
@@ -40,6 +41,7 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
         MediaFormatDetection format,
         TechnicalMetadata metadata,
         int? maxFrames,
+        IProgress<FrameReadProgress>? progress,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(library);
@@ -47,7 +49,7 @@ public sealed class ItemKeyframeSampler(IFrameSampler frameSampler, IKeyframeThu
         ArgumentNullException.ThrowIfNull(format);
         ArgumentNullException.ThrowIfNull(metadata);
 
-        var sample = await frameSampler.SampleAsync(content, format, metadata, Options(maxFrames), cancellationToken).ConfigureAwait(false);
+        var sample = await frameSampler.SampleAsync(content, format, metadata, Options(maxFrames) with { Progress = progress }, cancellationToken).ConfigureAwait(false);
         if (sample.Frames.Count == 0)
         {
             return new FrameInputs([], sample.Warnings, sample);

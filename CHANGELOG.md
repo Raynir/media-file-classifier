@@ -18,10 +18,12 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - The app has an icon of its own, a provisional one until the icon set is designed (MFC-609).
 - Full-screen viewer (MFC-209): double-click an item, or press F11, to see a picture, video or animation over the whole screen; F11 switches between the screen and the app window, and Esc leaves. A double-click no longer only shows the details preview; Enter still does. The arrows go through the results, or the selected items, in their order, with the position shown; the metadata can be shown beside the item. A slideshow (S) goes through them with 3 to 30 seconds per picture and videos to their end, pauses while the window is minimized or in the tray, and keeps the screen on while it runs, as a playing video does (MFC-484, MFC-487, MFC-490).
 - Select items by dragging a rectangle from empty space in the grid or the list (MFC-212): Ctrl or Shift adds to the selection, Esc cancels, and the view scrolls at its edges.
+- Figures for the coming dashboard (MFC-216): the size of the media files by media type, and the number of items by year or month, which match the Date filter.
 - Rest the pointer on a tile in the grid and it plays, without sound (MFC-210): a video shows its keyframes one after another (up to 16 of them; the video needs to be analyzed first), and an animated image plays unless it would take more than 64 MB of memory. **Play previews on hover** in Settings > Appearance turns this off. While Windows' animation effects are off, nothing plays and the full-screen viewer doesn't fade.
 
 ### Changed
 
+- The keyframe strip and the video timeline stay usable with a thousand keyframes: the strip builds and loads only the frames on screen and is one Tab stop (arrow keys, Home and End move), and timeline markers closer than 6 px are drawn as one. The processing page shows how far a long video's frames are read (MFC-1246).
 - Pages that take the browser's place, and the links that open the browser with a filter, share one implementation each. Nothing visible changes; prepares the dashboard (MFC-1242).
 - A click on empty space in the browser deselects when the button is released, not when it is pressed (MFC-212).
 - Rows of the browser's list touch, without the gap between them (MFC-212).

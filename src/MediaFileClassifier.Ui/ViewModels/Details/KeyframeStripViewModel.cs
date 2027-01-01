@@ -27,6 +27,9 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
     private readonly ITextClipboard? clipboard;
     private readonly Localizer localizer;
     private readonly ILogger logger;
+
+    // The keyframes that have a container in the strip now: only their pictures are held (MFC-1246).
+    private readonly HashSet<KeyframeViewModel> onScreen = [];
     private CancellationTokenSource? loading;
     private int loads;
     private ItemDetails? shown;
@@ -81,6 +84,13 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
     /// Gets a value indicating whether there are keyframes to show.
     /// </summary>
     public bool HasKeyframes => Keyframes.Count > 0;
+
+    /// <summary>
+    /// Gets a value indicating whether one of the keyframes is the best match. Every frame then keeps a line for the
+    /// tag, so the strip's height doesn't change as it scrolls.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasBestMatch { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether the strip is shown with nothing in it: not analysed yet, or loading.
@@ -272,6 +282,60 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// Loads a keyframe's picture as the strip gets to it. A long video has more than a thousand keyframes, so only the
+    /// ones on screen hold a picture.
+    /// </summary>
+    /// <param name="keyframe">The keyframe that got a container.</param>
+    /// <returns>A task that completes when the picture is there, or isn't wanted any more.</returns>
+    public async Task ShowPictureAsync(KeyframeViewModel keyframe)
+    {
+        ArgumentNullException.ThrowIfNull(keyframe);
+
+        if (!onScreen.Add(keyframe) || keyframe.Picture is not null || shown is not { } item || loading is not { } source)
+        {
+            return;
+        }
+
+        try
+        {
+            var lease = await LoadPictureAsync(item.Id, keyframe, source.Token);
+            if (onScreen.Contains(keyframe) && keyframe.Picture is null)
+            {
+                keyframe.SetPicture(lease);
+            }
+            else
+            {
+                // Scrolled away meanwhile.
+                lease?.Dispose();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Another item took over.
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The frame shows its time only.
+            LogLoadFailed(logger, ex);
+        }
+    }
+
+    /// <summary>
+    /// Releases a keyframe's picture: the strip scrolled past it.
+    /// </summary>
+    /// <param name="keyframe">The keyframe that lost its container.</param>
+    public void HidePicture(KeyframeViewModel keyframe)
+    {
+        ArgumentNullException.ThrowIfNull(keyframe);
+
+        onScreen.Remove(keyframe);
+        keyframe.SetPicture(null);
+    }
+
+    private async Task<ThumbnailLease?> LoadPictureAsync(Id<MediaItem> itemId, KeyframeViewModel keyframe, CancellationToken token) =>
+        pictures is null ? null : await pictures.LoadAsync(itemId, keyframe.Index, token);
+
     partial void OnIsVisibleChanged(bool value) => OpenInPlayerCommand.NotifyCanExecuteChanged();
 
     partial void OnIsFallbackChanged(bool value)
@@ -297,6 +361,7 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
             MarkBest(keyframes);
             if (!reload)
             {
+                HasBestMatch = keyframes.Exists(keyframe => keyframe.IsBestMatch);
                 Keyframes = keyframes;
                 IsLoaded = true;
                 if (shown?.MediaType == MediaType.Video && keyframes.Find(keyframe => keyframe.IsBestMatch) is { } best)
@@ -305,33 +370,38 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
                     best.IsSelected = true;
                     Moment = best.Timestamp;
                 }
-            }
-            else
-            {
-                // The new strip is made ready aside, then swapped in, so the shown one doesn't blink.
-                pending = keyframes;
+
+                return;
             }
 
-            if (pictures is not null)
+            // The new strip is made ready aside, then swapped in, so the shown one doesn't blink: the frames on screen
+            // get their pictures first.
+            pending = keyframes;
+            var ready = keyframes.ToDictionary(frame => frame.Index);
+            var tried = new HashSet<int>();
+            while (onScreen.Select(frame => frame.Index).Where(index => ready.ContainsKey(index) && !tried.Contains(index)).Cast<int?>().FirstOrDefault() is { } next)
             {
-                foreach (var keyframe in keyframes)
+                // Asked again after each one: the strip can be scrolled meanwhile.
+                tried.Add(next);
+                var keyframe = ready[next];
+                var lease = await LoadPictureAsync(item.Id, keyframe, token);
+                if (load != loads)
                 {
-                    var lease = await pictures.LoadAsync(item.Id, keyframe.Index, token);
-                    if (load != loads)
-                    {
-                        lease?.Dispose();
-                        return;
-                    }
-
-                    keyframe.SetPicture(lease);
+                    lease?.Dispose();
+                    return;
                 }
+
+                keyframe.SetPicture(lease);
             }
 
-            if (pending is not null)
+            var visible = onScreen.Select(frame => frame.Index).ToHashSet();
+            foreach (var index in tried.Where(index => !visible.Contains(index)))
             {
-                Swap(keyframes);
-                pending = null;
+                ready[index].SetPicture(null);
             }
+
+            Swap(keyframes);
+            pending = null;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -341,6 +411,16 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
         {
             // The strip stays empty or without pictures; the preview works without it.
             LogLoadFailed(logger, ex);
+
+            // The old strip stays after a failed reload, which cancelled the pictures it was still loading.
+            if (reload && load == loads)
+            {
+                foreach (var keyframe in onScreen.Where(frame => frame.Picture is null).ToList())
+                {
+                    onScreen.Remove(keyframe);
+                    _ = ShowPictureAsync(keyframe);
+                }
+            }
         }
         finally
         {
@@ -374,6 +454,8 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
             }
         }
 
+        onScreen.Clear();
+        HasBestMatch = keyframes.Exists(keyframe => keyframe.IsBestMatch);
         Keyframes = keyframes;
         IsLoaded = true;
         foreach (var keyframe in old)
@@ -407,6 +489,8 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
 
             keyframe.IsBestMatch = isBest;
         }
+
+        HasBestMatch = Keyframes.Any(keyframe => keyframe.IsBestMatch);
     }
 
     private void MarkBest(List<KeyframeViewModel> keyframes)
@@ -420,6 +504,8 @@ public sealed partial class KeyframeStripViewModel : ViewModelBase, IDisposable
     private void Clear()
     {
         var old = Keyframes;
+        onScreen.Clear();
+        HasBestMatch = false;
         Keyframes = [];
         foreach (var keyframe in old)
         {

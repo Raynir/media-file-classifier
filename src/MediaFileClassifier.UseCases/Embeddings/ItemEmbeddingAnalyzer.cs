@@ -99,7 +99,7 @@ public sealed partial class ItemEmbeddingAnalyzer
         _ = GetProvider();
         if (format.MediaType is MediaType.Video or MediaType.AnimatedImage)
         {
-            using var sampled = await keyframeSampler.SampleAndStoreAsync(library, content, format, metadata, null, cancellationToken).ConfigureAwait(false);
+            using var sampled = await keyframeSampler.SampleAndStoreAsync(library, content, format, metadata, null, null, cancellationToken).ConfigureAwait(false);
             if (sampled.Frames.Count == 0)
             {
                 return new ItemEmbeddingResult(null, 0, sampled.Warnings);

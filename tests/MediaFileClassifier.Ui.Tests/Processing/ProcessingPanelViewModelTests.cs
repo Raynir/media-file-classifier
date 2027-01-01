@@ -2,6 +2,7 @@ using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.Files;
+using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Paths;
 using MediaFileClassifier.Infrastructure.Abstractions.Platform;
 using MediaFileClassifier.Infrastructure.Abstractions.Jobs;
@@ -477,6 +478,21 @@ public sealed class ProcessingPanelViewModelTests : IDisposable
         Assert.True(row.IsShowingFailures);
         Assert.Empty(row.Failures);
         Assert.True(row.HasNoFailuresListed);
+    }
+
+    [Fact]
+    public void ReadingALongVideo_ShowsHowFarItIs_BesideTheUsualText()
+    {
+        var job = Job("Analysis", ProcessingJobState.Running, total: 3);
+        var row = new ProcessingJobViewModel(job, Localizer.Current);
+        var progress = new JobProgress(job.Id, job.Type, job.Description, [new StageProgress("analysis", 3, 0, 0, false)], null);
+
+        row.Update(progress with { Frames = new FrameReadProgress(320, 1440) });
+        Assert.Equal($"Reading frames: 320 of {Format.Number(1440)}", row.FramesText);
+        Assert.Contains("0 of 3", row.Detail, StringComparison.Ordinal);
+
+        row.Update(progress);
+        Assert.Null(row.FramesText);
     }
 
     private static QueueJob Job(string description, ProcessingJobState state, int total, int done = 0, int pending = 0) =>

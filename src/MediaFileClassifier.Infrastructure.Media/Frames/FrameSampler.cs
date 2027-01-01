@@ -111,8 +111,12 @@ public sealed partial class FrameSampler(
         var timeouts = 0;
         var misses = 0;
         var buffer = new MemoryStream();
-        foreach (var position in await PositionsAsync(content, folder, file.Path, metadata.Duration, options, cancellationToken).ConfigureAwait(false))
+        var positions = await PositionsAsync(content, folder, file.Path, metadata.Duration, options, cancellationToken).ConfigureAwait(false);
+        var read = 0;
+        foreach (var position in positions)
         {
+            options.Progress?.Report(new FrameReadProgress(read++, positions.Count));
+
             if (misses >= MaxConsecutiveMisses)
             {
                 LogStoppedReading(logger, content.ItemId.Value, misses, position);
@@ -149,6 +153,11 @@ public sealed partial class FrameSampler(
                     Offer(selector, store, frame, position, frameNumber: null);
                 }
             }
+        }
+
+        if (misses < MaxConsecutiveMisses)
+        {
+            options.Progress?.Report(new FrameReadProgress(positions.Count, positions.Count));
         }
 
         if (selector.Offered == 0)

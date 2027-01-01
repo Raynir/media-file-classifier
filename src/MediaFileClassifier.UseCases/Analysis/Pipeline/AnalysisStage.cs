@@ -1,5 +1,6 @@
 using System.Runtime.ExceptionServices;
 using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Jobs;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Infrastructure.Abstractions.AI;
@@ -58,6 +59,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
     private readonly TimeProvider clock;
     private readonly ILogger<AnalysisStage> logger;
     private readonly IReadOnlyDictionary<string, IItemAnalyzer> analyzers;
+    private readonly IFrameReadTracker? frameReads;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AnalysisStage"/> class.
@@ -77,6 +79,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
     /// <param name="audio">Reads videos' audio for their transcript (E06-S09), if registered.</param>
     /// <param name="settings">Gets the settings, for how keyframes are chosen (E06-S13); the defaults if <c>null</c>. A function,
     /// because the settings store depends on the job system and so on its stages (docs/testing.md, the DI-cycle rule).</param>
+    /// <param name="frameReads">Follows the reading of a long video's frames for the processing page, if registered.</param>
     public AnalysisStage(
         IMediaFileSource files,
         IMediaFormatRegistry formats,
@@ -91,8 +94,10 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         IKeyframeThumbnails? keyframeThumbnails = null,
         IPublisher? publisher = null,
         IAudioExtractor? audio = null,
-        Func<ISettingsStore>? settings = null)
+        Func<ISettingsStore>? settings = null,
+        IFrameReadTracker? frameReads = null)
     {
+        this.frameReads = frameReads;
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(formats);
         ArgumentNullException.ThrowIfNull(decoder);
@@ -203,7 +208,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
 
                 // Prepared only when an analyzer runs, so a retry with nothing left to do doesn't touch the file. A file
                 // that can't be opened fails the whole item, not one analyzer.
-                inputs ??= await PrepareAsync(library, item, requested, maxFrames, cancellationToken).ConfigureAwait(false);
+                inputs ??= await PrepareAsync(library, item, requested, maxFrames, context.WorkItem.JobId, cancellationToken).ConfigureAwait(false);
                 try
                 {
                     var result = await analyzers[key].RunAsync(new AnalyzerContext(library, item, inputs, settings) { Staged = staged, JobId = context.WorkItem.JobId }, cancellationToken).ConfigureAwait(false);
@@ -411,7 +416,7 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         return AnalyzerState.Failed(itemId, analyzer, reason, exception.Message, kind, isRetryable, now);
     }
 
-    private async Task<AnalysisInputs> PrepareAsync(IOpenLibrary library, MediaItem item, List<AnalyzerSettings> requested, int? maxFrames, CancellationToken cancellationToken)
+    private async Task<AnalysisInputs> PrepareAsync(IOpenLibrary library, MediaItem item, List<AnalyzerSettings> requested, int? maxFrames, Id<ProcessingJob> jobId, CancellationToken cancellationToken)
     {
         var folder = await library.Folders.GetAsync(item.FolderId, cancellationToken).ConfigureAwait(false)
             ?? throw new InvalidOperationException("The item's folder isn't in the library.");
@@ -448,7 +453,11 @@ public sealed partial class AnalysisStage : IModelDependentStage, IFailureAwareS
         };
         var size = requested.Where(settings => settings.Enabled)
             .Aggregate(new InputSize(0, 0), (union, settings) => union.Union(analyzers[settings.Analyzer].InputSize));
-        return new AnalysisInputs(decoder, keyframeSampler, library, content, format, metadata, size) { MaxFrames = maxFrames };
+        return new AnalysisInputs(decoder, keyframeSampler, library, content, format, metadata, size)
+        {
+            MaxFrames = maxFrames,
+            StartReading = frameReads is null ? null : () => frameReads.Start(jobId),
+        };
     }
 
     private async Task UpdateItemStatusAsync(

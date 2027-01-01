@@ -43,7 +43,7 @@ public sealed class LibraryInfoTests : IAsyncDisposable
         using var monitor = NewMonitor(out var sender);
         monitor.Start();
         await TestWait.UntilAsync(() => monitor.Current is not null, () => "monitor.Current is not null");
-        Assert.Equal(new LibraryStatistics(2, 0, 1, 1, 2, 0, 0, 300), monitor.Current);
+        Assert.Equal(new LibraryStatistics(2, 0, 1, 1, 2, 0, 0, 200, 0, 100), monitor.Current);
         var queries = sender.Count;
 
         // An import writes in batches; the counts wait for the interval, then cover all of them in one query.
@@ -54,7 +54,7 @@ public sealed class LibraryInfoTests : IAsyncDisposable
         await TestWait.UntilAsync(() => monitor.Current!.Total == 5, () => "monitor.Current!.Total == 5");
 
         Assert.Equal(queries + 1, sender.Count);
-        Assert.Equal(new LibraryStatistics(3, 0, 2, 1, 4, 0, 0, 500), monitor.Current);
+        Assert.Equal(new LibraryStatistics(3, 0, 2, 1, 4, 0, 0, 300, 0, 200), monitor.Current);
     }
 
     [Fact]
@@ -279,7 +279,7 @@ public sealed class LibraryInfoTests : IAsyncDisposable
     {
         protected override object? Handle(object request) => request switch
         {
-            GetLibraryStatisticsQuery => new LibraryStatistics(1, 0, 0, 1, 0, 0, 0, 100, includes),
+            GetLibraryStatisticsQuery => new LibraryStatistics(1, 0, 0, 1, 0, 0, 0, 100, 0, 0, includes),
             GetDuplicateStatisticsQuery => new DuplicateStatistics(0, 0),
             GetLibraryDiskUsageQuery => null,
             _ => throw new NotSupportedException(request.GetType().Name),
@@ -332,7 +332,7 @@ public sealed class LibraryInfoTests : IAsyncDisposable
 
         protected override object? Handle(object request) => request switch
         {
-            GetLibraryStatisticsQuery => new LibraryStatistics(12_000, 345, 0, 12_345, 0, 0, 0, 1_000_000),
+            GetLibraryStatisticsQuery => new LibraryStatistics(12_000, 345, 0, 12_345, 0, 0, 0, 900_000, 100_000, 0),
             GetDuplicateStatisticsQuery => new DuplicateStatistics(128, 14_200_000_000),
             _ => throw new NotSupportedException(),
         };

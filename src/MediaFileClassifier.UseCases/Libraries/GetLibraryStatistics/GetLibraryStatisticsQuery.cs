@@ -28,6 +28,7 @@ public sealed class GetLibraryStatisticsQueryHandler(ILibrarySession session) : 
 
         var rows = counts.Where(row => row.Status != MediaItemStatus.Excluded).ToList();
         int Count(Func<ItemStatisticsCount, bool> match) => rows.Where(match).Sum(row => row.Count);
+        long Size(MediaType type) => rows.Where(row => row.MediaType == type && row.Status != MediaItemStatus.Missing).Sum(row => row.SizeBytes);
 
         return new LibraryStatistics(
             Images: Count(row => row.MediaType == MediaType.Image),
@@ -37,7 +38,9 @@ public sealed class GetLibraryStatisticsQueryHandler(ILibrarySession session) : 
             Pending: Count(row => row.Status is MediaItemStatus.Discovered or MediaItemStatus.Pending),
             Errors: Count(row => row.Status == MediaItemStatus.Error),
             Missing: Count(row => row.Status == MediaItemStatus.Missing),
-            MediaSizeBytes: rows.Where(row => row.Status != MediaItemStatus.Missing).Sum(row => row.SizeBytes));
+            ImagesSizeBytes: Size(MediaType.Image),
+            AnimatedImagesSizeBytes: Size(MediaType.AnimatedImage),
+            VideosSizeBytes: Size(MediaType.Video));
     }
 
     /// <inheritdoc />

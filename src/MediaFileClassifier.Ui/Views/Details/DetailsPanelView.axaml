@@ -214,6 +214,13 @@
               <Setter Property="BorderThickness" Value="2" />
               <Setter Property="BorderBrush" Value="Transparent" />
               <Setter Property="Background" Value="Transparent" />
+              <!-- The space between frames: the virtualizing panel has no Spacing. -->
+              <Setter Property="Margin" Value="0,0,4,0" />
+            </Style>
+            <Style Selector="TextBlock.BestFrameTag.NotBest">
+              <Setter Property="Opacity" Value="0" />
+              <!-- Not read out on a frame that isn't the best match. -->
+              <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
             </Style>
             <Style Selector="Button.KeyframeButton.Selected">
               <Setter Property="BorderBrush" Value="{DynamicResource Brush.State.Focus}" />
@@ -227,10 +234,11 @@
                         VerticalScrollBarVisibility="Disabled"
                         IsVisible="{Binding HasKeyframes}"
                         AutomationProperties.Name="{l:Loc Keyframes_Strip}">
-            <ItemsControl ItemsSource="{Binding Keyframes}">
+            <!-- One Tab stop: the arrow keys, Home and End move between the frames (a long video has over a thousand). -->
+            <ItemsControl x:Name="KeyframeItems" ItemsSource="{Binding Keyframes}" KeyboardNavigation.TabNavigation="Once">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" />
+                  <VirtualizingStackPanel Orientation="Horizontal" />
                 </ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
@@ -246,9 +254,10 @@
                         <Image Source="{Binding Picture}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
                       </Border>
                       <TextBlock Classes="Small" Text="{Binding TimeText}" HorizontalAlignment="Center" />
-                      <TextBlock Classes="Small Caption"
+                      <TextBlock Classes="Small Caption BestFrameTag"
+                                 Classes.NotBest="{Binding !IsBestMatch}"
                                  Text="{l:Loc Match_BestFrameTag}"
-                                 IsVisible="{Binding IsBestMatch}"
+                                 IsVisible="{Binding #KeyframeStrip.((vm:KeyframeStripViewModel)DataContext).HasBestMatch}"
                                  HorizontalAlignment="Center" />
                     </StackPanel>
                   </Button>

@@ -4,6 +4,38 @@ What's new in each version of Media File Classifier, in plain words. These are t
 
 ## Unreleased
 
+## 1.11.0 — 2027-01-01
+
+### New
+
+- **Full-screen viewer.** Double-click a photo or video, or press F11, to see it on the whole screen. Go through your results with the arrow keys, show the details beside the picture, or start a slideshow with S. A double-click used to show only the preview in the details panel. Enter still does that.
+- **Dashboard.** A new page at the top of the navigation shows how many items your library has and how much space they take, what needs your attention, your photos and videos by year or month, and the latest activity. Click anything to open its list. To start the app here, turn on "Open the dashboard on startup" in Settings › General.
+- **Keep working in the background.** When you close the window while work remains, the app asks whether to keep running. It then works on from an icon in the notification area of the taskbar, where you can open, pause or quit it. In Settings › General you can choose what closing the window does, and let the app quit by itself when the work is done.
+- **Notifications.** The bell in the status bar opens a list of finished work, warnings and errors from the last 30 days. While you're using another app, Windows notifications tell you about longer work that finished and about problems. You can turn those off in Settings › General.
+- **Command palette.** Press Ctrl+K and type a few letters to find and run any command.
+- **Previews on hover.** Rest the pointer on a video or animated picture in the grid and it plays, without sound. Videos need to be analyzed first. You can turn this off in Settings › Appearance.
+- **Open videos in your own player.** "Open in player" (Ctrl+Alt+O) opens a video in the Windows default app, VLC, mpv, MPC-HC or another program. VLC, mpv and MPC-HC start at the moment you're looking at. Choose the player in Settings › General › Video player.
+- **Select by dragging.** Drag a rectangle from an empty space in the grid or list to select several items. Hold Ctrl or Shift to add to the selection.
+- **More frames per video.** In Settings › Processing you can let AI analysis look at up to 256 frames of each video, or set no limit. It stays at 16 unless you change it. More frames find more, but take longer.
+
+### Improved
+
+- The frames of a long video stay quick to browse, even when there are a thousand of them.
+- The time estimate before a large analysis now includes reading the frames of videos, so it can be longer than before.
+- Analyzing a very long video uses less memory, and stops before it fills your drive.
+- When a quick check of your folders finds new files, the message offers to show them.
+- The app has its own icon.
+
+### Fixed
+
+- When sorted by import date, selecting a range or everything could include items outside the folder or collection you were looking at, so Remove and other actions could change them too.
+- Rotated videos, such as many portrait phone videos, showed no picture in the details panel.
+- Canceling a search for duplicates could take half a minute or longer, and its "Looking for duplicates" message stayed on the page.
+- The app could stay open, with its work stopped, when you closed it while an import was being undone.
+- When two copies of the app were open, quitting or starting one could install an update and close the other.
+- Changing very many items at once could make the library's files grow by several gigabytes.
+- The "Outdated analysis" filter missed videos whose speech can now be turned into text.
+
 ## 1.10.0 — 2026-12-29
 
 ### New

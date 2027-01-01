@@ -1,5 +1,15 @@
 using Avalonia.Threading;
+using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.Domain.Identity;
+using MediaFileClassifier.Domain.Metadata;
+using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
+using MediaFileClassifier.Ui.Localization;
+using MediaFileClassifier.Ui.ViewModels.Duplicates;
+using MediaFileClassifier.Ui.ViewModels.Review;
 using MediaFileClassifier.Domain.Libraries;
+using MediaFileClassifier.Ui.Processing;
+using MediaFileClassifier.Infrastructure.Abstractions.Errors;
+using MediaFileClassifier.Infrastructure.Abstractions.AI;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Searches;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
@@ -18,6 +28,7 @@ using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Dashboard;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
+using MediaFileClassifier.UseCases.Import;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.SearchResults;
@@ -33,7 +44,8 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 1, 12, 0, 0, TimeSpan.Zero);
 
-    private readonly TestServices app = TestServices.Build(fullStack: true, configure: services => services.AddSearch());
+    private readonly FakeBreaker breaker = new();
+    private readonly TestServices app;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LibraryDashboardTests"/> class. The setup wizard was done before, so
@@ -41,6 +53,7 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
     /// </summary>
     public LibraryDashboardTests()
     {
+        app = TestServices.Build(fullStack: true, configure: services => services.AddSearch().AddSingleton<IProviderCircuitBreaker>(breaker));
         Get<ISettingsStore>().SetValue(SetupWizardSettings.Completed, true);
     }
 
@@ -60,6 +73,7 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
     public Task EveryFigure_IsWhatItsClickShows() => TestApp.RunAsync(async () =>
     {
         await OpenAsync(await CreateAsync("Family", withItems: true));
+        await SeedAttentionAsync();
         await ShowDashboardAsync();
         var items = Dashboard.Tiles.Single(tile => tile.Id == LibraryDashboard.ItemsId);
         Assert.Equal("6", items.Value);
@@ -80,6 +94,24 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         Assert.NotEmpty(data.Value);
         Assert.Equal("database, thumbnails, backups", Assert.Single(data.Lines).Text);
 
+        await TestWait.UntilAsync(() => Dashboard.AttentionRows.Count == 7, () => $"the rows show: {string.Join(", ", Dashboard.AttentionRows.Select(row => row.Id))}");
+        Assert.Equal(
+            [
+                "1 folder offline",
+                "1 item failed",
+                "1 missing file",
+                "2 items to review",
+                "1 item with new suggestions",
+                "1 duplicate group",
+                "2 items with outdated analysis",
+            ],
+            Dashboard.AttentionRows.Select(row => row.Text));
+        var rows = Dashboard.AttentionRows.ToDictionary(row => row.Id);
+        Assert.StartsWith("Photos", rows[LibraryDashboard.OfflineId].Detail, StringComparison.Ordinal);
+        Assert.Equal($"{Format.FileSize(1)} could be freed", rows[LibraryDashboard.DuplicatesId].Detail);
+        Assert.Equal("Retry", rows[LibraryDashboard.FailedId].Button?.Label);
+        Assert.Equal("Analyze", rows[ProcessingDashboard.OutdatedId].Button?.Label);
+
         // A search left from before doesn't narrow what the click shows.
         Results.SetText("beach");
         await TestWait.UntilAsync(() => Regions.Browser is ThumbnailGridViewModel, () => "the search opens the browser");
@@ -90,6 +122,8 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
             (() => items.Lines[1].OpenCommand.Execute(null), 1),
             (() => items.Lines[2].OpenCommand.Execute(null), 2),
             (missing.Open, 1),
+            (rows[LibraryDashboard.FailedId].Open, 1),
+            (rows[ProcessingDashboard.OutdatedId].Open, 2),
             (indexed.Open, 2),
             (() => pending.OpenCommand.Execute(null), 2),
             (() => media.Lines[0].OpenCommand.Execute(null), 3),
@@ -105,10 +139,67 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
             Assert.Equal(count, await Results.CountAsync(Token));
         }
 
+        await ShowDashboardAsync();
+        rows[ReviewDashboard.ReviewId].Open();
+        Assert.IsType<ReviewPageViewModel>(Regions.Browser);
+        Assert.Equal(LibraryNavigation.PendingReviewKey, Panel.SelectedEntry?.Key);
+        await TestWait.UntilAsync(() => Get<ReviewGridViewModel>().TotalPending == 2, () => $"pending: {Get<ReviewGridViewModel>().TotalPending}");
+
+        await ShowDashboardAsync();
+        rows[ReviewDashboard.SuggestionsId].Open();
+        var suggestions = Assert.IsType<RunComparisonViewModel>(Regions.Browser);
+        Assert.True(suggestions.IsQueue);
+        await suggestions.Loading;
+
+        await ShowDashboardAsync();
+        rows[LibraryDashboard.DuplicatesId].Open();
+        var duplicates = Assert.IsType<DuplicatesViewModel>(Regions.Browser);
+        await TestWait.UntilAsync(() => duplicates.Groups.Count == 1, () => $"groups: {duplicates.Groups.Count}");
+
         // The Media files labels list the largest files first.
         await ShowDashboardAsync();
         media.Lines[2].OpenCommand.Execute(null);
         Assert.Equal(SortChoice.Natural(SortMode.Size), Results.Sort);
+    });
+
+    [Fact]
+    public Task TheButtons_RunTheirCommands_AndTheRowsFollow() => TestApp.RunAsync(async () =>
+    {
+        await OpenAsync(await CreateAsync("Family", withItems: true));
+        await SeedAttentionAsync();
+        await ShowDashboardAsync();
+        var indexed = Dashboard.Tiles.Single(tile => tile.Id == ProcessingDashboard.IndexedId);
+        Assert.Null(indexed.Button);
+
+        // Paused first, so nothing that the buttons queue runs.
+        Get<ProcessingPause>().Pause();
+        await TestWait.UntilAsync(() => indexed.Button is not null, () => "the tile offers Resume");
+        Assert.Equal("Resume", indexed.Button!.Label);
+        Assert.Contains(indexed.Lines, line => line.Text == "Processing paused" && !line.IsLink);
+
+        breaker.Set(Unavailable("LM Studio"));
+        var provider = await RowAsync(ProcessingDashboard.ProvidersId);
+        Assert.Equal(("LM Studio unavailable", "It isn't answering."), (provider.Text, provider.Detail));
+        Assert.Same(provider, Dashboard.AttentionRows[0]);
+        provider.Button!.Command.Execute(null);
+        Assert.Equal(1, breaker.Checks);
+        breaker.Set(Unavailable("LM Studio"), Unavailable("Ollama"));
+        await TestWait.UntilAsync(() => provider.Text == "2 AI providers unavailable", () => provider.Text);
+        Assert.Null(provider.Detail);
+        breaker.Set();
+        await TestWait.UntilAsync(() => !Dashboard.AttentionRows.Contains(provider), () => "the provider row goes");
+
+        var failed = await RowAsync(LibraryDashboard.FailedId);
+        failed.Button!.Command.Execute(null);
+        await UntilQueuedAsync("Retry failed items in ");
+
+        var outdated = await RowAsync(ProcessingDashboard.OutdatedId);
+        outdated.Button!.Command.Execute(null);
+        await UntilQueuedAsync("Re-index 2 outdated items");
+        Assert.IsType<DashboardViewModel>(Regions.Browser);
+
+        indexed.Button!.Command.Execute(null);
+        await TestWait.UntilAsync(() => indexed.Button is null, () => "processing resumes");
     });
 
     [Theory]
@@ -274,6 +365,73 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         Assert.Same(Panel.Sections[0].Entries[0], Panel.SelectedEntry);
     });
 
+    // Review, suggestions, duplicates, outdated analysis and an offline folder, on top of the failed and missing items.
+    private async Task SeedAttentionAsync()
+    {
+        var library = Session.Current!;
+        var model = ModelRegistration.Create("local", "llava", "1", null, null, Now);
+        await library.Models.AddAsync(model, Token);
+        var items = (await library.Items.GetSummariesByIdsAsync(await library.Items.GetFilteredIdsAsync(new MediaItemFilter(), Token), Token))
+            .ToDictionary(item => item.FileName, item => item.Id);
+        await StoreRunAsync(items["a.jpg"], model, "Beach", staged: false);
+        await StoreRunAsync(items["c.gif"], model, "Dog", staged: false);
+        await StoreRunAsync(items["a.jpg"], model, "Beach day", staged: true);
+
+        // Its directory doesn't exist, as if its drive were unplugged.
+        var photos = Assert.Single(await library.Folders.GetAllAsync(Token));
+        photos.MarkOffline(Now);
+        await library.Folders.UpdateAvailabilityAsync(photos, Token);
+
+        while (await library.Duplicates.ReconcileAsync(100, Now, Token) is { Hashes: > 0 })
+        {
+        }
+    }
+
+    private async Task StoreRunAsync(Id<MediaItem> itemId, ModelRegistration model, string title, bool staged)
+    {
+        var run = AnalysisRun.Start(itemId, AnalyzerKeys.Describer, model, "p1", Now);
+        run.Complete(Now);
+        var values = new[] { AiFieldValue.For(run, DescriptiveField.Title, FieldValue.FromText(title), null, Now) };
+        var state = AnalyzerState.Done(itemId, AnalyzerKeys.Describer, run.Id, Now);
+        var analyzers = Session.Current!.AnalyzerStates;
+        if (staged)
+        {
+            await analyzers.StageRunAsync(run, values, [], state, Token);
+        }
+        else
+        {
+            await analyzers.ApplyRunAsync(run, values, [], 1, state, Token);
+        }
+    }
+
+    private static ProviderCircuitStatus Unavailable(string name) => new(name, name, "It isn't answering.", Now, IsConfiguration: false);
+
+    // Waits for a job whose description starts like this: processing is paused, so it stays queued.
+    private async Task UntilQueuedAsync(string description)
+    {
+        async Task<bool> IsQueuedAsync() =>
+            (await Session.Current!.Jobs.GetUnfinishedJobsAsync(Token)).Any(job => job.Description.StartsWith(description, StringComparison.Ordinal));
+
+        var queued = IsQueuedAsync();
+        await TestWait.UntilAsync(
+            () =>
+            {
+                if (queued is { IsCompletedSuccessfully: true, Result: false })
+                {
+                    queued = IsQueuedAsync();
+                }
+
+                return queued is { IsCompletedSuccessfully: true, Result: true };
+            },
+            () => $"a job '{description}' is queued");
+    }
+
+    private async Task<AttentionRow> RowAsync(string id)
+    {
+        await TestWait.UntilAsync(() => Dashboard.AttentionRows.Any(row => row.Id == id), () => $"the row {id} shows");
+        return Dashboard.AttentionRows.Single(row => row.Id == id);
+    }
+
     public ValueTask DisposeAsync() => app.DisposeAsync();
 
     private T Get<T>()
@@ -305,12 +463,22 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
     private static MediaItem Item(IndexedFolder folder, string path, MediaType type, MediaItemStatus status = MediaItemStatus.Pending)
     {
         var item = MediaItem.Discover(folder.Id, RelativePath.From(path), type, 1, Now, Now, null, Now);
+        if (path is "a.jpg" or "b.jpg")
+        {
+            // Two copies of one file, for the duplicates row.
+            item.SetHashes(item.Hashes with { ContentHash = 42 });
+        }
+
         if (status is MediaItemStatus.Indexed or MediaItemStatus.Error)
         {
             item.ChangeStatus(MediaItemStatus.Pending, Now);
         }
 
-        if (status != MediaItemStatus.Discovered)
+        if (status == MediaItemStatus.Error)
+        {
+            item.MarkFailed(new MediaItemError(ImportStages.Fingerprint, null, IsPermanent: false), "It failed.", Now);
+        }
+        else if (status != MediaItemStatus.Discovered)
         {
             item.ChangeStatus(status, Now);
         }
@@ -342,5 +510,34 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         await TestWait.UntilAsync(
             () => Dashboard.Tiles.All(tile => tile.IsLoaded) && Dashboard.IsContentShown && Dashboard.IsAttentionShown,
             () => "the dashboard loads");
+    }
+
+    private sealed class FakeBreaker : IProviderCircuitBreaker
+    {
+        public event EventHandler? Changed;
+
+        public IReadOnlyList<ProviderCircuitStatus> OpenCircuits { get; private set; } = [];
+
+        public int Checks { get; private set; }
+
+        public void Set(params ProviderCircuitStatus[] circuits)
+        {
+            OpenCircuits = circuits;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        public bool IsOpen(string providerId) => OpenCircuits.Any(status => status.ProviderId == providerId);
+
+        public void RecordSuccess(string providerId)
+        {
+        }
+
+        public bool RecordFailure(ClassifiedError error) => false;
+
+        public Task CheckNowAsync(CancellationToken cancellationToken = default)
+        {
+            Checks++;
+            return Task.CompletedTask;
+        }
     }
 }

@@ -349,6 +349,11 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
     public void RequestFocus() => FocusRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>
+    /// Raised when a text was searched, also the same one again.
+    /// </summary>
+    public event EventHandler? Submitted;
+
+    /// <summary>
     /// Searches for the text now, without waiting for the pause. Text replaces a picture or a "find similar" search.
     /// </summary>
     [RelayCommand]
@@ -357,6 +362,7 @@ public sealed partial class SearchBarViewModel : ViewModelBase, IDisposable
         timer.Stop();
         source.SetText(Text);
         Sync();
+        Submitted?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>

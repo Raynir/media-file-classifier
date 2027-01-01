@@ -54,6 +54,19 @@ public sealed class BrowserNavigator(IServiceProvider services)
         SetScope(scope);
     }
 
+    /// <summary>
+    /// Shows the media browser with the scope, search and filters it has, e.g. when the user searches while a page covers
+    /// it.
+    /// </summary>
+    public void ShowResults()
+    {
+        ShowBrowser();
+        if (services.GetService<LibraryItemsSource>() is { } items)
+        {
+            services.GetService<NavigationPanelViewModel>()?.HighlightScope(items.Scope);
+        }
+    }
+
     private void ShowBrowser()
     {
         // Without thumbnails (some test containers) there are no browser pages to swap.

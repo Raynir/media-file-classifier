@@ -29,6 +29,7 @@ public sealed class LibraryStatisticsMonitor : IDisposable
     private bool started;
     private bool refreshPending;
     private int version;
+    private Task? refreshing;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LibraryStatisticsMonitor"/> class.
@@ -83,7 +84,39 @@ public sealed class LibraryStatisticsMonitor : IDisposable
     /// Counts again now. Call it on the UI thread.
     /// </summary>
     /// <returns>A task that completes when the statistics are counted.</returns>
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => refreshing = CountAsync();
+
+    /// <summary>
+    /// Gets the statistics of the library that is open now, counting first if <see cref="Current"/> isn't about it yet.
+    /// Call it on the UI thread, after <see cref="Start"/>.
+    /// </summary>
+    /// <returns>The statistics, or <see langword="null"/> when they can't be read or no library is open.</returns>
+    public async Task<LibraryStatistics?> GetCurrentAsync()
+    {
+        Watch();
+        if (!libraryChanged)
+        {
+            return Current;
+        }
+
+        // Several callers share one count, and a count that a newer one replaced says nothing.
+        if (refreshing is not { IsCompleted: false })
+        {
+            _ = RefreshAsync();
+        }
+
+        Task counting;
+        do
+        {
+            counting = refreshing!;
+            await counting;
+        }
+        while (!ReferenceEquals(counting, refreshing));
+
+        return libraryChanged ? null : Current;
+    }
+
+    private async Task CountAsync()
     {
         var current = ++version;
         LibraryStatistics? statistics;

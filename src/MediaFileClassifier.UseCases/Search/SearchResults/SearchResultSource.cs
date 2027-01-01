@@ -306,6 +306,29 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
     public void ClearSimilar() => Replace(old => old.Similar is null ? null : Create(string.Empty, showLessRelevant: false, ScopeFilter(), filters: old.Filters));
 
     /// <summary>
+    /// Gets a value indicating whether the filters change because a library's stored ones come back, not because the user
+    /// set them. Read it while <see cref="Changed"/> is raised.
+    /// </summary>
+    public bool IsRestoringFilters { get; private set; }
+
+    /// <summary>
+    /// Sets the filters stored with the library, as <see cref="SetFilters"/> does.
+    /// </summary>
+    /// <param name="filters">The filters.</param>
+    public void RestoreFilters(FilterState filters)
+    {
+        IsRestoringFilters = true;
+        try
+        {
+            SetFilters(filters);
+        }
+        finally
+        {
+            IsRestoringFilters = false;
+        }
+    }
+
+    /// <summary>
     /// Sets the active filters (E10-S01-T03) and runs the current search, or browsing, again with them. The text,
     /// reference image or "find similar" item stays; the source of a "find similar" search is still pinned first.
     /// </summary>

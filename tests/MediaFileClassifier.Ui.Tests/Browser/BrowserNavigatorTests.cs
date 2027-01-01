@@ -102,6 +102,22 @@ public sealed class BrowserNavigatorTests : IAsyncDisposable
         Assert.Equal(LibraryNavigation.TagsKey, Panel.SelectedEntry?.Key);
     });
 
+    [Fact]
+    public Task ShowResults_KeepsTheSearch_AndHighlightsTheScopesEntry() => TestApp.RunAsync(() =>
+    {
+        StartElsewhere();
+        Items.Scope = BrowseScope.Favorites;
+        var filters = Results.Filters;
+
+        app.Services.GetRequiredService<BrowserNavigator>().ShowResults();
+
+        Assert.False(app.Services.GetRequiredService<BrowserPages>().IsTagsShown);
+        Assert.Equal(BrowseScope.Favorites, Items.Scope);
+        Assert.Equal("beach", Results.Capture().Text);
+        Assert.Equal(filters, Results.Filters);
+        Assert.Equal(LibraryNavigation.FavoritesKey, Panel.SelectedEntry?.Key);
+    });
+
     public ValueTask DisposeAsync() => app.DisposeAsync();
 
     // The Tags page over a browser with a folder, a text and a filter.

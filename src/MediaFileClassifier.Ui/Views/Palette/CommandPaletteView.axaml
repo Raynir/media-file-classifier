@@ -24,20 +24,20 @@
   </UserControl.Styles>
   <Panel x:Name="Backdrop" Background="Transparent">
     <Border x:Name="Card"
-            Margin="16,80,16,16"
-            MaxWidth="560"
+            Margin="{DynamicResource Margin.Palette}"
+            MaxWidth="{DynamicResource Size.Palette.Width}"
             VerticalAlignment="Top"
             Background="{DynamicResource Brush.Surface.Panel}"
             BorderBrush="{DynamicResource Brush.Border.Control}"
             BorderThickness="1"
             CornerRadius="{DynamicResource Radius.Control}"
-            BoxShadow="0 8 24 0 #50000000">
+            BoxShadow="{DynamicResource Shadow.Flyout}">
       <StackPanel>
-        <DockPanel Margin="8">
+        <DockPanel Margin="{DynamicResource Margin.PaletteBox}">
           <Button x:Name="BackButton"
                   DockPanel.Dock="Left"
                   Classes="Subtle"
-                  Margin="0,0,8,0"
+                  Margin="{DynamicResource Margin.PaletteBack}"
                   Focusable="False"
                   IsVisible="{Binding IsSecondStep}"
                   AutomationProperties.Name="{l:Loc Palette_Back}">
@@ -50,7 +50,7 @@
                    AutomationProperties.ControlTypeOverride="ComboBox" />
         </DockPanel>
         <ListBox x:Name="Rows"
-                 MaxHeight="400"
+                 MaxHeight="{DynamicResource Size.Palette.List}"
                  Background="Transparent"
                  Focusable="False"
                  ItemsSource="{Binding Rows}"
@@ -59,14 +59,14 @@
                  AutomationProperties.Name="{l:Loc Palette_List}">
           <ListBox.DataTemplates>
             <DataTemplate DataType="p:PaletteHeading">
-              <TextBlock Classes="Secondary" Text="{Binding Title}" Margin="15,6,12,2" AutomationProperties.HeadingLevel="2" />
+              <TextBlock Classes="Secondary" Text="{Binding Title}" Margin="{DynamicResource Margin.PaletteHeading}" AutomationProperties.HeadingLevel="2" />
             </DataTemplate>
             <DataTemplate DataType="p:PaletteEntry">
               <Border Classes="Row" Classes.Unavailable="{Binding !IsAvailable}" Background="Transparent" AutomationProperties.Name="{Binding AccessibleName}">
-                <Grid ColumnDefinitions="20,*,Auto" RowDefinitions="Auto,Auto" Margin="8,6,12,6">
+                <Grid ColumnDefinitions="20,*,Auto" RowDefinitions="Auto,Auto" Margin="{DynamicResource Margin.PaletteRow}">
                   <TextBlock Text="✓" IsVisible="{Binding IsChecked}" />
                   <v:MatchedTextBlock Grid.Column="1" Source="{Binding Label}" Matched="{Binding Matched}" TextWrapping="Wrap" />
-                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+                  <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" Margin="{DynamicResource Margin.PaletteGesture}">
                     <TextBlock Classes="Secondary" Text="{Binding Gesture}" IsVisible="{Binding Gesture, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     <TextBlock Text="›" IsVisible="{Binding HasSubmenu}" />
                   </StackPanel>
@@ -82,7 +82,7 @@
             </DataTemplate>
           </ListBox.DataTemplates>
         </ListBox>
-        <StackPanel Margin="16,8,16,16" Spacing="4" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <StackPanel Margin="{DynamicResource Margin.PaletteMessage}" Spacing="{DynamicResource Space.XS}" IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
           <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" />
           <TextBlock Classes="Secondary" Text="{Binding Hint}" TextWrapping="Wrap" IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}" />
           <Button x:Name="RetryButton" Content="{l:Loc Palette_Retry}" IsVisible="{Binding CanRetry}" />

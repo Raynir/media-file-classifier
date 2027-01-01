@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Dashboard"
+             x:Class="MediaFileClassifier.Ui.Views.Dashboard.RecentActivityView"
+             x:DataType="vm:RecentActivityViewModel">
+  <!-- The newest entries of the activity log (MFC-868): when, what, and the entry's link. -->
+  <ItemsControl x:Name="EntryList" ItemsSource="{Binding Rows}" Grid.IsSharedSizeScope="True">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate DataType="vm:RecentActivityRow">
+        <Grid ColumnSpacing="{DynamicResource Space.M}" Margin="{DynamicResource Padding.Compact}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" SharedSizeGroup="When" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Classes="Secondary" Text="{Binding When}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw" />
+          <TextBlock Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.Name="{Binding AccessibleName}">
+            <Run Text="{Binding Title}" />
+            <Run Text="{Binding Detail}" Foreground="{DynamicResource Brush.Text.Secondary}" />
+          </TextBlock>
+          <HyperlinkButton Grid.Column="2"
+                           Content="{l:Loc Activity_ShowItems}"
+                           Command="{Binding ShowItemsCommand}"
+                           IsVisible="{Binding ShowItemsCommand, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Grid>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

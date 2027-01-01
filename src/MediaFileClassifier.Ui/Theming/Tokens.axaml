@@ -228,6 +228,7 @@
   <CornerRadius x:Key="Radius.Tile">4</CornerRadius>
   <CornerRadius x:Key="Radius.Tooltip">12</CornerRadius>
   <CornerRadius x:Key="Radius.Pill">999</CornerRadius>
+  <CornerRadius x:Key="Radius.ChartBar">4,4,0,0</CornerRadius>
   <Thickness x:Key="Border.Thin">1</Thickness>
   <!-- The keyboard focus ring (E16-S03), drawn in Brush.State.Focus around the focused control. -->
   <Thickness x:Key="Border.FocusRing">2</Thickness>
@@ -288,6 +289,7 @@
   <x:Double x:Key="Size.Dashboard.MaxWidth">1200</x:Double>
   <x:Double x:Key="Size.Dashboard.Bar">8</x:Double>
   <x:Double x:Key="Size.Dashboard.Square">8</x:Double>
+  <x:Double x:Key="Size.Dashboard.Plot">120</x:Double>
   <x:Double x:Key="Size.Icon">24</x:Double>
   <x:Double x:Key="Size.Icon.Small">12</x:Double>
   <x:Double x:Key="Size.Icon.Large">48</x:Double>

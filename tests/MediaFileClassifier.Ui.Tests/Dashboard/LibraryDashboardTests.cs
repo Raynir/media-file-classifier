@@ -1,5 +1,7 @@
 using Avalonia.Threading;
+using MediaFileClassifier.Domain.Activity;
 using MediaFileClassifier.Domain.Analysis;
+using MediaFileClassifier.UseCases.Activity;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Infrastructure.Abstractions.Repositories;
@@ -160,6 +162,66 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         await ShowDashboardAsync();
         media.Lines[2].OpenCommand.Execute(null);
         Assert.Equal(SortChoice.Natural(SortMode.Size), Results.Sort);
+    });
+
+    [Fact]
+    public Task TheChart_ShowsTheYears_AndEachBarListsItsItems() => TestApp.RunAsync(async () =>
+    {
+        await OpenAsync(await CreateAsync("Family", withItems: true));
+        var library = Session.Current!;
+        var folder = Assert.Single(await library.Folders.GetAllAsync(Token));
+
+        // A wrong date far ahead has its own bar, and years without items keep their place.
+        await library.Items.AddRangeAsync([Dated(folder, "old.jpg", 2023), Dated(folder, "wrong.jpg", 2099)], Token);
+        await ShowDashboardAsync();
+
+        var chart = await ChartAsync();
+        Assert.Equal("Photos and videos by year", Assert.Single(Dashboard.MiddleParts).Heading);
+        Assert.Equal(["2023", "2024", "2025", "2026", "Later"], chart.Bars.Select(bar => bar.Label));
+        Assert.Equal(["2023: 1 item. Opens them.", "2024: 0 items. Opens them."], chart.Bars.Take(2).Select(bar => bar.AccessibleName));
+        Assert.Equal(["", "", "", "6", ""], chart.Bars.Select(bar => bar.Value));
+        Assert.Equal(DateChartViewModel.PlotHeight, chart.Bars[3].Height);
+        Assert.Equal(0, chart.Bars[1].Height);
+
+        foreach (var (index, count) in new[] { (0, 1), (1, 0), (3, 6), (4, 1) })
+        {
+            await ShowDashboardAsync();
+            chart = await ChartAsync();
+            chart.Bars[index].OpenCommand.Execute(null);
+
+            Assert.IsType<ThumbnailGridViewModel>(Regions.Browser);
+            Assert.Equal(count, await Results.CountAsync(Token));
+        }
+    });
+
+    [Fact]
+    public Task RecentActivity_ShowsTheNewestFive_AndFollowsTheLog() => TestApp.RunAsync(async () =>
+    {
+        await OpenAsync(await CreateAsync("Family", withItems: true));
+        await ShowDashboardAsync();
+
+        // Nothing logged: the part is hidden.
+        var part = Assert.Single(Dashboard.EndParts);
+        Assert.False(part.IsShown);
+
+        var library = Session.Current!;
+        var folder = Assert.Single(await library.Folders.GetAllAsync(Token));
+        for (var i = 6; i >= 0; i--)
+        {
+            var when = Get<TimeProvider>().GetUtcNow().AddDays(-i);
+            await library.Activity.AddAsync(
+                ActivityEvent.Create(ActivityEventType.FolderAdded, ActivitySeverity.Info, when, $"Folder {i}", folderId: folder.Id), Token);
+        }
+
+        Get<ActivityChanges>().Raise();
+        var recent = Assert.IsType<RecentActivityViewModel>(part.Content);
+        await TestWait.UntilAsync(() => part.IsShown && recent.Rows.Count == ActivityDashboard.Count, () => $"{recent.Rows.Count} entries show");
+
+        Assert.Equal("Yesterday", recent.Rows[1].When);
+        Assert.Contains("Folder 0", recent.Rows[0].Detail, StringComparison.Ordinal);
+        Assert.Contains("Folder 4", recent.Rows[4].Detail, StringComparison.Ordinal);
+        recent.Rows[0].ShowItemsCommand!.Execute(null);
+        Assert.IsType<ThumbnailGridViewModel>(Regions.Browser);
     });
 
     [Fact]
@@ -434,6 +496,21 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
     {
         await TestWait.UntilAsync(() => Dashboard.AttentionRows.Any(row => row.Id == id), () => $"the row {id} shows");
         return Dashboard.AttentionRows.Single(row => row.Id == id);
+    }
+
+    private async Task<DateChartViewModel> ChartAsync()
+    {
+        var chart = Assert.IsType<DateChartViewModel>(Assert.Single(Dashboard.MiddleParts).Content);
+        await TestWait.UntilAsync(() => Dashboard.MiddleParts[0].IsShown && chart.Bars.Count > 0, () => "the chart shows");
+        return chart;
+    }
+
+    private static MediaItem Dated(IndexedFolder folder, string path, int year)
+    {
+        var date = new DateTimeOffset(year, 6, 15, 12, 0, 0, TimeSpan.Zero);
+        var item = MediaItem.Discover(folder.Id, RelativePath.From(path), MediaType.Image, 1, date, date, null, Now);
+        item.ChangeStatus(MediaItemStatus.Pending, Now);
+        return item;
     }
 
     public ValueTask DisposeAsync() => app.DisposeAsync();

@@ -19,7 +19,7 @@ public sealed partial class DashboardPart : DashboardElement<PartFigures>
     /// <param name="titleKey">The resource key of the heading.</param>
     /// <param name="order">The position among the parts of the same place.</param>
     /// <param name="place">Where it goes.</param>
-    /// <param name="content">A view model that <see cref="ViewLocator"/> maps to a view. The load keeps it up to date.</param>
+    /// <param name="content">A view model that <see cref="ViewLocator"/> maps to a view. <see cref="PartFigures.Show"/> keeps it up to date.</param>
     /// <param name="load">Loads the content, or gives <see langword="null"/> when there is nothing to show.</param>
     /// <param name="linkKey">The resource key of a link next to the heading, or <see langword="null"/>.</param>
     /// <param name="openLink">What the link opens.</param>
@@ -80,6 +80,8 @@ public sealed partial class DashboardPart : DashboardElement<PartFigures>
     /// <inheritdoc />
     protected override void Apply(PartFigures? figures)
     {
+        // Here, so that figures that arrive after the page was left never reach the content.
+        figures?.Show?.Invoke();
         OnPropertyChanged(nameof(Heading));
         OnPropertyChanged(nameof(IsShown));
     }
@@ -103,7 +105,8 @@ public sealed partial class DashboardPart : DashboardElement<PartFigures>
 /// Tells that a part has something to show.
 /// </summary>
 /// <param name="Heading">Another heading than the part's own, localized, or <see langword="null"/>.</param>
-public sealed record PartFigures(string? Heading = null);
+/// <param name="Show">Puts what was loaded into the content, or <see langword="null"/>.</param>
+public sealed record PartFigures(string? Heading = null, Action? Show = null);
 
 /// <summary>
 /// Where a part of the dashboard goes.

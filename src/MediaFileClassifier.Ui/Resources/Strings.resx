@@ -10662,4 +10662,42 @@ Destination: {2}</value>
     <value>Try again: {0}</value>
     <comment>{0} is the title of what could not be loaded.</comment>
   </data>
+  <data name="Dashboard_Chart_Years" xml:space="preserve">
+    <value>Photos and videos by year</value>
+  </data>
+  <data name="Dashboard_Chart_Months" xml:space="preserve">
+    <value>Photos and videos by month</value>
+  </data>
+  <data name="Dashboard_Chart_Earlier" xml:space="preserve">
+    <value>Earlier</value>
+  </data>
+  <data name="Dashboard_Chart_Later" xml:space="preserve">
+    <value>Later</value>
+    <comment>The last bar: items dated after the current year.</comment>
+  </data>
+  <data name="Dashboard_Chart_Bar_One" xml:space="preserve">
+    <value>{0}: {1} item</value>
+    <comment>{0} is a year, a month, Earlier or Later; {1} is 1.</comment>
+  </data>
+  <data name="Dashboard_Chart_Bar_Other" xml:space="preserve">
+    <value>{0}: {1} items</value>
+    <comment>{0} is a year, a month, Earlier or Later.</comment>
+  </data>
+  <data name="Dashboard_Chart_Bar_Name" xml:space="preserve">
+    <value>{0}. Opens them.</value>
+    <comment>{0} is the bar, e.g. "2024: 3,120 items".</comment>
+  </data>
+  <data name="Dashboard_Chart_Note" xml:space="preserve">
+    <value>Items without a date taken are placed by their file date.</value>
+  </data>
+  <data name="Dashboard_Recent" xml:space="preserve">
+    <value>Recent activity</value>
+  </data>
+  <data name="Dashboard_OpenActivityLog" xml:space="preserve">
+    <value>Open activity log</value>
+  </data>
+  <data name="Dashboard_Back" xml:space="preserve">
+    <value>‹ Dashboard</value>
+    <comment>The link above the results that a click on the dashboard opened.</comment>
+  </data>
 </root>

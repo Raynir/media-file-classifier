@@ -10,7 +10,7 @@ A feature implements `IDashboardContributor` and registers it in its module with
 |---------|-------|--------------|
 | `DashboardTile` | Your library | `TileFigures`: the value, then optional lines (each can be a link and a share of the bar), a progress bar and a button |
 | `AttentionRow` | Needs attention, by order: problems first, then things to do | `AttentionFigures`: text, detail and an optional button |
-| `DashboardPart` | Between or after these sections | `PartFigures`; the part brings its own content view model, whose view is registered in `ViewLocator` |
+| `DashboardPart` | Between or after these sections | `PartFigures`; the part brings its own content view model, whose view is registered in `ViewLocator`. `PartFigures.Show` puts what was loaded into it |
 
 Each has an ID, a title key, an order and a load function. A row or a part whose load returns `null` has nothing to show and is hidden; a tile always shows, so it returns figures.
 
@@ -26,11 +26,18 @@ Each has an ID, a title key, an order and a load function. A row or a part whose
 | `LibraryDashboard` | Items, Media files, Library data; offline folders, failed, missing, duplicates |
 | `ProcessingDashboard` | Indexed; unavailable AI providers, outdated analysis |
 | `ReviewDashboard` | Items to review, new suggestions |
+| `DateChartDashboard` | Photos and videos by year |
+| `ActivityDashboard` | Recent activity |
 
 Rows are ordered by their order number: providers 100, folders 200, failed 300, missing 400, review 500, suggestions 600, duplicates 700, outdated 800.
 
 - **Analyze** goes through `AnalysisRunner`, as the Analyze commands do: it asks from 500 items and offers to stage the results. Each item runs only its outdated analyzers. The button is disabled while a re-analysis is queued or running.
 - **Outdated analysis** is counted by the browser's own search, so it matches the filter, and at most every 10 s.
+
+## Chart and recent activity
+
+- **Chart:** one bar per year, or per month when everything lies within 24 months (`GetItemsByDateQuery`), at most every 10 s. Everything older than 30 years is the first bar, Earlier; everything after the current year is the last, Later. It is hidden with fewer than two bars. A click sets the Date filter, so the list holds exactly the bar's items. The chart is one Tab stop: Left, Right, Home and End move between the bars. Bars are at most 48 px wide and packed from the left; year labels are left out evenly when they don't fit.
+- **Recent activity:** the newest 5 entries of the activity log with their "Show items" link, hidden while the log is empty.
 
 ## Behaviour
 

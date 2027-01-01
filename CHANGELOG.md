@@ -39,6 +39,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ### Fixed
 
+- "Looking for duplicates in the background..." on the Duplicates page now goes away when the run ends, is cancelled or fails (MFC-1252).
 - The Outdated analysis filter also finds the videos that can be transcribed since speech recognition became available, as re-analysis does.
 - Cancelling "Find duplicates now", or closing the library meanwhile, no longer waits for up to 200 videos to be compared, which could take half a minute or more when the videos have many keyframes (MFC-1251).
 - Rotated videos, such as many portrait phone videos, showed no picture in the details preview. They play upright now, there and in the full-screen viewer (MFC-484).

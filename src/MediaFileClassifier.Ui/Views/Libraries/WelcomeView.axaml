@@ -7,10 +7,6 @@
              x:DataType="vm:WelcomeViewModel">
   <!-- Provisional welcome screen (D095). E02-S01-T00 and E02-S02-T00 design the real one. -->
   <Panel>
-    <!-- No title row: the buttons that reopen a collapsed panel lie over the top corners (D1470). -->
-    <shv:PageHeaderRow VerticalAlignment="Top">
-      <Panel />
-    </shv:PageHeaderRow>
     <ScrollViewer>
       <StackPanel HorizontalAlignment="Center"
                   VerticalAlignment="Center"
@@ -97,5 +93,9 @@
         </StackPanel>
       </StackPanel>
     </ScrollViewer>
+    <!-- No title row: the buttons that reopen a collapsed panel lie over the top corners (D1470). -->
+    <shv:PageHeaderRow VerticalAlignment="Top">
+      <Panel />
+    </shv:PageHeaderRow>
   </Panel>
 </UserControl>

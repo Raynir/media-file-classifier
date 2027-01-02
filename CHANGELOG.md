@@ -4,6 +4,15 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Changed
+
+- The navigation panel's menu button and library switcher share one row, with no "Libraries" title. Zero counts are hidden, counts line up with the section buttons, hint rows can't be selected and the collapsed rail has one icon size and no empty sections.
+- Selected rows in trees and lists have the same quiet look as selected tiles.
+- Toolbar icons and the details panel's collapse button are smaller.
+- A collapsed panel's button sits in the page's first row, so a narrow window no longer has an empty strip.
+- Toasts stay above a page's bottom buttons.
+- The setup wizard shows without the side panels and the model banner, and the welcome screen without the details panel.
+
 ## 1.11.0 — 2027-01-01
 
 ### Added

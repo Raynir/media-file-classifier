@@ -202,7 +202,7 @@
             <TextBlock Text="{Binding ResultText}" Opacity="0" IsHitTestVisible="False" VerticalAlignment="Bottom" AutomationProperties.LiveSetting="Polite" />
           </Panel>
 
-          <Border x:Name="SelectionBar"
+          <Border shv:ToastFloor.IsButtonBar="True" x:Name="SelectionBar"
                   Grid.Row="2"
                   IsVisible="{Binding HasSelection}"
                   Background="{DynamicResource Brush.Surface.Panel}"

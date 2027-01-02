@@ -91,10 +91,19 @@ public sealed class MainWindowViewModel : ViewModelBase
         Menu = menu;
         StatusBar = statusBar;
         Shortcuts = shortcuts;
-        // A drawer left open when the setup wizard takes the window would leave its scrim behind (D1476).
+        // A drawer over a panel that the page doesn't show would leave only its scrim (D1476): close it, whether the
+        // page changes under an open drawer or a command opens one during setup.
         regions.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(ShellRegions.IsSetup) && regions.IsSetup)
+            if ((e.PropertyName == nameof(ShellRegions.IsSetup) && regions.IsSetup)
+                || (e.PropertyName == nameof(ShellRegions.HasDetails) && !regions.HasDetails && layout.Details.IsDrawerOpen))
+            {
+                layout.CloseDrawers();
+            }
+        };
+        layout.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ShellLayout.IsAnyDrawerOpen) && layout.IsAnyDrawerOpen && regions.IsSetup)
             {
                 layout.CloseDrawers();
             }

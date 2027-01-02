@@ -1,0 +1,140 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Guide"
+             xmlns:g="using:MediaFileClassifier.Ui.Guide"
+             xmlns:v="using:MediaFileClassifier.Ui.Views.Guide"
+             xmlns:c="using:MediaFileClassifier.Ui.Controls"
+             xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             x:Class="MediaFileClassifier.Ui.Views.Guide.GuideView"
+             x:DataType="vm:GuideViewModel"
+             Background="{DynamicResource Brush.Surface.Content}">
+  <UserControl.Styles>
+    <!-- Long texts are read at 14 px (D1517). -->
+    <Style Selector="SelectableTextBlock.GuideText">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Subtitle}" />
+      <Setter Property="LineHeight" Value="24" />
+    </Style>
+    <Style Selector="TextBlock.GuideText">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Subtitle}" />
+    </Style>
+    <Style Selector="SelectableTextBlock.GuideTitle">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.GuideTitle}" />
+      <Setter Property="FontWeight" Value="{DynamicResource FontWeight.Title}" />
+    </Style>
+    <Style Selector="SelectableTextBlock.GuideHeading">
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Title}" />
+      <Setter Property="FontWeight" Value="{DynamicResource FontWeight.Title}" />
+    </Style>
+    <Style Selector="SelectableTextBlock.GuideCaption">
+      <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    </Style>
+    <Style Selector="Button.GuideNav">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="MinHeight" Value="28" />
+    </Style>
+    <Style Selector="Button.GuideNav:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <!-- A command in the text is a bordered button (D1509). -->
+    <Style Selector="Button.GuideCommand">
+      <Setter Property="Background" Value="{DynamicResource Brush.Surface.Input}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Control}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="TreeView#TopicTree TreeViewItem">
+      <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" x:DataType="vm:GuideNodeViewModel" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Title}" x:DataType="vm:GuideNodeViewModel" />
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <Grid x:Name="Layout" ColumnDefinitions="264,*">
+      <Border x:Name="ListPane" IsVisible="{Binding IsListShown}"
+              Background="{DynamicResource Brush.Surface.Panel}"
+              BorderBrush="{DynamicResource Brush.Border.Divider}" BorderThickness="0,0,1,0">
+        <DockPanel Margin="12">
+          <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Margin="0,0,0,8"
+                   Text="{Binding SearchText}" PlaceholderText="{l:Loc Guide_Search}"
+                   AutomationProperties.Name="{l:Loc Guide_Search}">
+            <TextBox.InnerLeftContent>
+              <PathIcon Data="{DynamicResource Icon.Search}" Width="12" Height="12" Margin="8,0,0,0" />
+            </TextBox.InnerLeftContent>
+            <TextBox.InnerRightContent>
+              <Button x:Name="ClearSearchButton" Classes="GuideNav" Command="{Binding ClearSearchCommand}"
+                      IsVisible="{Binding IsSearching}" ToolTip.Tip="{l:Loc Guide_ClearSearch}"
+                      AutomationProperties.Name="{l:Loc Guide_ClearSearch}">
+                <PathIcon Data="{DynamicResource Icon.Close}" Width="10" Height="10" />
+              </Button>
+            </TextBox.InnerRightContent>
+          </TextBox>
+          <Panel>
+            <TreeView x:Name="TopicTree" IsVisible="{Binding !IsSearching}" Background="Transparent"
+                      ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedNode}"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                      AutomationProperties.Name="{l:Loc Guide_TopicList}">
+              <TreeView.ItemTemplate>
+                <TreeDataTemplate x:DataType="vm:GuideNodeViewModel" ItemsSource="{Binding Children}">
+                  <TextBlock Text="{Binding Title}" TextWrapping="Wrap" HorizontalAlignment="Left" Classes.Label="{Binding IsGroup}" />
+                </TreeDataTemplate>
+              </TreeView.ItemTemplate>
+            </TreeView>
+            <DockPanel x:Name="ResultsPane" IsVisible="{Binding HasResults}">
+              <TextBlock x:Name="ResultCount" DockPanel.Dock="Top" Classes="Secondary" Margin="4,0,0,8"
+                         Text="{Binding ResultCountText}" AutomationProperties.LiveSetting="Polite" />
+              <ListBox x:Name="ResultList" Background="Transparent" ItemsSource="{Binding Results}"
+                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="g:GuideSearchResult">
+                    <StackPanel Spacing="2" Margin="0,4">
+                      <c:HighlightedText Source="{Binding Title}" Terms="{Binding $parent[v:GuideView].Terms}"
+                                         TextWrapping="Wrap" Classes="Label" />
+                      <c:HighlightedText Source="{Binding Line}" Terms="{Binding $parent[v:GuideView].Terms}"
+                                         TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Text="{Binding Heading}" IsVisible="{Binding HasHeading}" Classes="Secondary"
+                                 TextWrapping="Wrap" />
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+            <StackPanel x:Name="NothingFound" IsVisible="{Binding HasNoResults}" Spacing="4" Margin="8,32">
+              <TextBlock Classes="Label" Text="{Binding NothingFoundText}" TextWrapping="Wrap" TextAlignment="Center"
+                         AutomationProperties.LiveSetting="Polite" />
+              <TextBlock Text="{l:Loc Guide_NothingFoundHint}" TextWrapping="Wrap" TextAlignment="Center" />
+            </StackPanel>
+          </Panel>
+        </DockPanel>
+      </Border>
+      <DockPanel x:Name="TopicPane" Grid.Column="1" IsVisible="{Binding IsTopicShown}">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="24,8,24,0">
+          <Button x:Name="TopicsButton" Command="{Binding ToggleTopicsCommand}" IsVisible="{Binding IsNarrow}">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <PathIcon Data="{DynamicResource Icon.Menu}" Width="12" Height="12" />
+              <TextBlock Text="{l:Loc Guide_Topics}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="BackButton" Classes="GuideNav" Command="{Binding GoBackCommand}"
+                  ToolTip.Tip="{l:Loc Guide_Back}" AutomationProperties.Name="{l:Loc Guide_Back}">
+            <PathIcon Data="{DynamicResource Icon.ChevronLeft}" Width="12" Height="12" />
+          </Button>
+          <Button x:Name="ForwardButton" Classes="GuideNav" Command="{Binding GoForwardCommand}"
+                  ToolTip.Tip="{l:Loc Guide_Forward}" AutomationProperties.Name="{l:Loc Guide_Forward}">
+            <PathIcon Data="{DynamicResource Icon.ChevronRight}" Width="12" Height="12" />
+          </Button>
+        </StackPanel>
+        <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+          <v:GuideTopicView x:Name="Topic" MaxWidth="640" Margin="24,8,24,32" HorizontalAlignment="Left" />
+        </ScrollViewer>
+      </DockPanel>
+    </Grid>
+    <Border x:Name="PictureOverlay" IsVisible="False" Background="{DynamicResource Brush.Surface.Window}">
+      <DockPanel Margin="12">
+        <Button x:Name="ClosePictureButton" DockPanel.Dock="Top" HorizontalAlignment="Right" Classes="GuideNav"
+                ToolTip.Tip="{l:Loc Guide_ClosePicture}" AutomationProperties.Name="{l:Loc Guide_ClosePicture}">
+          <PathIcon Data="{DynamicResource Icon.Close}" Width="12" Height="12" />
+        </Button>
+        <Image x:Name="FullPicture" Stretch="Uniform" StretchDirection="DownOnly" />
+      </DockPanel>
+    </Border>
+  </Panel>
+</UserControl>

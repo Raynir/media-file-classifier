@@ -100,4 +100,9 @@ public sealed record AppSettings
     /// Gets a value indicating whether the operating system has said once that the hidden app goes on working (E05-S07).
     /// </summary>
     public bool HiddenNoticeShown { get; init; }
+
+    /// <summary>
+    /// Gets what the guide window remembers, or <see langword="null"/> before it was first opened.
+    /// </summary>
+    public GuideState? Guide { get; init; }
 }

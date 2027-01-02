@@ -49,7 +49,7 @@ public sealed class MenuGroupingTests
         "library.analyze-pending library.analyze-results library.retry-failed - view.processing-queue view.activity-log - view.command-palette tools.settings tools.pseudo-localization")]
     [InlineData(
         CommandGroups.Help,
-        "help.keyboard-shortcuts help.setupWizard - help.update help.check-for-updates - help.open-log-folder help.copy-diagnostics - help.about")]
+        "help.guide help.keyboard-shortcuts help.setupWizard - help.update help.check-for-updates - help.open-log-folder help.copy-diagnostics - help.about")]
     public async Task AGroup_HasItsCommandsInOrder_WithSeparators(string group, string expected)
     {
         await using var app = TestServices.Build(fullStack: true);

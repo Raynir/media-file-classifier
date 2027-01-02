@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text.Json;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
@@ -1785,7 +1786,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     // The newest one: a dialog can ask its question in a window of its own (Custom fields, MFC-512).
     private Window? Dialog()
     {
-        var dialog = window.OwnedWindows.LastOrDefault();
+        // The guide isn't owned by the main window (D1505), so it counts only while no dialog is open (MFC-1262).
+        var dialog = window.OwnedWindows.LastOrDefault()
+            ?? (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Windows
+                .OfType<Ui.Views.Guide.GuideWindow>().FirstOrDefault();
         while (dialog?.OwnedWindows.LastOrDefault() is { } child)
         {
             dialog = child;

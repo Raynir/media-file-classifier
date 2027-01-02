@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- An in-app guide (MFC-1262): **Help › Guide** opens it in a window of its own, with a topic list, search over titles and texts, Back and Forward, buttons that run commands with your shortcut beside them, and links to topics and Settings. It works offline. Its first topic is "Add folders and files"; the others follow.
+
 ### Changed
 
 - Settings, pages and texts (MFC-1260): only library settings carry a badge; the search settings are in Search and General has small headings; settings share one left and one right edge; Updates no longer shows an empty "Update status"; the indexed folder list keeps at least three rows; an empty New suggestions page is a centred message; Pending review's rows share one height and the page size sits by the page buttons; placeholders are readable; button rows wrap; texts use US spelling; the setup wizard also hides the toolbar.

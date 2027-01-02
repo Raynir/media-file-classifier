@@ -17,6 +17,7 @@ public sealed partial class GuidePresenter(GuideViewModel viewModel, ISettingsSe
 {
     private GuideWindow? window;
     private WindowPlacement? normal;
+    private WindowState restored;
 
     /// <summary>Gets a value indicating whether the platform has windows.</summary>
     public static bool IsSupported => Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime;
@@ -37,7 +38,7 @@ public sealed partial class GuidePresenter(GuideViewModel viewModel, ISettingsSe
         {
             if (window.WindowState == WindowState.Minimized)
             {
-                window.WindowState = WindowState.Normal;
+                window.WindowState = restored;
             }
 
             window.Activate();
@@ -123,6 +124,11 @@ public sealed partial class GuidePresenter(GuideViewModel viewModel, ISettingsSe
 
     private void Track(GuideWindow opened)
     {
+        if (opened.WindowState != WindowState.Minimized)
+        {
+            restored = opened.WindowState;
+        }
+
         if (opened.WindowState == WindowState.Normal)
         {
             normal = new WindowPlacement(opened.Position.X, opened.Position.Y, opened.ClientSize.Width, opened.ClientSize.Height, false);

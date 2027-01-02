@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using MediaFileClassifier.Infrastructure.Abstractions.Settings;
 using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Settings;
+using MediaFileClassifier.Ui.Shell;
 
 namespace MediaFileClassifier.Ui.Guide;
 
@@ -30,8 +31,10 @@ public interface IGuideHost
 }
 
 /// <summary>The guide's host in the desktop app.</summary>
-public sealed class GuideHost(Lazy<SettingsWindowPresenter> settings) : IGuideHost
+public sealed class GuideHost(Lazy<SettingsWindowPresenter> settings, IAppPresence? presence = null) : IGuideHost
 {
+    private bool isRunning;
+
     /// <inheritdoc />
     public bool IsDialogOpen => Desktop?.Windows.Any(window => window.IsDialog && window.IsVisible) ?? false;
 
@@ -52,21 +55,36 @@ public sealed class GuideHost(Lazy<SettingsWindowPresenter> settings) : IGuideHo
     /// <inheritdoc />
     public void Run(AppCommand command)
     {
-        if (Desktop?.MainWindow is { } main)
+        // A second click must not stack another folder picker, which isn't a window the guide can see.
+        if (isRunning)
         {
-            if (main.WindowState == WindowState.Minimized)
-            {
-                main.WindowState = WindowState.Normal;
-            }
-
-            main.Activate();
+            return;
         }
 
-        Dispatcher.UIThread.Post(() => _ = command.ExecuteAsync());
+        isRunning = true;
+        presence?.BringToFront();
+        Dispatcher.UIThread.Post(() => _ = RunAsync(command));
     }
 
     /// <inheritdoc />
-    public void OpenSettings(string category) => settings.Value.Show(category);
+    public void OpenSettings(string category)
+    {
+        // The settings window is owned by the main window, so it doesn't show while that is minimized.
+        presence?.BringToFront();
+        settings.Value.Show(category);
+    }
+
+    private async Task RunAsync(AppCommand command)
+    {
+        try
+        {
+            await command.ExecuteAsync();
+        }
+        finally
+        {
+            isRunning = false;
+        }
+    }
 
     private sealed class Watch(IDisposable opened, IDisposable closed) : IDisposable
     {

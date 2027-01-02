@@ -20,6 +20,9 @@ public interface IGuidePictures
 /// </summary>
 public sealed class GuidePictures : IGuidePictures
 {
+    // A topic is rebuilt on every search keystroke and theme change, so each picture is decoded once.
+    private readonly Dictionary<Uri, Bitmap> loaded = [];
+
     /// <summary>The asset paths to try, best first.</summary>
     /// <param name="topicId">The topic.</param>
     /// <param name="name">Name within the topic.</param>
@@ -42,7 +45,12 @@ public sealed class GuidePictures : IGuidePictures
             return null;
         }
 
-        using var stream = AssetLoader.Open(uri);
-        return new Bitmap(stream);
+        if (!loaded.TryGetValue(uri, out var picture))
+        {
+            using var stream = AssetLoader.Open(uri);
+            loaded[uri] = picture = new Bitmap(stream);
+        }
+
+        return picture;
     }
 }

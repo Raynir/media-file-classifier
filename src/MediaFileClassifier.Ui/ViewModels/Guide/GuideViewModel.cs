@@ -48,6 +48,9 @@ public sealed partial class GuideViewModel : ViewModelBase
     /// <summary>Raised when the shown topic should scroll.</summary>
     public event Action<GuideScroll>? ScrollRequested;
 
+    /// <summary>Gets the last scroll asked for while no view followed, for the view that attaches next.</summary>
+    public GuideScroll? PendingScroll { get; private set; }
+
     /// <summary>Gets the commands that topics show.</summary>
     public CommandRegistry Commands { get; }
 
@@ -231,7 +234,17 @@ public sealed partial class GuideViewModel : ViewModelBase
     {
         Page = page;
         Select(page?.Id);
+        PendingScroll = ScrollRequested is null ? scroll : null;
         ScrollRequested?.Invoke(scroll);
+    }
+
+    /// <summary>Hands the pending scroll to the view.</summary>
+    /// <returns>The scroll, or <see langword="null"/>.</returns>
+    public GuideScroll? TakePendingScroll()
+    {
+        var scroll = PendingScroll;
+        PendingScroll = null;
+        return scroll;
     }
 
     private void Select(string? topicId)

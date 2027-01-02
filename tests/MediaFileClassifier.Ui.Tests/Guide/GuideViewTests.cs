@@ -145,6 +145,17 @@ public sealed class GuideViewTests
     });
 
     [Fact]
+    public Task OpeningAtAHeading_BeforeTheWindowExists_ScrollsThereAndFocusesTheTitle() => InWindow(
+        (rig, window, view) =>
+        {
+            var scroller = Find<ScrollViewer>(view, "Scroller");
+            Assert.True(scroller.Offset.Y > 0);
+            Assert.False(Find<TextBox>(view, "SearchBox").IsFocused);
+        },
+        anchor: "remove-folder",
+        height: 240);
+
+    [Fact]
     public Task Keyboard_ArrowsMoveThroughTheList_AndEnterOpens() => InWindow((rig, window, view) =>
     {
         Press(window, PhysicalKey.ArrowDown);
@@ -248,21 +259,24 @@ public sealed class GuideViewTests
         }
     }
 
-    private static Task InWindow(Action<GuideRig, Window, GuideView> test) => InWindowAsync((rig, window, view) =>
-    {
-        test(rig, window, view);
-        return Task.CompletedTask;
-    });
+    private static Task InWindow(Action<GuideRig, Window, GuideView> test, string? anchor = null, double height = 640) => InWindowAsync(
+        (rig, window, view) =>
+        {
+            test(rig, window, view);
+            return Task.CompletedTask;
+        },
+        anchor,
+        height);
 
-    private static async Task InWindowAsync(Func<GuideRig, Window, GuideView, Task> test)
+    private static async Task InWindowAsync(Func<GuideRig, Window, GuideView, Task> test, string? anchor = null, double height = 640)
     {
         await using var app = TestServices.Build(fullStack: true);
         await TestApp.RunAsync(async () =>
         {
             var rig = GuideRig.Create(app.Services.GetRequiredService<CommandRegistry>());
             _ = app.Services.GetRequiredService<Keymap>();
-            rig.Model.Start("add-files", null);
-            var window = new GuideWindow { DataContext = rig.Model, RequestedThemeVariant = ThemeVariant.Light };
+            rig.Model.Start("add-files", anchor, focusTitle: anchor is not null);
+            var window = new GuideWindow { DataContext = rig.Model, RequestedThemeVariant = ThemeVariant.Light, Height = height };
             window.Show();
             Run();
             try

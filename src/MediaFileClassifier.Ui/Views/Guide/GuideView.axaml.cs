@@ -122,6 +122,10 @@ public partial class GuideView : UserControl
         SetNarrow(Bounds.Width > 0 && Bounds.Width < NarrowWidth);
         Terms = next.Terms;
         Rebuild();
+        if (next.TakePendingScroll() is { } pending)
+        {
+            OnScrollRequested(pending);
+        }
 
         // A link from the app starts on the topic's title, everything else in the search box (D1521).
         Dispatcher.UIThread.Post(() =>
@@ -197,7 +201,8 @@ public partial class GuideView : UserControl
 
     private void OnPreviewKey(object? sender, KeyEventArgs e)
     {
-        if (model is null)
+        // A context menu or another popup has its own keys.
+        if (model is null || (e.Source is Visual from && TopLevel.GetTopLevel(from) != keys))
         {
             return;
         }
@@ -221,6 +226,10 @@ public partial class GuideView : UserControl
                 (TopLevel.GetTopLevel(this) as Window)?.Close();
             }
 
+            e.Handled = true;
+        }
+        else if (PictureOverlay.IsVisible && e.KeyModifiers == KeyModifiers.Alt && e.Key is Key.Left or Key.Right)
+        {
             e.Handled = true;
         }
         else if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
@@ -350,6 +359,9 @@ public partial class GuideView : UserControl
         Avalonia.Automation.AutomationProperties.SetName(FullPicture, description);
         PictureOverlay.IsVisible = true;
         ClosePictureButton.Focus();
+
+        // Keeps Tab in the overlay.
+        Layout.IsEnabled = false;
     }
 
     private void ClosePicture()
@@ -357,6 +369,7 @@ public partial class GuideView : UserControl
         if (PictureOverlay.IsVisible)
         {
             PictureOverlay.IsVisible = false;
+            Layout.IsEnabled = true;
             beforePicture?.Focus();
         }
     }

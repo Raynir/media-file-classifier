@@ -22,7 +22,7 @@
       <Border Classes="Panel" Padding="{DynamicResource Padding.Control}" IsVisible="{Binding IsConfirming}">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" VerticalAlignment="Center">
-            <Button x:Name="ConfirmButton" Classes="accent" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" />
+            <Button x:Name="ConfirmButton" Classes.accent="{Binding !IsDestructive}" Classes.Danger="{Binding IsDestructive}" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" />
             <Button Content="{l:Loc Settings_Cancel}" Command="{Binding CancelConfirmationCommand}" />
           </StackPanel>
           <TextBlock Text="{Binding Confirmation}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}" />

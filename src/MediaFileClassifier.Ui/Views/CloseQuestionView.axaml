@@ -13,9 +13,9 @@
     </StackPanel>
     <CheckBox Content="{l:Loc CloseQuestion_Remember}" IsChecked="{Binding RememberChoice}" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-      <Button Content="{l:Loc CloseQuestion_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
-      <Button Content="{l:Loc CloseQuestion_Quit}" Command="{Binding QuitCommand}" IsDefault="{Binding !CanKeepRunning}" Classes.accent="{Binding !CanKeepRunning}" />
       <Button Content="{l:Loc CloseQuestion_KeepRunning}" Command="{Binding KeepRunningCommand}" IsVisible="{Binding CanKeepRunning}" IsDefault="{Binding CanKeepRunning}" Classes="accent" />
+      <Button Content="{l:Loc CloseQuestion_Quit}" Command="{Binding QuitCommand}" IsDefault="{Binding !CanKeepRunning}" Classes.accent="{Binding !CanKeepRunning}" />
+      <Button Content="{l:Loc CloseQuestion_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
     </StackPanel>
   </StackPanel>
 </UserControl>

@@ -14,9 +14,6 @@
       <TextBlock Text="{l:Loc Import_Checking}" TextWrapping="Wrap" />
       <ProgressBar IsIndeterminate="{Binding IsChecking}" AutomationProperties.Name="{l:Loc Import_Checking}" />
       <DockPanel LastChildFill="False">
-        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          
-        </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
           <Button x:Name="CheckingCancelButton" Content="{l:Loc Import_Cancel_Button}" Command="{Binding CloseCommand}" IsCancel="{Binding IsChecking}" />
         </StackPanel>
@@ -31,13 +28,10 @@
       <TextBlock Text="{Binding FileDetail}" TextWrapping="Wrap" Classes="Secondary"/>
       <TextBlock Text="{Binding RefusalText}" TextWrapping="Wrap" x:Name="RefusalText"/>
       <DockPanel LastChildFill="False">
-        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          
-        </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          <Button x:Name="ChooseOtherButton" Content="{l:Loc Import_ChooseOther}" Command="{Binding ChooseOtherCommand}" IsVisible="{Binding CanChooseOther}" />
           <Button x:Name="CheckUpdatesButton" Content="{l:Loc Import_CheckUpdates}" Command="{Binding CheckForUpdatesCommand}" Classes="accent" IsVisible="{Binding CanCheckForUpdates}" />
           <Button x:Name="RetryCheckButton" Content="{l:Loc Import_TryAgain}" Command="{Binding TryCheckAgainCommand}" Classes="accent" IsVisible="{Binding CanRetryCheck}" />
+          <Button x:Name="ChooseOtherButton" Content="{l:Loc Import_ChooseOther}" Command="{Binding ChooseOtherCommand}" IsVisible="{Binding CanChooseOther}" />
           <Button x:Name="RefusedCloseButton" Content="{l:Loc Import_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsRefused}" />
         </StackPanel>
       </DockPanel>
@@ -74,11 +68,9 @@
       <TextBlock Classes="" Text="{Binding NoSpaceText}" TextWrapping="Wrap" IsVisible="{Binding NoSpaceText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <TextBlock Classes="" Text="{Binding StartProblem}" TextWrapping="Wrap" IsVisible="{Binding StartProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <DockPanel LastChildFill="False">
-        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          <Button x:Name="SummaryCancelButton" Content="{l:Loc Import_Cancel_Button}" Command="{Binding CloseCommand}" IsCancel="{Binding IsSummary}" />
-        </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
           <Button x:Name="StartButton" Content="{l:Loc Import_Start}" Command="{Binding StartImportCommand}" Classes="accent" IsEnabled="{Binding CanStart}" IsDefault="{Binding IsSummary}" />
+          <Button x:Name="SummaryCancelButton" Content="{l:Loc Import_Cancel_Button}" Command="{Binding CloseCommand}" IsCancel="{Binding IsSummary}" />
         </StackPanel>
       </DockPanel>
     </StackPanel>
@@ -112,9 +104,6 @@
       <TextBlock Classes="Title" Text="{l:Loc Import_Done_Title}" AutomationProperties.LiveSetting="Polite" />
       <TextBlock Text="{Binding DoneSummary}" TextWrapping="Wrap" x:Name="DoneSummaryText"/>
       <DockPanel LastChildFill="False">
-        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          
-        </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
           <Button x:Name="OpenReportButton" Content="{l:Loc Import_OpenReport}" Command="{Binding OpenReportCommand}" Classes="accent" IsVisible="{Binding CanOpenReport}" IsDefault="{Binding ShowOpenReport}" />
           <Button x:Name="DoneCloseButton" Content="{l:Loc Import_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsDone}" IsDefault="{Binding IsDoneWithoutReport}" />
@@ -142,9 +131,6 @@
       <TextBlock Classes="Title" Text="{l:Loc Import_Title}" />
       <TextBlock Text="{l:Loc Import_Cancelled}" TextWrapping="Wrap" x:Name="CancelledText"/>
       <DockPanel LastChildFill="False">
-        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          
-        </StackPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
           <Button x:Name="CancelledCloseButton" Content="{l:Loc Import_Close}" Command="{Binding CloseCommand}" Classes="accent" IsDefault="{Binding IsCancelled}" IsCancel="{Binding IsCancelled}" />
         </StackPanel>

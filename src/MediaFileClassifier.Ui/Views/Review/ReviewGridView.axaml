@@ -196,8 +196,8 @@
         <!-- Above 20 items the bar turns into a confirmation (D419). -->
         <StackPanel x:Name="AskPanel" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsAsking}">
           <TextBlock Text="{Binding AskQuestion}" VerticalAlignment="Center" />
-          <Button x:Name="AskCancelButton" Content="{l:Loc ReviewGrid_Cancel}" Command="{Binding CancelPendingCommand}" />
           <Button x:Name="AskConfirmButton" Classes="accent" Content="{Binding AskConfirmText}" Command="{Binding ConfirmPendingCommand}" />
+          <Button x:Name="AskCancelButton" Content="{l:Loc ReviewGrid_Cancel}" Command="{Binding CancelPendingCommand}" />
         </StackPanel>
         <StackPanel x:Name="RunningPanel" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsActing}">
           <TextBlock Classes="Secondary" Text="{Binding ActionProgressText}" VerticalAlignment="Center" />

@@ -26,10 +26,10 @@ public sealed class ProgressText(Localizer localizer)
                 return null;
             case [var job]:
                 var stage = job.CurrentStage;
-                var name = (stage is null ? null : StageName(stage.Stage)) ?? job.Description;
+                var name = (stage is null ? null : StageName(stage.Stage)) ?? JobName.Of(job.Description, localizer).Name;
                 return WithTimeLeft(Counts(name, stage, job.IsTotalGrowing), job.TimeRemaining);
             default:
-                var jobs = localizer.Format("Progress_Jobs", Format.Number(summary.ActiveJobCount), Format.Number(summary.PendingItems));
+                var jobs = localizer.Format("Progress_Jobs", localizer.Plural("Count_Jobs", summary.ActiveJobCount), localizer.Plural("Count_Items", summary.PendingItems));
                 return WithTimeLeft(jobs, summary.TimeRemaining);
         }
     }
@@ -50,7 +50,7 @@ public sealed class ProgressText(Localizer localizer)
 
         return string.Join(Environment.NewLine, summary.Jobs.Select(job =>
         {
-            var line = localizer.Format("Progress_JobLine", job.Description, CurrentWork(job));
+            var line = localizer.Format("Progress_JobLine", JobName.Of(job.Description, localizer).Name, CurrentWork(job));
             line = job.Retrying > 0 ? localizer.Format("Progress_Retrying", line, Format.Number(job.Retrying)) : line;
             return job.Failed > 0 ? localizer.Format("Progress_Failed", line, Format.Number(job.Failed)) : line;
         }));
@@ -66,7 +66,7 @@ public sealed class ProgressText(Localizer localizer)
         ArgumentNullException.ThrowIfNull(job);
 
         var stage = job.CurrentStage;
-        return Counts(stage is null ? string.Empty : StageName(stage.Stage) ?? job.Description, stage, job.IsTotalGrowing);
+        return Counts(stage is null ? string.Empty : StageName(stage.Stage) ?? JobName.Of(job.Description, localizer).Name, stage, job.IsTotalGrowing);
     }
 
     /// <summary>

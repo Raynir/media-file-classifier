@@ -343,7 +343,7 @@ public sealed partial class MetadataExportRunner(
         {
             case ExportRunState.Done when Result is { } result:
                 notifications.Notify(new Notification(
-                    localizer.Format("Export_Done_Toast", Format.Number(result.ItemCount), Format.FileSize(result.SizeBytes)),
+                    localizer.Plural("Export_Done_Toast", result.ItemCount, Format.Number(result.ItemCount), Format.FileSize(result.SizeBytes)),
                     NotificationSeverity.Success,
                     NotificationAction.ShowFile(localizer.Get("Export_ShowInFolder"), Run!.DestinationPath),
                     AlwaysShow: true)
@@ -352,7 +352,7 @@ public sealed partial class MetadataExportRunner(
                     Library = library,
                     IsSeen = IsDialogOpen,
                     Title = localizer.Get("SystemNotification_ExportDone"),
-                    Details = localizer.Format("SystemNotification_Export", Format.Number(result.ItemCount), Format.FileSize(result.SizeBytes)),
+                    Details = localizer.Plural("SystemNotification_Export", result.ItemCount, Format.Number(result.ItemCount), Format.FileSize(result.SizeBytes)),
                     Duration = clock.GetElapsedTime(startedAt),
                 });
                 break;

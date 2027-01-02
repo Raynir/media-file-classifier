@@ -50,9 +50,9 @@
               Command="{Binding RestoreAsNewLibraryCommand}" IsVisible="{Binding HasOtherLibraryBackup}" />
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          <Button x:Name="CancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsList}" />
-          <Button x:Name="BackUpButton" Content="{l:Loc Command_BackUpLibrary}" Command="{Binding BackUpLibraryCommand}" IsVisible="{Binding IsEmpty}" />
           <Button x:Name="NextButton" Classes="accent" Content="{l:Loc Restore_Next}" Command="{Binding NextCommand}" IsDefault="{Binding IsList}" />
+          <Button x:Name="BackUpButton" Content="{l:Loc Command_BackUpLibrary}" Command="{Binding BackUpLibraryCommand}" IsVisible="{Binding IsEmpty}" />
+          <Button x:Name="CancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsList}" />
         </StackPanel>
         <Button x:Name="ChooseFileButton" HorizontalAlignment="Left" Content="{l:Loc Restore_ChooseFile}" Command="{Binding ChooseFileCommand}"
                 AutomationProperties.Name="{l:Loc Restore_ChooseFile_Name}" />
@@ -79,8 +79,8 @@
       </ItemsControl>
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+          <Button x:Name="RestoreButton" Classes="Danger" Content="{l:Loc Restore_Button}" Command="{Binding RestoreCommand}" />
           <Button x:Name="ConfirmCancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsDefault="{Binding IsConfirm}" IsCancel="{Binding IsConfirm}" />
-          <Button x:Name="RestoreButton" Content="{l:Loc Restore_Button}" Command="{Binding RestoreCommand}" />
         </StackPanel>
         <Button x:Name="BackButton" HorizontalAlignment="Left" Content="{l:Loc Restore_Back}" Command="{Binding BackCommand}" />
       </DockPanel>
@@ -95,8 +95,8 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+        <Button x:Name="UndoButton" Classes="Danger" Content="{l:Loc Restore_Undo}" Command="{Binding RestoreCommand}" />
         <Button x:Name="UndoCancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsDefault="{Binding IsConfirmUndo}" IsCancel="{Binding IsConfirmUndo}" />
-        <Button x:Name="UndoButton" Content="{l:Loc Restore_Undo}" Command="{Binding RestoreCommand}" />
       </StackPanel>
     </StackPanel>
 
@@ -132,9 +132,9 @@
       <TextBlock x:Name="FailureText" Text="{Binding FailureText}" TextWrapping="Wrap" />
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          <Button x:Name="FailedCloseButton" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsFailed}" />
           <Button x:Name="ChooseAnotherButton" Classes="accent" Content="{l:Loc Restore_ChooseAnother}" Command="{Binding ChooseAnotherCommand}" IsVisible="{Binding CanChooseAnother}" />
-          <Button x:Name="ShowDataButton" Classes="accent" Content="{l:Loc Backup_ShowInFolder}" Command="{Binding ShowKeptDataCommand}" IsVisible="{Binding HasKeptData}" />
+          <Button x:Name="ShowDataButton" Classes.accent="{Binding !CanChooseAnother}" Content="{l:Loc Backup_ShowInFolder}" Command="{Binding ShowKeptDataCommand}" IsVisible="{Binding HasKeptData}" />
+          <Button x:Name="FailedCloseButton" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsFailed}" />
         </StackPanel>
         <Button x:Name="CopyDetailsButton" HorizontalAlignment="Left" Content="{l:Loc Restore_CopyDetails}" Command="{Binding CopyDetailsCommand}" />
       </DockPanel>

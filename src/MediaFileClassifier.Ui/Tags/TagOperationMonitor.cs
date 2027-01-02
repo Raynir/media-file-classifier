@@ -318,7 +318,7 @@ public sealed partial class TagOperationMonitor : IDisposable
         var undo = new NotificationAction(localizer.Get("Tags_Undo"), InItsLibrary(() => UndoAsync(operation, alwaysAsk: false)));
         if (operation.State == TagOperationState.Failed)
         {
-            var message = localizer.Format("Tags_Done_Failed", Format.Number(operation.ChangedItems), Format.Number(operation.TotalItems));
+            var message = localizer.Plural("Tags_Done_Failed", operation.TotalItems, Format.Number(operation.ChangedItems), Format.Number(operation.TotalItems));
             var again = new NotificationAction(localizer.Get("Tags_TryAgain"), InItsLibrary(() => StartAsync(new ContinueTagOperationCommand(operation.OperationId))));
             notifications.Notify(new Notification(message, NotificationSeverity.Error, again) { SecondAction = undo, Library = about });
         }

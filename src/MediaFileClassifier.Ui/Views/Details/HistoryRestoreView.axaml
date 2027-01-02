@@ -55,8 +55,8 @@
     <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{Binding Unavailable}" IsVisible="{Binding HasUnavailable}" />
 
     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" HorizontalAlignment="Right" IsVisible="{Binding IsQuestion}">
-      <Button x:Name="Cancel" Content="{l:Loc History_Cancel}" Command="{Binding CancelCommand}" />
       <Button x:Name="Confirm" Classes="accent" Content="{l:Loc History_Restore}" Command="{Binding ConfirmCommand}" />
+      <Button x:Name="Cancel" Content="{l:Loc History_Cancel}" Command="{Binding CancelCommand}" />
     </StackPanel>
     <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" HorizontalAlignment="Right" IsVisible="{Binding IsUnsaved}">
       <Button x:Name="Save" Content="{l:Loc History_Save}" Command="{Binding SaveCommand}" />

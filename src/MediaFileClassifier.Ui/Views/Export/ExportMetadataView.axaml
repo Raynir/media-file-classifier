@@ -133,9 +133,9 @@
       </DockPanel>
 
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-        <Button x:Name="CancelButton" Content="{l:Loc Export_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsOptions}" />
         <Button x:Name="ExportButton" Classes="accent" Content="{l:Loc Export_Button}" Command="{Binding ExportCommand}" IsDefault="{Binding IsOptions}"
                 IsEnabled="{Binding CanExport}" AutomationProperties.Name="{l:Loc Export_Button_Name}" />
+        <Button x:Name="CancelButton" Content="{l:Loc Export_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsOptions}" />
       </StackPanel>
     </StackPanel>
 
@@ -196,8 +196,8 @@
       <DockPanel LastChildFill="False">
         <Button DockPanel.Dock="Left" Content="{l:Loc Export_CopyDetails}" Command="{Binding CopyDetailsCommand}" />
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          <Button x:Name="ChooseOtherButton" Content="{l:Loc Export_ChooseOther}" Command="{Binding ChooseAnotherPlaceCommand}" IsVisible="{Binding CanChooseOtherPlace}" />
           <Button x:Name="TryAgainButton" Classes="accent" Content="{l:Loc Export_TryAgain}" Command="{Binding TryAgainCommand}" IsDefault="{Binding IsFailed}" />
+          <Button x:Name="ChooseOtherButton" Content="{l:Loc Export_ChooseOther}" Command="{Binding ChooseAnotherPlaceCommand}" IsVisible="{Binding CanChooseOtherPlace}" />
         </StackPanel>
       </DockPanel>
     </StackPanel>

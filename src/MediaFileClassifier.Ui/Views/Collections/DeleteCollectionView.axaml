@@ -17,7 +17,7 @@
       <TextBlock x:Name="RenameHint" Classes="Secondary" Text="{l:Loc CollectionDelete_RenameHint}" TextWrapping="Wrap" IsVisible="{Binding MoveUp}" />
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-      <Button x:Name="DeleteButton" Content="{l:Loc CollectionDelete_Delete}" Command="{Binding DeleteCommand}" />
+      <Button x:Name="DeleteButton" Classes="Danger" Content="{l:Loc CollectionDelete_Delete}" Command="{Binding DeleteCommand}" />
       <Button x:Name="CancelButton" Content="{l:Loc CollectionDelete_Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
     </StackPanel>
   </StackPanel>

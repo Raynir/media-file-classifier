@@ -23,7 +23,7 @@
     <StackPanel x:Name="DisablePrompt" IsVisible="{Binding IsAskingDisable}" Spacing="{DynamicResource Space.S}">
       <TextBlock Text="{l:Loc Settings_Search_DisablePrompt}" TextWrapping="Wrap" />
       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-        <Button x:Name="DeleteThemButton" Content="{l:Loc Settings_Search_DeleteThem}" Command="{Binding DeleteThemCommand}" />
+        <Button x:Name="DeleteThemButton" Classes="Danger" Content="{l:Loc Settings_Search_DeleteThem}" Command="{Binding DeleteThemCommand}" />
         <Button x:Name="KeepThemButton" Content="{l:Loc Settings_Search_KeepThem}" Command="{Binding KeepThemCommand}" />
         <Button x:Name="CancelDisableButton" Content="{l:Loc SearchHistory_Cancel}" Command="{Binding CancelDisableCommand}" />
       </StackPanel>
@@ -42,7 +42,7 @@
     <StackPanel x:Name="ClearPrompt" IsVisible="{Binding IsAskingClear}" Spacing="{DynamicResource Space.S}">
       <TextBlock Text="{l:Loc SearchHistory_ClearPrompt}" TextWrapping="Wrap" />
       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-        <Button x:Name="ConfirmClearButton" Content="{l:Loc SearchHistory_Clear}" Command="{Binding ConfirmClearCommand}" />
+        <Button x:Name="ConfirmClearButton" Classes="Danger" Content="{l:Loc SearchHistory_Clear}" Command="{Binding ConfirmClearCommand}" />
         <Button x:Name="CancelClearButton" Content="{l:Loc SearchHistory_Cancel}" Command="{Binding CancelClearCommand}" />
       </StackPanel>
     </StackPanel>

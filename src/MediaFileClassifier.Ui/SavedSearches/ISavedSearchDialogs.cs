@@ -40,6 +40,9 @@ public sealed class SavedSearchDialogs(Localizer localizer) : ISavedSearchDialog
             return Task.FromResult(false);
         }
 
+        // The view takes the width it is given: this dialog's, or the narrower one of the Save search flyout.
+        window.SizeToContent = SizeToContent.Height;
+        window.Width = owner.FindResource("Size.Dialog.Width") is double width ? width : window.Width;
         name.Answered += (_, saved) => window.Close(saved);
         return window.ShowDialog<bool>(owner);
     }

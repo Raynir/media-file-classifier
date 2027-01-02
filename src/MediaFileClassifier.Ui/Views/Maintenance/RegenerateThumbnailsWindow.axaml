@@ -29,8 +29,8 @@
     </StackPanel>
     <TextBlock Classes="Tertiary" Text="{l:Loc Thumbnails_Note}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-      <Button x:Name="CancelButton" Content="{l:Loc Thumbnails_Cancel}" IsCancel="True" Click="OnCancel" />
       <Button x:Name="RegenerateButton" Content="{l:Loc Thumbnails_Regenerate}" Classes="accent" IsDefault="True" Click="OnRegenerate" />
+      <Button x:Name="CancelButton" Content="{l:Loc Thumbnails_Cancel}" IsCancel="True" Click="OnCancel" />
     </StackPanel>
   </StackPanel>
 </Window>

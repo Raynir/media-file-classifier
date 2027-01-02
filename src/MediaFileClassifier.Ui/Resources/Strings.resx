@@ -1271,7 +1271,7 @@
     <value>Apply</value>
   </data>
   <data name="Folders_RulesApplied" xml:space="preserve">
-    <value>Rules saved: {0} items excluded, {1} brought back. The folder is scanned again.</value>
+    <value>Rules saved: {0} excluded, {1} brought back. The folder is scanned again.</value>
     <comment>{0} and {1} are numbers of items.</comment>
   </data>
   <data name="Folders_SelectHint" xml:space="preserve">
@@ -1389,8 +1389,62 @@
     <comment>Processing indicator while the job works on its whole target, e.g. finding files. {0} is a stage name or job description.</comment>
   </data>
   <data name="Progress_Jobs" xml:space="preserve">
-    <value>{0} jobs · {1} items left</value>
+    <value>{0} · {1} left</value>
     <comment>Processing indicator for several jobs. {0} is the number of jobs, {1} the work items still to do.</comment>
+  </data>
+  <data name="Job_CheckFiles" xml:space="preserve">
+    <value>Check files in {0}</value>
+  </data>
+  <data name="Job_Import" xml:space="preserve">
+    <value>Import {0}</value>
+  </data>
+  <data name="Job_ImportFiles" xml:space="preserve">
+    <value>Import {0} files into {1}</value>
+  </data>
+  <data name="Job_ImportFilesOne" xml:space="preserve">
+    <value>Import 1 file into {1}</value>
+  </data>
+  <data name="Job_ImportChanges" xml:space="preserve">
+    <value>Import changes in {0}</value>
+  </data>
+  <data name="Job_RetryFailed" xml:space="preserve">
+    <value>Retry failed items in {0}</value>
+  </data>
+  <data name="Job_Restore" xml:space="preserve">
+    <value>Restore {0} items in {1}</value>
+  </data>
+  <data name="Job_RestoreOne" xml:space="preserve">
+    <value>Restore 1 item in {1}</value>
+  </data>
+  <data name="Job_RemoveFolder" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="Job_Rescan" xml:space="preserve">
+    <value>Rescan {0}</value>
+  </data>
+  <data name="Count_Items" xml:space="preserve">
+    <value>{0} items</value>
+  </data>
+  <data name="Count_ItemsOne" xml:space="preserve">
+    <value>1 item</value>
+  </data>
+  <data name="Count_Files" xml:space="preserve">
+    <value>{0} files</value>
+  </data>
+  <data name="Count_FilesOne" xml:space="preserve">
+    <value>1 file</value>
+  </data>
+  <data name="Count_Groups" xml:space="preserve">
+    <value>{0} groups</value>
+  </data>
+  <data name="Count_GroupsOne" xml:space="preserve">
+    <value>1 group</value>
+  </data>
+  <data name="Count_Jobs" xml:space="preserve">
+    <value>{0} jobs</value>
+  </data>
+  <data name="Count_JobsOne" xml:space="preserve">
+    <value>1 job</value>
   </data>
   <data name="Progress_TimeLeft" xml:space="preserve">
     <value>{0} · {1} left</value>
@@ -1852,6 +1906,9 @@
   </data>
   <data name="Search_Hint_SkippedOutdated" xml:space="preserve">
     <value>{0} items analyzed with an older model were left out of the semantic search. Re-index them to include them.</value>
+  </data>
+  <data name="Search_Hint_SkippedOutdatedOne" xml:space="preserve">
+    <value>1 item analyzed with an older model was left out of the semantic search. Re-index it to include it.</value>
   </data>
   <data name="Search_AnalyzeNow" xml:space="preserve">
     <value>Analyze now</value>
@@ -2711,6 +2768,9 @@
   <data name="SystemNotification_Export" xml:space="preserve">
     <value>{0} items, {1}</value>
   </data>
+  <data name="SystemNotification_ExportOne" xml:space="preserve">
+    <value>1 item, {1}</value>
+  </data>
   <data name="Setting_InformationalNotifications" xml:space="preserve">
     <value>Show informational notifications</value>
   </data>
@@ -3306,6 +3366,9 @@
     <value>Cancel this job? {0} items haven't been processed yet. What it finished stays.</value>
     <comment>{0} is the number of work items still waiting.</comment>
   </data>
+  <data name="Processing_CancelConfirmOne" xml:space="preserve">
+    <value>Cancel this job? 1 item hasn’t been processed yet. What it finished stays.</value>
+  </data>
   <data name="Processing_CancelConfirmYes" xml:space="preserve">
     <value>Cancel job</value>
   </data>
@@ -3514,6 +3577,9 @@
   <data name="Bulk_Result_Saved" xml:space="preserve">
     <value>{0} items changed.</value>
   </data>
+  <data name="Bulk_Result_SavedOne" xml:space="preserve">
+    <value>1 item changed.</value>
+  </data>
   <data name="Bulk_Result_None" xml:space="preserve">
     <value>No item needed a change.</value>
   </data>
@@ -3522,6 +3588,9 @@
   </data>
   <data name="Bulk_Result_Undone" xml:space="preserve">
     <value>Put back {0} items.</value>
+  </data>
+  <data name="Bulk_Result_UndoneOne" xml:space="preserve">
+    <value>Put back 1 item.</value>
   </data>
   <data name="Bulk_Undo" xml:space="preserve">
     <value>Undo</value>
@@ -4529,6 +4598,9 @@
   <data name="Duplicates_Header" xml:space="preserve">
     <value>Duplicates · {0} groups · {1} wasted</value>
   </data>
+  <data name="Duplicates_HeaderOne" xml:space="preserve">
+    <value>Duplicates · 1 group · {1} wasted</value>
+  </data>
   <data name="Duplicates_Find" xml:space="preserve">
     <value>Find duplicates</value>
   </data>
@@ -4616,17 +4688,29 @@
   <data name="Duplicates_Resolve_TrashWarning" xml:space="preserve">
     <value>These {0} files will be moved to the trash. You can restore them from the trash. Files on read-only or no-trash locations are skipped, never deleted.</value>
   </data>
+  <data name="Duplicates_Resolve_TrashWarningOne" xml:space="preserve">
+    <value>This file will be moved to the trash. You can restore it from the trash. Files on read-only or no-trash locations are skipped, never deleted.</value>
+  </data>
   <data name="Duplicates_Resolve_ButtonTrash" xml:space="preserve">
     <value>Resolve and move {0} files to trash</value>
   </data>
+  <data name="Duplicates_Resolve_ButtonTrashOne" xml:space="preserve">
+    <value>Resolve and move 1 file to trash</value>
+  </data>
   <data name="Duplicates_Resolve_DoneTrash" xml:space="preserve">
     <value>Group resolved: {0} files moved to the trash.</value>
+  </data>
+  <data name="Duplicates_Resolve_DoneTrashOne" xml:space="preserve">
+    <value>Group resolved: 1 file moved to the trash.</value>
   </data>
   <data name="Duplicates_Report_Title" xml:space="preserve">
     <value>Some files were not moved to the trash</value>
   </data>
   <data name="Duplicates_Report_Intro" xml:space="preserve">
     <value>{0} of {1} files stayed where they are. They are removed from the library; nothing was deleted.</value>
+  </data>
+  <data name="Duplicates_Report_IntroOne" xml:space="preserve">
+    <value>{0} of 1 file stayed where it is. It is removed from the library; nothing was deleted.</value>
   </data>
   <data name="Duplicates_Report_Close" xml:space="preserve">
     <value>Close</value>
@@ -4740,10 +4824,13 @@
     <value>Resolve all exact groups</value>
   </data>
   <data name="Duplicates_Bulk_Summary" xml:space="preserve">
-    <value>{0} groups · {1} files to remove · {2} wasted</value>
+    <value>{0} · {1} to remove · {2} wasted</value>
   </data>
   <data name="Duplicates_Bulk_Skipped" xml:space="preserve">
     <value>{0} groups have no file that can be kept and are left out.</value>
+  </data>
+  <data name="Duplicates_Bulk_SkippedOne" xml:space="preserve">
+    <value>1 group has no file that can be kept and is left out.</value>
   </data>
   <data name="Duplicates_Bulk_Keeper" xml:space="preserve">
     <value>Keeper: the suggested one in each group</value>
@@ -4760,20 +4847,29 @@
   <data name="Duplicates_Bulk_ButtonTrash" xml:space="preserve">
     <value>Resolve all and move {0} files to trash</value>
   </data>
+  <data name="Duplicates_Bulk_ButtonTrashOne" xml:space="preserve">
+    <value>Resolve all and move 1 file to trash</value>
+  </data>
   <data name="Duplicates_Bulk_None" xml:space="preserve">
     <value>There are no exact groups to resolve.</value>
   </data>
   <data name="Duplicates_Bulk_Done" xml:space="preserve">
-    <value>Resolved {0} groups: {1} files removed from the library.</value>
+    <value>Resolved {0}: {1} removed from the library.</value>
   </data>
   <data name="Duplicates_Bulk_DoneKept" xml:space="preserve">
     <value>Resolved {0} groups; every file stays in the library.</value>
   </data>
+  <data name="Duplicates_Bulk_DoneKeptOne" xml:space="preserve">
+    <value>Resolved 1 group; every file stays in the library.</value>
+  </data>
   <data name="Duplicates_Bulk_DoneTrash" xml:space="preserve">
-    <value>Resolved {0} groups: {1} files moved to the trash.</value>
+    <value>Resolved {0}: {1} moved to the trash.</value>
   </data>
   <data name="Duplicates_Bulk_DoneSkipped" xml:space="preserve">
     <value>{0} groups changed meanwhile and were left alone.</value>
+  </data>
+  <data name="Duplicates_Bulk_DoneSkippedOne" xml:space="preserve">
+    <value>1 group changed meanwhile and was left alone.</value>
   </data>
   <data name="Duplicates_FiltersLabel" xml:space="preserve">
     <value>Group types</value>
@@ -5154,11 +5250,18 @@
     <value>Apply the new AI results to {0} items?
 Fields you edited or accepted get the new value too.</value>
   </data>
+  <data name="Compare_AcceptAllSuggestions_ConfirmOne" xml:space="preserve">
+    <value>Apply the new AI results to 1 item?
+Fields you edited or accepted get the new value too.</value>
+  </data>
   <data name="Compare_AcceptAllSuggestions_Button" xml:space="preserve">
     <value>Accept {0}</value>
   </data>
   <data name="Compare_DismissAll_Confirm" xml:space="preserve">
     <value>Keep the current values of {0} items? The suggestions are dismissed.</value>
+  </data>
+  <data name="Compare_DismissAll_ConfirmOne" xml:space="preserve">
+    <value>Keep the current values of 1 item? The suggestions are dismissed.</value>
   </data>
   <data name="Compare_DismissAll_Button" xml:space="preserve">
     <value>Keep current {0}</value>
@@ -5167,11 +5270,18 @@ Fields you edited or accepted get the new value too.</value>
     <value>Approve the staged results of {0} items?
 Their new values are applied; fields you edited or accepted get them as suggestions.</value>
   </data>
+  <data name="Compare_ApproveAllStaged_ConfirmOne" xml:space="preserve">
+    <value>Approve the staged results of 1 item?
+Their new values are applied; fields you edited or accepted get them as suggestions.</value>
+  </data>
   <data name="Compare_ApproveAllStaged_Button" xml:space="preserve">
     <value>Approve {0}</value>
   </data>
   <data name="Compare_DiscardAllStaged_Confirm" xml:space="preserve">
     <value>Discard the staged results of {0} items? Nothing changes.</value>
+  </data>
+  <data name="Compare_DiscardAllStaged_ConfirmOne" xml:space="preserve">
+    <value>Discard the staged results of 1 item? Nothing changes.</value>
   </data>
   <data name="Compare_DiscardAllStaged_Button" xml:space="preserve">
     <value>Discard {0}</value>
@@ -5181,6 +5291,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   </data>
   <data name="Compare_BulkProgress" xml:space="preserve">
     <value>Applying {0} of {1} items…</value>
+  </data>
+  <data name="Compare_BulkProgressOne" xml:space="preserve">
+    <value>Applying {0} of 1 item…</value>
   </data>
   <data name="Compare_BulkStop" xml:space="preserve">
     <value>Stop</value>
@@ -5496,6 +5609,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="ReviewGrid_AcceptQuestionPage" xml:space="preserve">
     <value>Accept the AI results of {0} items?</value>
   </data>
+  <data name="ReviewGrid_AcceptQuestionPageOne" xml:space="preserve">
+    <value>Accept the AI results of 1 item?</value>
+  </data>
   <data name="ReviewGrid_AcceptPageExplanation" xml:space="preserve">
     <value>Tags and text of these items become confirmed (Accepted) and the items leave the queue. You can undo this.</value>
   </data>
@@ -5561,6 +5677,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="CollectionsToast_Created" xml:space="preserve">
     <value>Created {0} · added {1} items</value>
   </data>
+  <data name="CollectionsToast_CreatedOne" xml:space="preserve">
+    <value>Created {0} · added 1 item</value>
+  </data>
   <data name="CollectionsToast_Updated" xml:space="preserve">
     <value>Updated {0} collections</value>
   </data>
@@ -5624,12 +5743,18 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="CollectionHeader_Items" xml:space="preserve">
     <value>{0} items</value>
   </data>
+  <data name="CollectionHeader_ItemsOne" xml:space="preserve">
+    <value>1 item</value>
+  </data>
   <data name="CollectionHeader_OneItem" xml:space="preserve">
     <value>1 item</value>
   </data>
   <data name="CollectionHeader_ItemsWithSubs" xml:space="preserve">
     <value>{0} items ({1} + {2} in sub-collections)</value>
     <comment>{0} is all items shown, {1} the collection's own, {2} those that are only in its sub-collections.</comment>
+  </data>
+  <data name="CollectionHeader_ItemsWithSubsOne" xml:space="preserve">
+    <value>1 item ({1} + {2} in sub-collections)</value>
   </data>
   <data name="CollectionHeader_IncludeSubCollections" xml:space="preserve">
     <value>Include sub-collections</value>
@@ -5747,6 +5872,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   </data>
   <data name="Collections_TooltipParent" xml:space="preserve">
     <value>{0} · {1} items · {2} in sub-collections</value>
+  </data>
+  <data name="Collections_TooltipParentOne" xml:space="preserve">
+    <value>{0} · 1 item · {2} in sub-collections</value>
   </data>
   <data name="CollectionsToast_Moved" xml:space="preserve">
     <value>Moved {0} into {1}</value>
@@ -5909,8 +6037,14 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="SearchPopup_Row_Tag" xml:space="preserve">
     <value>Tag {0}, {1} items</value>
   </data>
+  <data name="SearchPopup_Row_TagOne" xml:space="preserve">
+    <value>Tag {0}, 1 item</value>
+  </data>
   <data name="SearchPopup_Row_Collection" xml:space="preserve">
     <value>Collection {0}, {1} items</value>
+  </data>
+  <data name="SearchPopup_Row_CollectionOne" xml:space="preserve">
+    <value>Collection {0}, 1 item</value>
   </data>
   <data name="SearchPopup_Row_CollectionNoCount" xml:space="preserve">
     <value>Collection {0}</value>
@@ -5935,6 +6069,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   </data>
   <data name="SearchPopup_Row_Value" xml:space="preserve">
     <value>{0}, {1} items</value>
+  </data>
+  <data name="SearchPopup_Row_ValueOne" xml:space="preserve">
+    <value>{0}, 1 item</value>
   </data>
   <data name="AppData_Heading" xml:space="preserve">
     <value>App data</value>
@@ -6904,6 +7041,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Export_Running" xml:space="preserve">
     <value>Exporting {0} items to</value>
   </data>
+  <data name="Export_RunningOne" xml:space="preserve">
+    <value>Exporting 1 item to</value>
+  </data>
   <data name="Export_Percent" xml:space="preserve">
     <value>{0}%</value>
   </data>
@@ -6946,6 +7086,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   <data name="Export_Done_Summary" xml:space="preserve">
     <value>{0} items · {1}</value>
   </data>
+  <data name="Export_Done_SummaryOne" xml:space="preserve">
+    <value>1 item · {1}</value>
+  </data>
   <data name="Export_Done_Included" xml:space="preserve">
     <value>Included: {0}</value>
   </data>
@@ -6969,6 +7112,9 @@ Their new values are applied; fields you edited or accepted get them as suggesti
   </data>
   <data name="Export_Done_Toast" xml:space="preserve">
     <value>Metadata exported: {0} items, {1}</value>
+  </data>
+  <data name="Export_Done_ToastOne" xml:space="preserve">
+    <value>Metadata exported: 1 item, {1}</value>
   </data>
   <data name="Export_CopyPath" xml:space="preserve">
     <value>Copy path</value>
@@ -7262,6 +7408,9 @@ Destination: {2}</value>
   </data>
   <data name="Activity_ImportMetadata" xml:space="preserve">
     <value>Metadata import: {0} items matched</value>
+  </data>
+  <data name="Activity_ImportMetadataOne" xml:space="preserve">
+    <value>Metadata import: 1 item matched</value>
   </data>
   <data name="Activity_ImportMetadata_Undone" xml:space="preserve">
     <value>Metadata import undone</value>
@@ -9204,6 +9353,9 @@ Destination: {2}</value>
   <data name="Tags_Running_Progress" xml:space="preserve">
     <value>{0} of {1} items</value>
   </data>
+  <data name="Tags_Running_ProgressOne" xml:space="preserve">
+    <value>{0} of 1 item</value>
+  </data>
   <data name="Tags_Running_Stop" xml:space="preserve">
     <value>Stop</value>
   </data>
@@ -9236,6 +9388,9 @@ Destination: {2}</value>
   </data>
   <data name="Tags_Done_Failed" xml:space="preserve">
     <value>Couldn’t finish: {0} of {1} items were changed.</value>
+  </data>
+  <data name="Tags_Done_FailedOne" xml:space="preserve">
+    <value>Couldn’t finish: {0} of 1 item was changed.</value>
   </data>
   <data name="Tags_Undo" xml:space="preserve">
     <value>Undo</value>

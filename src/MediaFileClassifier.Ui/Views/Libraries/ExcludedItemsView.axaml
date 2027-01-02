@@ -12,7 +12,7 @@
       <Border Classes="Panel" Padding="{DynamicResource Padding.Control}" IsVisible="{Binding IsConfirmingForget}">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" VerticalAlignment="Center">
-            <Button x:Name="ConfirmForgetButton" Content="{l:Loc ExcludedItems_ForgetConfirm}" Command="{Binding ConfirmForgetCommand}" />
+            <Button x:Name="ConfirmForgetButton" Classes="Danger" Content="{l:Loc ExcludedItems_ForgetConfirm}" Command="{Binding ConfirmForgetCommand}" />
             <Button Content="{l:Loc ExcludedItems_ForgetCancel}" Command="{Binding CancelForgetCommand}" />
           </StackPanel>
           <TextBlock Text="{Binding ForgetWarning}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}" />

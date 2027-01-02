@@ -26,8 +26,8 @@
         <TextBlock x:Name="ProblemText" MaxWidth="400" TextWrapping="Wrap" Text="{Binding Message}" Foreground="{DynamicResource Brush.Status.Error.Foreground}" />
       </StackPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-        <Button x:Name="ProblemCloseButton" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsProblem}" />
         <Button x:Name="ChooseAnotherButton" Classes="accent" Content="{l:Loc Restore_ChooseAnother}" Command="{Binding ChooseAnotherCommand}" />
+        <Button x:Name="ProblemCloseButton" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsProblem}" />
       </StackPanel>
     </StackPanel>
 
@@ -36,8 +36,8 @@
       <TextBlock Classes="Title" Text="{l:Loc RestoreNew_Title}" />
       <TextBlock x:Name="AlreadyText" Text="{Binding Message}" TextWrapping="Wrap" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-        <Button x:Name="AlreadyCancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsAlreadyHere}" />
         <Button x:Name="OpenExistingButton" Classes="accent" Content="{l:Loc RestoreNew_OpenIt}" Command="{Binding OpenExistingCommand}" IsVisible="{Binding CanOpenExisting}" />
+        <Button x:Name="AlreadyCancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsAlreadyHere}" />
       </StackPanel>
     </StackPanel>
 
@@ -52,8 +52,8 @@
         <TextBlock Grid.Column="1" Classes="Secondary" Text="{l:Loc RestoreNew_Folders}" TextWrapping="Wrap" />
       </Grid>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-        <Button x:Name="FormCancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsForm}" />
         <Button x:Name="RestoreButton" Classes="accent" Content="{l:Loc Restore_Button}" Command="{Binding RestoreCommand}" IsDefault="{Binding IsForm}" />
+        <Button x:Name="FormCancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsForm}" />
       </StackPanel>
     </StackPanel>
 
@@ -89,8 +89,8 @@
       <TextBlock x:Name="FailureText" Text="{Binding Message}" TextWrapping="Wrap" />
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          <Button x:Name="FailedCloseButton" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsFailed}" />
           <Button x:Name="ShowLeftOverButton" Classes="accent" Content="{l:Loc Backup_ShowInFolder}" Command="{Binding ShowLeftOverCommand}" IsVisible="{Binding HasLeftOver}" />
+          <Button x:Name="FailedCloseButton" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsFailed}" />
         </StackPanel>
         <Button x:Name="CopyDetailsButton" HorizontalAlignment="Left" Content="{l:Loc Restore_CopyDetails}" Command="{Binding CopyDetailsCommand}" />
       </DockPanel>

@@ -240,7 +240,7 @@ public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
 
     private void UpdateResolveText() =>
         ResolveText = MoveToTrash
-            ? localizer.Format("Duplicates_Resolve_ButtonTrash", Format.Number(TrashPaths.Count))
+            ? localizer.Plural("Duplicates_Resolve_ButtonTrash", TrashPaths.Count)
             : localizer.Get("Duplicates_Resolve_Button");
 
     [RelayCommand]
@@ -295,7 +295,7 @@ public sealed partial class ResolveGroupDialogViewModel : ViewModelBase
             TrashPaths.Add(member.FullPath ?? member.DisplayPath);
         }
 
-        TrashWarning = localizer.Format("Duplicates_Resolve_TrashWarning", Format.Number(TrashPaths.Count));
+        TrashWarning = localizer.Plural("Duplicates_Resolve_TrashWarning", TrashPaths.Count);
         UpdateResolveText();
         OnPropertyChanged(nameof(HasConflicts));
         OnPropertyChanged(nameof(CanChangeKeeper));

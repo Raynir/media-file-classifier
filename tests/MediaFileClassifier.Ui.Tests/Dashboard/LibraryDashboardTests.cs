@@ -437,7 +437,8 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         using var reported = new ManualResetEventSlim();
         Results.Changed += (_, _) =>
         {
-            if (!Dispatcher.UIThread.CheckAccess())
+            // The app reports the offline folder itself too, maybe after the test.
+            if (!release.IsSet && !Dispatcher.UIThread.CheckAccess())
             {
                 entered.TrySetResult();
                 release.Wait(Token);

@@ -75,8 +75,8 @@ public sealed class DashboardSearchWatcher(IServiceProvider services)
         var isRestoring = results.IsRestoringFilters;
         UiDispatch.Post(() =>
         {
-            // The page was left meanwhile, or a newer change reports itself.
-            if (!ReferenceEquals(searchChanged, handler) || now.Equals(known) || !now.Equals(Read(results)))
+            // The page was left meanwhile, or a newer change that was handled already overtook this one.
+            if (!ReferenceEquals(searchChanged, handler) || now.Equals(known) || known.Equals(Read(results)))
             {
                 return;
             }

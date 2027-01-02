@@ -1,3 +1,4 @@
+using MediaFileClassifier.Ui.Tests.Shortcuts;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -137,6 +138,27 @@ public sealed class MetadataEditorViewTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.All(boxes, box => Assert.True(box.IsHitTestVisible));
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(PhysicalKey.Delete, RawInputModifiers.None)]
+    [InlineData(PhysicalKey.Delete, RawInputModifiers.Shift)]
+    [InlineData(PhysicalKey.Backspace, RawInputModifiers.None)]
+    public Task Chips_KeepTheirKeys_AgainstAGeneralShortcut(PhysicalKey key, RawInputModifiers modifiers) => TestApp.RunAsync(() =>
+    {
+        var (window, view, editor) = Show();
+        var ran = KeyProbe.Attach(window, KeyProbe.Chord(key, (KeyModifiers)modifiers), KeyProbe.Chord(PhysicalKey.Q));
+        var chip = view.FindControl<ItemsControl>("TagList")!.GetVisualDescendants().OfType<Border>().First(border => border.Classes.Contains("Chip"));
+        Assert.True(chip.Focus());
+        var stage = editor.Tags[0].Stage;
+
+        window.KeyPressQwerty(key, modifiers);
+        Dispatcher.UIThread.RunJobs();
+        window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.None);
+
+        Assert.NotEqual(stage, editor.Tags[0].Stage);
+        Assert.Equal([KeyProbe.Chord(PhysicalKey.Q)], ran);
         window.Close();
     });
 

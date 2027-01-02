@@ -35,29 +35,33 @@
           <TextBlock Classes="Title" Text="{l:Loc Shortcuts_Title}" VerticalAlignment="Center" TextWrapping="Wrap" />
         </DockPanel>
         <ScrollViewer>
-          <ItemsControl ItemsSource="{Binding Groups}" Margin="{DynamicResource Padding.Panel}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="sc:ShortcutGroup">
-                <StackPanel Spacing="{DynamicResource Space.S}" Margin="{DynamicResource Padding.Group}">
-                  <TextBlock Classes="Label" Text="{Binding Name}" />
-                  <ItemsControl ItemsSource="{Binding Rows}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="sc:ShortcutRow">
-                        <Grid ColumnDefinitions="*,Auto" Margin="{DynamicResource Padding.Row}">
-                          <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                          <TextBlock Grid.Column="1"
-                                     Classes="Secondary"
-                                     Text="{Binding Keys}"
-                                     Margin="{DynamicResource Padding.Compact}"
-                                     VerticalAlignment="Center" />
-                        </Grid>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
+          <StackPanel>
+            <ItemsControl ItemsSource="{Binding Groups}" Margin="{DynamicResource Padding.Panel}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="sc:ShortcutGroup">
+                  <StackPanel Spacing="{DynamicResource Space.S}" Margin="{DynamicResource Padding.Group}">
+                    <TextBlock Classes="Label" Text="{Binding Name}" />
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="sc:ShortcutRow">
+                          <Grid ColumnDefinitions="*,Auto" Margin="{DynamicResource Padding.Row}">
+                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Classes="Secondary"
+                                       Text="{Binding Keys}"
+                                       Margin="{DynamicResource Padding.Compact}"
+                                       VerticalAlignment="Center" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <!-- The end of the list, for the smoke script to scroll to. -->
+            <Border x:Name="ReferenceEnd" Height="1" />
+          </StackPanel>
         </ScrollViewer>
       </DockPanel>
     </Border>

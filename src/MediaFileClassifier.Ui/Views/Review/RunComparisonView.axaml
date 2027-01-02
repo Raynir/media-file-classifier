@@ -4,7 +4,9 @@
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:controls="using:MediaFileClassifier.Ui.Controls"
              xmlns:shv="using:MediaFileClassifier.Ui.Views"
+             xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
              x:Class="MediaFileClassifier.Ui.Views.Review.RunComparisonView"
+             sc:Shortcuts.OwnPhysicalKeys="Digit1 Digit2 Digit3 NumPad1 NumPad2 NumPad3 S Shift+A Shift+K"
              x:DataType="vm:RunComparisonViewModel">
   <!--
     Re-analysis comparison (E08-S06-T01): the item's preview on the left, the previous AI run, the new AI run and the

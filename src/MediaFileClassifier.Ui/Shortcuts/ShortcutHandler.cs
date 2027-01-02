@@ -54,11 +54,15 @@ public sealed class ShortcutHandler
     private static Control? FocusedElement(object? sender)
         => (sender as TopLevel)?.FocusManager?.GetFocusedElement() as Control;
 
-    private static IEnumerable<string> ScopesAround(Control? focused)
-        => focused?.GetSelfAndVisualAncestors()
+    private static IEnumerable<string> ScopesAround(Control? focused, KeyChord chord)
+    {
+        var onControl = chord.Modifiers == KeyModifiers.None && focused is Button or ComboBox;
+        return focused?.GetSelfAndVisualAncestors()
             .OfType<Control>()
+            .Where(element => !onControl || !Shortcuts.GetScopeYieldsToControls(element))
             .Select(Shortcuts.GetScope)
             .OfType<string>() ?? [];
+    }
 
     private static bool IsOwnKey(Control? focused, KeyEventArgs e)
         => focused?.GetSelfAndVisualAncestors()
@@ -67,12 +71,27 @@ public sealed class ShortcutHandler
             .OfType<string>()
             .Any(keys => keys.Split(' ').Any(gesture => KeyGesture.Parse(gesture).Matches(e))) == true;
 
+    private static bool IsOwnPhysicalKey(Control? focused, KeyChord chord)
+        => focused?.GetSelfAndVisualAncestors()
+            .OfType<Control>()
+            .Select(Shortcuts.GetOwnPhysicalKeys)
+            .OfType<string>()
+            .Any(keys => keys.Split(' ').Any(key => ParsePhysical(key) == chord)) == true;
+
+    private static KeyChord ParsePhysical(string key)
+    {
+        const string shift = "Shift+";
+        return key.StartsWith(shift, StringComparison.Ordinal)
+            ? new KeyChord(Enum.Parse<PhysicalKey>(key[shift.Length..]), KeyModifiers.Shift)
+            : new KeyChord(Enum.Parse<PhysicalKey>(key), KeyModifiers.None);
+    }
+
     private void OnKeyDownBeforeFocusedControl(object? sender, KeyEventArgs e)
     {
         var chord = new KeyChord(e.PhysicalKey, e.KeyModifiers);
         var focused = FocusedElement(sender);
         if (e.Handled || (focused is TextBox && TextInputRules.IsReservedForText(chord)) || TextInputRules.IsActivationKeyForButton(focused, chord)
-            || IsOwnKey(focused, e))
+            || IsOwnKey(focused, e) || IsOwnPhysicalKey(focused, chord))
         {
             return;
         }
@@ -99,7 +118,7 @@ public sealed class ShortcutHandler
 
         var found = regions?.Viewer is not null
             ? keymap.FindOnly(chord, ShortcutScopes.FullScreenViewer)
-            : keymap.Find(chord, ScopesAround(focused));
+            : keymap.Find(chord, ScopesAround(focused, chord));
         if (chord.Key == PhysicalKey.None || found is not { } command)
         {
             return;

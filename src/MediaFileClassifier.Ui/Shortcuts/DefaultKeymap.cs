@@ -1,3 +1,5 @@
+using MediaFileClassifier.Ui.Duplicates;
+using MediaFileClassifier.Ui.Import;
 using MediaFileClassifier.Ui.Commands.Palette;
 using MediaFileClassifier.Ui.Viewer;
 using Avalonia.Input;
@@ -108,6 +110,12 @@ public static class DefaultKeymap
         Bind(RescanCommands.Rescan, PhysicalKey.F5, KeyModifiers.Control),
         Bind(FavoriteCommands.Favorite, PhysicalKey.F, scope: ShortcutScopes.Browser),
         Bind(FavoriteCommands.Favorite, PhysicalKey.F, scope: ShortcutScopes.Viewer),
+
+        // Duplicates and the import report (D1501): their letter keys. Arrows, Space, Enter and Esc stay with the views.
+        Bind(DuplicateCommands.Zoom, PhysicalKey.Z, scope: ShortcutScopes.Duplicates),
+        Bind(DuplicateCommands.NotDuplicates, PhysicalKey.I, scope: ShortcutScopes.Duplicates),
+        Bind(ReportCommands.Merge, PhysicalKey.M, scope: ShortcutScopes.ImportReport),
+        Bind(ReportCommands.Skip, PhysicalKey.S, scope: ShortcutScopes.ImportReport),
 
         // Tools (E17-S01)
         Bind(SettingsCommands.OpenSettings, PhysicalKey.Comma, KeyModifiers.Control),

@@ -4,7 +4,7 @@
              xmlns:v="using:MediaFileClassifier.Ui.Views.Tags"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:shortcuts="using:MediaFileClassifier.Ui.Shortcuts"
-             shortcuts:Shortcuts.OwnKeys="F2 Ctrl+F"
+             shortcuts:Shortcuts.OwnKeys="F2 Ctrl+F Delete"
              xmlns:shv="using:MediaFileClassifier.Ui.Views"
              x:Class="MediaFileClassifier.Ui.Views.Tags.TagsView"
              x:DataType="vm:TagsViewModel"

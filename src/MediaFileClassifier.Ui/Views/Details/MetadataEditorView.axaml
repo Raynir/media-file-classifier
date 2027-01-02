@@ -249,7 +249,7 @@
           <StackPanel Spacing="{DynamicResource Space.XS}">
             <TextBlock Classes="Tertiary" Text="{l:Loc Details_Tags_None}" IsVisible="{Binding !HasTags}" />
             <!-- Chips: the source icon, the tag, and remove / reject / undo. Staged changes are an outline (added) or a strikethrough. -->
-            <ItemsControl x:Name="TagList" ItemsSource="{Binding Tags}">
+            <ItemsControl x:Name="TagList" sc:Shortcuts.OwnKeys="Delete Back Shift+Delete" ItemsSource="{Binding Tags}">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <WrapPanel />

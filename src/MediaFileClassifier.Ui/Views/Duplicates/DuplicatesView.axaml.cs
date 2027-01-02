@@ -43,7 +43,7 @@ public partial class DuplicatesView : UserControl
             return;
         }
 
-        // Keys on physical positions (D049), so Z works on every keyboard layout; the others have no letters.
+        // The letter keys are commands in the keymap (D1501); these keys have no letters.
         var comparison = model.Comparison;
         var onButton = e.Source is Button or ComboBox or TextBox;
         switch (e.Key)
@@ -70,18 +70,6 @@ public partial class DuplicatesView : UserControl
                 comparison.LeaveZoomCommand.Execute(null);
                 break;
             default:
-                if (e.PhysicalKey == PhysicalKey.Z && !onButton)
-                {
-                    comparison.ToggleZoomCommand.Execute(null);
-                    break;
-                }
-
-                if (e.PhysicalKey == PhysicalKey.I && !onButton)
-                {
-                    model.IgnoreSelectedCommand.Execute(null);
-                    break;
-                }
-
                 return;
         }
 

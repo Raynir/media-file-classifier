@@ -10625,6 +10625,12 @@ Destination: {2}</value>
   <data name="Shortcuts_Scope_Fullscreen" xml:space="preserve">
     <value>Full-screen viewer</value>
   </data>
+  <data name="Shortcuts_Scope_Duplicates" xml:space="preserve">
+    <value>Duplicates</value>
+  </data>
+  <data name="Shortcuts_Scope_ImportReport" xml:space="preserve">
+    <value>Import report</value>
+  </data>
   <data name="Viewer_StartSlideshow" xml:space="preserve">
     <value>Start slideshow</value>
   </data>

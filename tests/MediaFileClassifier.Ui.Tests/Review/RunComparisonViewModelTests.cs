@@ -1,3 +1,5 @@
+using Avalonia.Headless;
+using MediaFileClassifier.Ui.Tests.Shortcuts;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -560,6 +562,29 @@ public sealed class RunComparisonViewModelTests
 
         static void Press(Control target, Key key, PhysicalKey physical, KeyModifiers modifiers = KeyModifiers.None) =>
             target.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, PhysicalKey = physical, KeyModifiers = modifiers, Source = target });
+    });
+
+    [Theory]
+    [InlineData(PhysicalKey.Digit1, KeyModifiers.None)]
+    [InlineData(PhysicalKey.NumPad3, KeyModifiers.None)]
+    [InlineData(PhysicalKey.S, KeyModifiers.None)]
+    [InlineData(PhysicalKey.A, KeyModifiers.Shift)]
+    [InlineData(PhysicalKey.K, KeyModifiers.Shift)]
+    public Task Keys_OfTheComparison_AreNotTakenByAGeneralShortcut(PhysicalKey key, KeyModifiers modifiers) => TestApp.RunAsync(async () =>
+    {
+        var model = await EditedTitle().OpenAsync();
+        var view = new Ui.Views.Review.RunComparisonView { DataContext = model };
+        var window = new Window { Width = 900, Height = 700, Content = view };
+        var ran = KeyProbe.Attach(window, KeyProbe.Chord(key, modifiers), KeyProbe.Chord(PhysicalKey.Q));
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(view.GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible && button.IsEffectivelyEnabled).Focus());
+
+        window.KeyPressQwerty(key, (RawInputModifiers)modifiers);
+        window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.None);
+
+        Assert.Equal([KeyProbe.Chord(PhysicalKey.Q)], ran);
+        window.Close();
     });
 
     private static (DescriptiveField Field, FieldValue Value) Text(DescriptiveField field, string text) => (field, FieldValue.FromText(text));

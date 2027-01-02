@@ -13,26 +13,38 @@ public partial class ReviewTabView : UserControl
     {
         InitializeComponent();
         List.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
+        // The view model outlives the view, so it mustn't keep it.
+        List.DetachedFromVisualTree += (_, _) =>
+        {
+            if (DataContext is ReviewTabViewModel tab)
+            {
+                tab.FocusedRow = null;
+            }
+        };
+        List.GotFocus += (_, _) =>
+        {
+            if (DataContext is ReviewTabViewModel tab)
+            {
+                tab.FocusedRow = () => ReportRowKeys.RowOf(TopLevel.GetTopLevel(List)?.FocusManager?.GetFocusedElement())?.DataContext as ReviewRowViewModel;
+            }
+        };
         ReportRowKeys.Attach(List);
         ReportListPlace.Attach(this, List);
     }
 
-    // M and S decide the row also from one of its buttons; Space and Enter only from the row, as the buttons keep them.
+    // Space and Enter act only from the row, as its buttons keep them. M and S are commands in the keymap (D1501).
     private void OnListKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.KeyModifiers != KeyModifiers.None || ReportRowKeys.RowOf(e.Source) is not { DataContext: ReviewRowViewModel row } item
-            || (e.Source != item && e.Key is not (Key.M or Key.S)))
+            || e.Source != item)
         {
             return;
         }
 
         switch (e.Key)
         {
-            case Key.M or Key.Enter:
+            case Key.Enter:
                 row.IsMerge = true;
-                break;
-            case Key.S:
-                row.IsSkip = true;
                 break;
             case Key.Space when DataContext is ReviewTabViewModel tab:
                 tab.OpenCommand.Execute(row);

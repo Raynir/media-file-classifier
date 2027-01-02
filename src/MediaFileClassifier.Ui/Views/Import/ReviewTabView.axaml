@@ -5,6 +5,7 @@
              xmlns:views="using:MediaFileClassifier.Ui.Views.Import"
              xmlns:controls="using:MediaFileClassifier.Ui.Controls"
              x:Class="MediaFileClassifier.Ui.Views.Import.ReviewTabView"
+             xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
              x:DataType="vm:ReviewTabViewModel">
   <!-- Keys on the list: M merges, S skips, Enter merges, Space opens (design section 9). -->
   <!-- Rows, not docking: the bottom part comes after the list in the markup, so Tab reaches it last. -->
@@ -35,7 +36,7 @@
     <Panel Grid.Row="1">
       <controls:EmptyStateView IsVisible="{Binding IsNone}" Title="{l:Loc Review_Empty}" />
       <controls:EmptyStateView ZIndex="1" IsVisible="{Binding NoMatches, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Title="{Binding NoMatches}" />
-      <ListBox x:Name="List" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="{l:Loc Report_Tab_Review}">
+      <ListBox x:Name="List" sc:Shortcuts.Scope="importReport" ItemsSource="{Binding Rows}" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="{l:Loc Report_Tab_Review}">
         <ListBox.Styles>
           <Style Selector="ListBoxItem" x:DataType="vm:ReviewRowViewModel">
             <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />

@@ -6,7 +6,7 @@
              x:DataType="vm:ResolveGroupDialogViewModel"
              Width="560">
   <UserControl.Styles>
-    <!-- No shared danger style exists yet: the trash button uses the error colours (D593). -->
+    <!-- No shared danger style exists yet: the trash button uses the error colours (D593). -->
   </UserControl.Styles>
   <!-- Resolve dialog (E12-S04-T03, D592): keeper, merge with conflicts, remove from library, Not duplicates. -->
   <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="*,Auto" RowSpacing="{DynamicResource Space.L}">

@@ -6,7 +6,7 @@
              x:DataType="vm:BulkResolveDialogViewModel"
              Width="560">
   <UserControl.Styles>
-    <!-- The same danger button as the resolve dialog (D593). -->
+    <!-- The same danger button as the resolve dialog (D593). -->
   </UserControl.Styles>
   <!-- Resolve all exact groups (E12-S04-T05): totals, options, every path in a virtualised list. -->
   <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="*,Auto" RowSpacing="{DynamicResource Space.L}">

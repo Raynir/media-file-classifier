@@ -1,4 +1,6 @@
 using Avalonia.Input;
+using MediaFileClassifier.Ui.Duplicates;
+using MediaFileClassifier.Ui.Import;
 using MediaFileClassifier.Ui.Viewer;
 using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Collections;
@@ -30,6 +32,10 @@ public sealed class DefaultKeymapTests
 
         // Single review (E08-S02-T02).
         (ViewerCommands.Open, ShortcutScopes.Global, PhysicalKey.F11, KeyModifiers.None),
+        (DuplicateCommands.Zoom, ShortcutScopes.Duplicates, PhysicalKey.Z, KeyModifiers.None),
+        (DuplicateCommands.NotDuplicates, ShortcutScopes.Duplicates, PhysicalKey.I, KeyModifiers.None),
+        (ReportCommands.Merge, ShortcutScopes.ImportReport, PhysicalKey.M, KeyModifiers.None),
+        (ReportCommands.Skip, ShortcutScopes.ImportReport, PhysicalKey.S, KeyModifiers.None),
         (ViewerCommands.ToggleFullScreen, ShortcutScopes.FullScreenViewer, PhysicalKey.F11, KeyModifiers.None),
         (ViewerCommands.Close, ShortcutScopes.FullScreenViewer, PhysicalKey.Escape, KeyModifiers.None),
         (ViewerCommands.Play, ShortcutScopes.FullScreenViewer, PhysicalKey.Space, KeyModifiers.None),

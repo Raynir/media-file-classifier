@@ -58,10 +58,10 @@ public sealed class CollectionTreeNavigationTests : IAsyncDisposable
         var tripsEntry = Section.Entries[0];
         Assert.Equal(["Italy 2024", "Japan 2025"], tripsEntry.Children.Select(entry => entry.Label));
         var tokyo = Panel.FindCollection(Id("Tokyo", await ListAsync()))!;
-        Assert.Equal("Trips / Japan 2025 / Tokyo · 0", tokyo.ToolTip);
+        Assert.Equal("Trips / Japan 2025 / Tokyo", tokyo.ToolTip);
         Assert.Equal(0, tokyo.Count);
         Assert.Equal("Trips · 0 items · 0 in sub-collections", tripsEntry.ToolTip);
-        Assert.Equal("Wedding · 0", Section.Entries[1].ToolTip);
+        Assert.Equal("Wedding", Section.Entries[1].ToolTip);
     }
 
     [Fact]

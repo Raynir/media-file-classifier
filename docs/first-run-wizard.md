@@ -7,6 +7,8 @@ and the automatic tier choice (MFC-875). The steps' own controls come with T02 (
 
 - **First launch:** no recent libraries and `setup.completed` not set → the wizard is the first screen, in the main
   content area (not an overlay). A library opened while it shows doesn't replace it.
+- **Panels (D1476):** while the wizard shows, there is no navigation panel, details panel or model banner; the menu and
+  status bar stay. The welcome screen has no details panel.
 - **Unfinished first run:** closing the app midway keeps the step in `setup.step`; the next start resumes there if the
   user has no library yet, and the welcome screen shows a "Finish setting up" banner (Continue / Dismiss). Dismiss
   records `setup.completed`.

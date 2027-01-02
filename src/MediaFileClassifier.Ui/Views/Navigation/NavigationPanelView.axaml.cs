@@ -48,6 +48,42 @@ public partial class NavigationPanelView : UserControl
         AddHandler(PointerPressedEvent, OnPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, (_, _) => dragEntry = null, RoutingStrategies.Tunnel);
+
+        // Before the tree's own arrow keys, which stop at a row that can't take the focus (MFC-1265).
+        Tree.AddHandler(KeyDownEvent, OnTreeKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    // Up and Down step over a hint row, such as "No collections yet"; any other move is the tree's.
+    private void OnTreeKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Up or Key.Down) || e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        // The rows in the order they're shown.
+        var rows = Tree.GetVisualDescendants().OfType<TreeViewItem>().Where(row => row.IsEffectivelyVisible).ToList();
+        var from = (e.Source as Visual)?.FindAncestorOfType<TreeViewItem>(includeSelf: true);
+        var at = from is null ? -1 : rows.IndexOf(from);
+        var step = e.Key == Key.Down ? 1 : -1;
+        var next = at + step;
+        if (at < 0 || next < 0 || next >= rows.Count || rows[next].DataContext is not NavigationNode { IsInteractive: false })
+        {
+            return;
+        }
+
+        while (next >= 0 && next < rows.Count && rows[next].DataContext is NavigationNode { IsInteractive: false })
+        {
+            next += step;
+        }
+
+        if (next >= 0 && next < rows.Count)
+        {
+            Tree.SelectedItem = rows[next].DataContext;
+            rows[next].Focus(NavigationMethod.Directional);
+        }
+
+        e.Handled = true;
     }
 
     private void OnPointerPressed(object? sender, PointerPressedEventArgs e)

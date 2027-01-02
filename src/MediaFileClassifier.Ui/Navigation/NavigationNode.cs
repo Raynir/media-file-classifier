@@ -19,6 +19,11 @@ public abstract partial class NavigationNode : ObservableObject
     public abstract string AutomationName { get; }
 
     /// <summary>
+    /// Gets a value indicating whether the row can be clicked and focused. A hint row can't.
+    /// </summary>
+    public virtual bool IsInteractive => true;
+
+    /// <summary>
     /// Called after <see cref="IsExpanded"/> changed.
     /// </summary>
     /// <param name="value">The new value.</param>

@@ -59,6 +59,27 @@
     <Setter Property="FontSize" Value="{DynamicResource FontSize.Caption}" />
   </Style>
 
+  <!--
+    One selection look (D1469): a selected row of a tree or list has the fill and border of tiles, pills and the rail.
+    The border is always there, transparent, so selecting doesn't move a row's content.
+  -->
+  <Style Selector="TreeViewItem">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot">
+    <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
+  </Style>
+  <Style Selector="ListBoxItem">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="Transparent" />
+  </Style>
+  <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.State.Selected}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Selected}" />
+  </Style>
+
   <!-- Icons. They inherit Foreground, so an icon in a status badge takes the status colour. -->
   <Style Selector="PathIcon">
     <Setter Property="Width" Value="{DynamicResource Size.Icon}" />
@@ -67,6 +88,10 @@
   <Style Selector="PathIcon.Small">
     <Setter Property="Width" Value="{DynamicResource Size.Icon.Small}" />
     <Setter Property="Height" Value="{DynamicResource Size.Icon.Small}" />
+  </Style>
+  <Style Selector="PathIcon.Medium">
+    <Setter Property="Width" Value="{DynamicResource Size.Icon.Medium}" />
+    <Setter Property="Height" Value="{DynamicResource Size.Icon.Medium}" />
   </Style>
   <Style Selector="PathIcon.Large">
     <Setter Property="Width" Value="{DynamicResource Size.Icon.Large}" />

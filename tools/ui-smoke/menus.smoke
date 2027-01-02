@@ -1,11 +1,6 @@
 # Every main menu, the tile menu and a folder's menu, in both themes (MFC-1259).
 window 1300x900
 library sample
-# The setup wizard would stay in the browser's place.
-wait-for visible SkipSetup
-focus SkipSetup
-key Enter
-wait-for hidden SkipSetup
 select jpeg-exif.jpg
 nav all
 command view.theme-light

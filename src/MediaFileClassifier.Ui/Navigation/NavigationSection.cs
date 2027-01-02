@@ -27,7 +27,13 @@ public sealed class NavigationSection : NavigationNode
         Title = title;
         Order = order;
         IsExpanded = true;
+        Entries.CollectionChanged += (_, _) => OnPropertyChanged(nameof(HasRailEntries));
     }
+
+    /// <summary>
+    /// Gets a value indicating whether the collapsed rail has anything to show for the section: hint rows don't count.
+    /// </summary>
+    public bool HasRailEntries => Entries.Any(entry => !entry.IsMuted);
 
     /// <summary>
     /// Gets the key that identifies the section.

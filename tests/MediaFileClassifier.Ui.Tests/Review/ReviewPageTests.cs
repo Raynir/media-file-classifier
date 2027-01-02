@@ -1,5 +1,6 @@
-#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
-using System.Collections.Concurrent;
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Analysis;
 using MediaFileClassifier.Domain.Identity;
 using MediaFileClassifier.Domain.Libraries;
@@ -14,9 +15,12 @@ using MediaFileClassifier.Ui.Review;
 using MediaFileClassifier.Ui.Shell;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.Ui.ViewModels.Review;
+using MediaFileClassifier.Ui.Views.Review;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using System.Collections.Concurrent;
+#pragma warning disable RS0030 // wall-clock reads in test data or the real clock for the code under test, MFC-1137
 
 namespace MediaFileClassifier.Ui.Tests.Review;
 
@@ -91,6 +95,25 @@ public sealed class ReviewPageTests : IAsyncDisposable
         page.SelectedScope = page.ScopeOptions[1];
         await TestWait.UntilAsync(() => page.Progress is not null, () => "page.Progress is not null");
         Assert.Equal(new ReviewProgress(1, 3), page.Progress);
+        page.Deactivate();
+    });
+
+    [Fact]
+    public Task Page_HasThePageSizeInTheFooter_AndOneControlHeightInItsRows() => TestApp.RunAsync(async () =>
+    {
+        await CreateLibraryAsync(analysed: 2, unanalysed: 0);
+        var page = app.Services.GetRequiredService<ReviewPageViewModel>();
+        await page.ActivateAsync();
+        var window = new Window { Width = 1200, Height = 800, Content = new ReviewPageView { DataContext = page } };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var named = window.GetVisualDescendants().OfType<Control>().Where(control => control.Name is not null).ToList();
+
+        Assert.Equal("PageFooter", named.Single(control => control.Name == "PageSizeBox").GetVisualParent<Grid>()?.Name);
+        Assert.All(
+            named.Where(control => control.Name is "ScopeBox" or "StartButton" or "AcceptPageButton" or "PageSizeBox" or "NextPageButton"),
+            control => Assert.Equal(34, control.Bounds.Height));
+        window.Close();
         page.Deactivate();
     });
 

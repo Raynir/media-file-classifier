@@ -77,7 +77,10 @@ public sealed class SuggestionQueueTests
 
         Assert.Null(model.ItemId);
         Assert.False(model.HasQueueItems);
-        Assert.Equal("No new suggestions. Every AI suggestion has been decided.", model.Message);
+        Assert.Equal("Every AI suggestion has been decided.", model.Message);
+        Assert.True(model.IsQueueEmpty);
+        Assert.False(model.ShowsMessage);
+        Assert.False(model.ShowsQueueBar);
         Assert.False(model.AcceptAllSuggestionsCommand.CanExecute(null));
     }
 
@@ -266,7 +269,7 @@ public sealed class SuggestionQueueTests
         var queue = Assert.IsType<RunComparisonViewModel>(regions.Browser);
         Assert.True(queue.IsQueue);
         await queue.Loading;
-        Assert.Equal("No new suggestions. Every AI suggestion has been decided.", queue.Message);
+        Assert.Equal("Every AI suggestion has been decided.", queue.Message);
 
         // Opening it again keeps the open queue.
         pages.ShowNewSuggestions();

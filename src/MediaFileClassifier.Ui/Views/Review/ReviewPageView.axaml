@@ -7,6 +7,15 @@
              x:Class="MediaFileClassifier.Ui.Views.Review.ReviewPageView"
              x:DataType="vm:ReviewPageViewModel">
   <!-- Review page (E08-S01-T04, D622): progress, scope and order on top; the queue's content comes with E08-S02/S04. -->
+  <!-- Both header rows and the page footer, the grid's included, share one control height (F3, MFC-1260). -->
+  <UserControl.Styles>
+    <Style Selector=":is(Panel).ReviewRow Button, :is(Panel).ReviewRow ComboBox, WrapPanel.ReviewRow > StackPanel">
+      <Setter Property="MinHeight" Value="{DynamicResource Size.Control}" />
+    </Style>
+    <Style Selector=":is(Panel).ReviewRow Button">
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+  </UserControl.Styles>
   <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource Space.S}">
     <shv:PageHeaderRow Grid.Row="0">
       <StackPanel Spacing="{DynamicResource Space.XS}">
@@ -26,7 +35,7 @@
       </StackPanel>
     </shv:PageHeaderRow>
 
-    <WrapPanel Grid.Row="1" Orientation="Horizontal" ItemSpacing="{DynamicResource Space.L}" LineSpacing="{DynamicResource Space.S}">
+    <WrapPanel Grid.Row="1" Classes="ReviewRow" Orientation="Horizontal" ItemSpacing="{DynamicResource Space.L}" LineSpacing="{DynamicResource Space.S}">
       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
         <TextBlock Classes="Secondary" Text="{l:Loc Review_Scope}" VerticalAlignment="Center" />
         <ComboBox x:Name="ScopeBox"

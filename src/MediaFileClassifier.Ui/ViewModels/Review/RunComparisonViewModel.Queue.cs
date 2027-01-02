@@ -29,6 +29,7 @@ public sealed partial class RunComparisonViewModel
     /// Gets a value indicating whether the comparison steps through the New suggestions queue.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsQueueBar))]
     public partial bool IsQueue { get; private set; }
 
     /// <summary>
@@ -66,6 +67,7 @@ public sealed partial class RunComparisonViewModel
         nameof(DiscardAllStagedCommand),
         nameof(PreviousItemCommand),
         nameof(SkipCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowsQueueBar))]
     public partial bool IsBulkRunning { get; private set; }
 
     /// <summary>
@@ -78,7 +80,27 @@ public sealed partial class RunComparisonViewModel
     /// Gets what the last bulk action left to say (stopped or failed), or <see langword="null"/>.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsQueueBar))]
     public partial string? BulkMessage { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the queue was read and holds nothing: the page is then a centred title and
+    /// text, with no preview and no queue bar (F1, MFC-1260).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsMessage), nameof(ShowsQueueBar))]
+    public partial bool IsQueueEmpty { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the page's message line is shown; an empty queue says it in the centre instead.
+    /// </summary>
+    public bool ShowsMessage => Message is not null && !IsQueueEmpty;
+
+    /// <summary>
+    /// Gets a value indicating whether the queue bar is shown: not for an empty queue, unless a bulk action left
+    /// something to say.
+    /// </summary>
+    public bool ShowsQueueBar => IsQueue && (!IsQueueEmpty || IsBulkRunning || BulkMessage is not null);
 
     /// <summary>
     /// Gets the queue line, e.g. "Suggestions · 1 of 4".
@@ -132,6 +154,7 @@ public sealed partial class RunComparisonViewModel
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             LogLoadFailed(logger, ex);
+            IsQueueEmpty = false;
             Message = localizer.Get("Compare_LoadFailed");
             return;
         }
@@ -141,6 +164,7 @@ public sealed partial class RunComparisonViewModel
             return;
         }
 
+        IsQueueEmpty = read.Items.Count == 0;
         queue = [.. read.Items];
         stagedItems = [.. read.StagedItems];
         StagedCount = stagedItems.Count;

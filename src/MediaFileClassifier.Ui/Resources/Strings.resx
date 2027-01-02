@@ -5246,8 +5246,11 @@
   <data name="Compare_QueueTitle" xml:space="preserve">
     <value>Suggestions · {0} of {1}</value>
   </data>
+  <data name="Compare_QueueEmpty_Title" xml:space="preserve">
+    <value>No new suggestions</value>
+  </data>
   <data name="Compare_QueueEmpty" xml:space="preserve">
-    <value>No new suggestions. Every AI suggestion has been decided.</value>
+    <value>Every AI suggestion has been decided.</value>
   </data>
   <data name="Compare_PreviousItem" xml:space="preserve">
     <value>Previous item</value>

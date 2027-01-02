@@ -52,7 +52,7 @@ public sealed class RescanCommandTests
     [Theory]
     [InlineData(ProcessingJobState.Completed, 3, 1, 2, 4, "Rescan finished: 3 new, 1 moved or renamed, 2 missing, 4 updated.")]
     [InlineData(ProcessingJobState.Completed, 0, 0, 0, 0, "Rescan finished: nothing changed.")]
-    [InlineData(ProcessingJobState.Cancelled, 1, 0, 0, 0, "The rescan was cancelled. Rescan finished: 1 new, 0 moved or renamed, 0 missing, 0 updated.")]
+    [InlineData(ProcessingJobState.Cancelled, 1, 0, 0, 0, "The rescan was canceled. Rescan finished: 1 new, 0 moved or renamed, 0 missing, 0 updated.")]
     [InlineData(ProcessingJobState.Failed, 0, 0, 0, 0, "The rescan failed. See the log for details.")]
     public void Describe_WordsTheCounts(ProcessingJobState state, int added, int moved, int missing, int updated, string expected)
     {

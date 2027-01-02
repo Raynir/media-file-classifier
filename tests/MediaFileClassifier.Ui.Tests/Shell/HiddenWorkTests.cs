@@ -311,7 +311,7 @@ public sealed class HiddenWorkTests
 
         var shown = Assert.Single(Done(bed));
         Assert.Equal("All work is done", shown.Title);
-        Assert.Equal($"{1205:N0} imported, {1192:N0} analysed, 12 failed", shown.Details);
+        Assert.Equal($"{1205:N0} imported, {1192:N0} analyzed, 12 failed", shown.Details);
         Assert.Equal((session.Current!.Layout.RootDirectory, "browser-tests"), (shown.LibraryDirectory, shown.LibraryName));
         Assert.Equal(["View failed items"], shown.Buttons);
         Assert.Equal(failures, shown.EntryId);
@@ -330,7 +330,7 @@ public sealed class HiddenWorkTests
         Advance(bed, 40);
 
         var shown = Assert.Single(Done(bed));
-        Assert.Equal("3 imported, 3 analysed", shown.Details);
+        Assert.Equal("3 imported, 3 analyzed", shown.Details);
         Assert.Equal(["Show imported items"], shown.Buttons);
         Assert.Equal(import, shown.EntryId);
     });
@@ -404,7 +404,7 @@ public sealed class HiddenWorkTests
         Advance(bed, 40);
 
         var shown = Assert.Single(Done(bed));
-        Assert.Equal("2 analysed", shown.Details);
+        Assert.Equal("2 analyzed", shown.Details);
         Assert.Empty(shown.Buttons);
     });
 

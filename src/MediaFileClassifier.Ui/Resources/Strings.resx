@@ -146,7 +146,7 @@
     <comment>{0}: the time in the video, e.g. 02:37.</comment>
   </data>
   <data name="Keyframes_Empty" xml:space="preserve">
-    <value>No keyframes yet. They appear once this item is analysed.</value>
+    <value>No keyframes yet. They appear once this item is analyzed.</value>
   </data>
   <data name="Keyframes_MomentSelected" xml:space="preserve">
     <value>Selected moment: {0}</value>
@@ -487,7 +487,7 @@
     <value>Dar_k</value>
   </data>
   <data name="Command_PseudoLocalization" xml:space="preserve">
-    <value>_Pseudo-localisation</value>
+    <value>_Pseudo-localization</value>
   </data>
   <data name="Command_OpenLogFolder" xml:space="preserve">
     <value>Open _log folder</value>
@@ -655,10 +655,10 @@
     <value>Quit: the items continue the next time you open this library.</value>
   </data>
   <data name="CloseQuestion_QuitHelpBackup" xml:space="preserve">
-    <value>Quit: the backup is cancelled.</value>
+    <value>Quit: the backup is canceled.</value>
   </data>
   <data name="CloseQuestion_QuitHelpBackupItems" xml:space="preserve">
-    <value>Quit: the backup is cancelled. The items continue the next time you open this library.</value>
+    <value>Quit: the backup is canceled. The items continue the next time you open this library.</value>
   </data>
   <data name="CloseQuestion_QuitHelpWaits" xml:space="preserve">
     <value>Quit: the app closes when it's done.</value>
@@ -759,7 +759,7 @@
     <value>http://localhost:1234/v1</value>
   </data>
   <data name="Setting_AnalyzeAutomatically" xml:space="preserve">
-    <value>Analyse new items automatically</value>
+    <value>Analyze new items automatically</value>
   </data>
   <data name="Setting_AnalyzeAutomatically_Help" xml:space="preserve">
     <value>Describe and tag items as soon as they're imported. When off, start analysis yourself.</value>
@@ -1135,7 +1135,7 @@
     <value>1 folder couldn't be reached and was skipped.</value>
   </data>
   <data name="Rescan_Cancelled" xml:space="preserve">
-    <value>The rescan was cancelled.</value>
+    <value>The rescan was canceled.</value>
   </data>
   <data name="Rescan_Failed" xml:space="preserve">
     <value>The rescan failed. See the log for details.</value>
@@ -1594,7 +1594,7 @@
     <value>Nothing to review yet</value>
   </data>
   <data name="Review_NothingYetHint" xml:space="preserve">
-    <value>Items appear here after they've been analysed.</value>
+    <value>Items appear here after they've been analyzed.</value>
   </data>
   <data name="Review_ScopeEmpty" xml:space="preserve">
     <value>Nothing to review in this scope</value>
@@ -2233,7 +2233,7 @@
     <value>Delete {0}? You can download it again later.</value>
   </data>
   <data name="Models_DeleteQuestionUsed" xml:space="preserve">
-    <value>Delete {0}? These libraries use it: {1}. Their items need analysing again with another tier.</value>
+    <value>Delete {0}? These libraries use it: {1}. Their items need analyzing again with another tier.</value>
   </data>
   <data name="Models_Speech_Title" xml:space="preserve">
     <value>Speech recognition (Whisper)</value>
@@ -2347,7 +2347,7 @@
     <value>The {0} tier isn't installed. Download it under Models.</value>
   </data>
   <data name="Hardware_AppliesNext" xml:space="preserve">
-    <value>Changes apply from the next analysis. Another tier gives different results, so items analysed with the old one need analysing again.</value>
+    <value>Changes apply from the next analysis. Another tier gives different results, so items analyzed with the old one need analyzing again.</value>
   </data>
   <data name="Hardware_Benchmark" xml:space="preserve">
     <value>Benchmark</value>
@@ -2500,7 +2500,7 @@
     <value>in a collection</value>
   </data>
   <data name="SearchSyntax_Favorite" xml:space="preserve">
-    <value>favourites only (favorite:no for the rest)</value>
+    <value>favorites only (favorite:no for the rest)</value>
   </data>
   <data name="SearchSyntax_Dates" xml:space="preserve">
     <value>date range</value>
@@ -2694,7 +2694,7 @@
     <value>Play previews on hover</value>
   </data>
   <data name="Setting_HoverPreviews_Help" xml:space="preserve">
-    <value>Videos and animated images play silently in the grid while the pointer rests on them. Videos need to be analysed first.</value>
+    <value>Videos and animated images play silently in the grid while the pointer rests on them. Videos need to be analyzed first.</value>
   </data>
   <data name="Setting_HoverPreviews_AnimationsOff" xml:space="preserve">
     <value>Off now, because animation effects are turned off in Windows.</value>
@@ -2772,7 +2772,7 @@
     <value>{0} imported</value>
   </data>
   <data name="SystemNotification_Part_Analysis" xml:space="preserve">
-    <value>{0} analysed</value>
+    <value>{0} analyzed</value>
   </data>
   <data name="SystemNotification_Part_Failed" xml:space="preserve">
     <value>{0} failed</value>
@@ -3069,7 +3069,7 @@
     <value>Analysis profile</value>
   </data>
   <data name="Profile_Help" xml:space="preserve">
-    <value>Which analyzers run on new items of the open library, and which model each one uses. Changes apply to items analysed from now on.</value>
+    <value>Which analyzers run on new items of the open library, and which model each one uses. Changes apply to items analyzed from now on.</value>
   </data>
   <data name="Profile_NoLibrary" xml:space="preserve">
     <value>Open a library to change its analysis profile.</value>
@@ -3353,7 +3353,7 @@
     <value>Failed</value>
   </data>
   <data name="Processing_State_Cancelled" xml:space="preserve">
-    <value>Cancelled</value>
+    <value>Canceled</value>
   </data>
   <data name="Processing_Items_One" xml:space="preserve">
     <value>1 item</value>
@@ -3861,10 +3861,10 @@
     <value>{0} results staged, {1} failed. They wait in New suggestions.</value>
   </data>
   <data name="Notification_AnalysisPartial" xml:space="preserve">
-    <value>Analysis finished: {0} analysed, {1} failed</value>
+    <value>Analysis finished: {0} analyzed, {1} failed</value>
   </data>
   <data name="Notification_AnalysisFailed" xml:space="preserve">
-    <value>Analysis failed: no item could be analysed ({0} failed)</value>
+    <value>Analysis failed: no item could be analyzed ({0} failed)</value>
   </data>
   <data name="Toast_Region" xml:space="preserve">
     <value>Notifications</value>
@@ -4755,7 +4755,7 @@
     <value>Skipped: not a file</value>
   </data>
   <data name="Duplicates_Report_Reason_Cancelled" xml:space="preserve">
-    <value>Skipped: cancelled</value>
+    <value>Skipped: canceled</value>
   </data>
   <data name="Duplicates_Report_Failed" xml:space="preserve">
     <value>Failed: {0}</value>
@@ -5418,7 +5418,7 @@ Their new values are applied; fields you edited or accepted get them as suggesti
     <value>Reject, X</value>
   </data>
   <data name="Single_Reanalyzing" xml:space="preserve">
-    <value>Re-analysing "{0}"</value>
+    <value>Re-analyzing "{0}"</value>
   </data>
   <data name="Command_Single_Reanalyze" xml:space="preserve">
     <value>Re-analyze</value>
@@ -5604,7 +5604,7 @@ Their new values are applied; fields you edited or accepted get them as suggesti
     <value>Rejected {0}</value>
   </data>
   <data name="ReviewGrid_Reanalyzing" xml:space="preserve">
-    <value>Re-analysing {0}</value>
+    <value>Re-analyzing {0}</value>
   </data>
   <data name="ReviewGrid_Edited" xml:space="preserve">
     <value>Edited {0}</value>
@@ -6562,7 +6562,7 @@ Their new values are applied; fields you edited or accepted get them as suggesti
     <value>Find your photos and videos by describing them. Setting up takes a couple of minutes.</value>
   </data>
   <data name="Wizard_Privacy_Local" xml:space="preserve">
-    <value>Your photos and videos are analysed on this computer.</value>
+    <value>Your photos and videos are analyzed on this computer.</value>
   </data>
   <data name="Wizard_Privacy_NoTelemetry" xml:space="preserve">
     <value>Nothing is uploaded, and there is no telemetry.</value>
@@ -7003,7 +7003,7 @@ Their new values are applied; fields you edited or accepted get them as suggesti
     <value>saves about {0}</value>
   </data>
   <data name="Export_Embeddings_Help" xml:space="preserve">
-    <value>Without embeddings the other device has to analyse the media again to search by description.</value>
+    <value>Without embeddings the other device has to analyze the media again to search by description.</value>
   </data>
   <data name="Export_Embeddings_Empty" xml:space="preserve">
     <value>No embeddings yet. Nothing to include.</value>
@@ -7105,7 +7105,7 @@ Their new values are applied; fields you edited or accepted get them as suggesti
     <value>Cancel export</value>
   </data>
   <data name="Export_Cancelled" xml:space="preserve">
-    <value>Export cancelled.</value>
+    <value>Export canceled.</value>
   </data>
   <data name="Export_Done_Title" xml:space="preserve">
     <value>Export finished</value>
@@ -7362,7 +7362,7 @@ Destination: {2}</value>
     <value>Cancel import</value>
   </data>
   <data name="Import_Cancelled" xml:space="preserve">
-    <value>Import cancelled. Your library is as it was.</value>
+    <value>Import canceled. Your library is as it was.</value>
   </data>
   <data name="Import_RunInBackground" xml:space="preserve">
     <value>Run in background</value>
@@ -8181,7 +8181,7 @@ Destination: {2}</value>
     <value>Switch library?</value>
   </data>
   <data name="SwitchLibrary_MetadataExport" xml:space="preserve">
-    <value>Exporting metadata will be cancelled.</value>
+    <value>Exporting metadata will be canceled.</value>
   </data>
   <data name="SwitchLibrary_BulkAction" xml:space="preserve">
     <value>The bulk action will stop. Changes made so far are kept.</value>
@@ -8190,7 +8190,7 @@ Destination: {2}</value>
     <value>Merging the imported matches will stop. Matches merged so far are kept.</value>
   </data>
   <data name="SwitchLibrary_Backup" xml:space="preserve">
-    <value>The backup will be cancelled.</value>
+    <value>The backup will be canceled.</value>
   </data>
   <data name="SwitchLibrary_Stay" xml:space="preserve">
     <value>Stay</value>

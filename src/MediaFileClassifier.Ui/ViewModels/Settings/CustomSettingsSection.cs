@@ -19,6 +19,12 @@ public sealed record CustomSettingsSection(string Category, string LabelKey, Fun
     public int Order { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the section's view model is an <see cref="IOptionalSection"/>. Only such a
+    /// view model is created to ask whether the section is shown.
+    /// </summary>
+    public bool IsOptional { get; init; }
+
+    /// <summary>
     /// Gets the settings the section draws itself. They get no generated row, and searching for one finds
     /// the section.
     /// </summary>
@@ -31,6 +37,7 @@ public sealed record CustomSettingsSection(string Category, string LabelKey, Fun
 public sealed class CustomSettingsSectionViewModel : SettingsEntryViewModel
 {
     private readonly Lazy<ViewModelBase> content;
+    private readonly bool isOptional;
     private readonly IReadOnlyList<SettingDefinition> settings;
 
     /// <summary>
@@ -42,6 +49,7 @@ public sealed class CustomSettingsSectionViewModel : SettingsEntryViewModel
         : base(section.Category, section.LabelKey, localizer)
     {
         content = new Lazy<ViewModelBase>(() => Create(section));
+        isOptional = section.IsOptional;
         settings = section.Settings;
     }
 
@@ -53,7 +61,7 @@ public sealed class CustomSettingsSectionViewModel : SettingsEntryViewModel
     /// <summary>
     /// Gets a value indicating whether the section and its heading are shown.
     /// </summary>
-    public bool IsShown => Content is not IOptionalSection section || section.HasContent;
+    public bool IsShown => !isOptional || Content is not IOptionalSection section || section.HasContent;
 
     /// <inheritdoc />
     public override bool Matches(string search) =>

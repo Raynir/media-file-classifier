@@ -574,7 +574,7 @@ public static class UiModule
             SettingCategories.Updates, "Updates_VersionHeading", provider.GetRequiredService<Updates.UpdatesVersionSectionViewModel>) { Order = 50 });
         services.AddSingleton<Updates.UpdatesStatusSectionViewModel>();
         services.AddSingleton(provider => new CustomSettingsSection(
-            SettingCategories.Updates, "Updates_StatusHeading", provider.GetRequiredService<Updates.UpdatesStatusSectionViewModel>) { Order = 300 });
+            SettingCategories.Updates, "Updates_StatusHeading", provider.GetRequiredService<Updates.UpdatesStatusSectionViewModel>) { Order = 300, IsOptional = true });
 
         // Status bar (E13-S04). Features add segments through IStatusBarContributor.
         services.AddSingleton<StatusBarViewModel>();

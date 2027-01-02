@@ -67,9 +67,9 @@ public sealed class UpdateCommands : ICommandContributor
             // A development build can't update itself (user, 2026-12-17).
             ShownWhen = () => service.CanUpdate,
         });
-        registry.Add(new AppCommand(View, CommandGroups.Help, HelpOrder.UpdateAvailable, "Command_ViewUpdate", card.ShowAsync) { IsVisible = false });
-        registry.Add(new AppCommand(RestartNow, CommandGroups.Help, HelpOrder.UpdateAvailable, "Update_RestartNow", restart.RestartAsync) { IsVisible = false });
-        registry.Add(new AppCommand(WhatsNew, CommandGroups.Help, HelpOrder.UpdateAvailable, "Update_WhatsNew", () => card.ShowWhatsNew(service.CurrentVersion)) { IsVisible = false });
+        registry.Add(new AppCommand(View, CommandGroups.Help, HelpOrder.CheckForUpdates + 10, "Command_ViewUpdate", card.ShowAsync) { IsVisible = false });
+        registry.Add(new AppCommand(RestartNow, CommandGroups.Help, HelpOrder.CheckForUpdates + 20, "Update_RestartNow", restart.RestartAsync) { IsVisible = false });
+        registry.Add(new AppCommand(WhatsNew, CommandGroups.Help, HelpOrder.CheckForUpdates + 30, "Update_WhatsNew", () => card.ShowWhatsNew(service.CurrentVersion)) { IsVisible = false });
         service.Changed += (_, _) => post(() =>
         {
             show.Refresh();

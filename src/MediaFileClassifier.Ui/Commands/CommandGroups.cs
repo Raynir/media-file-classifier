@@ -46,23 +46,23 @@ public static class CommandGroups
 public static class HelpOrder
 {
     /// <summary>Keyboard shortcuts.</summary>
-    public const int KeyboardShortcuts = 10;
+    public const int KeyboardShortcuts = 100;
 
     /// <summary>Update available (auto-update).</summary>
-    public const int UpdateAvailable = 50;
+    public const int UpdateAvailable = 200;
 
     /// <summary>Check for updates (auto-update).</summary>
-    public const int CheckForUpdates = 60;
+    public const int CheckForUpdates = 210;
 
     /// <summary>Setup wizard (first-run wizard).</summary>
-    public const int SetupWizard = 70;
+    public const int SetupWizard = 110;
 
     /// <summary>Open log folder.</summary>
-    public const int OpenLogFolder = 100;
+    public const int OpenLogFolder = 300;
 
     /// <summary>Copy diagnostics (diagnostics).</summary>
-    public const int CopyDiagnostics = 110;
+    public const int CopyDiagnostics = 310;
 
     /// <summary>About.</summary>
-    public const int About = 200;
+    public const int About = 400;
 }

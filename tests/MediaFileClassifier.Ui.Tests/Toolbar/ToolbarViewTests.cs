@@ -173,7 +173,7 @@ public sealed class ToolbarViewTests
         var viewModel = (MainWindowViewModel)window.DataContext!;
         var items = OpenMenu(MoreButton(window));
         var toggle = items.Single(item => (string?)item.Header == "_Show or hide details panel");
-        var disabled = items.Single(item => (string?)item.Header == "_New library…");
+        var disabled = items.Single(item => (string?)item.Header == "Create _library…");
         Assert.Equal(new Avalonia.Input.KeyGesture(Avalonia.Input.Key.D2, Avalonia.Input.KeyModifiers.Control), toggle.InputGesture);
         Assert.False(disabled.IsEffectivelyEnabled);
         Assert.Equal(TestCommands.DisabledReason, ToolTip.GetTip(disabled));
@@ -315,7 +315,7 @@ public sealed class ToolbarViewTests
     private sealed class TestCommands : ICommandContributor
     {
         public const string DisabledId = "test.disabled";
-        public const string DisabledLabel = "New library…";
+        public const string DisabledLabel = "Create library…";
         public const string DisabledReason = "Nothing is pending.";
 
         public void Register(CommandRegistry registry)

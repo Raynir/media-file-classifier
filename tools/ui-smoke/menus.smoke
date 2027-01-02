@@ -1,0 +1,58 @@
+# Every main menu, the tile menu and a folder's menu, in both themes (MFC-1259).
+window 1300x900
+library sample
+# The setup wizard would stay in the browser's place.
+wait-for visible SkipSetup
+focus SkipSetup
+key Enter
+wait-for hidden SkipSetup
+select jpeg-exif.jpg
+nav all
+command view.theme-light
+main-menu library
+popup-shot l-library
+main-menu library > Menu_Maintenance
+popup-shot l-maintenance
+main-menu edit
+popup-shot l-edit
+main-menu view
+popup-shot l-view
+main-menu view > Menu_GoTo
+popup-shot l-goto
+main-menu view > Menu_Theme
+popup-shot l-theme
+main-menu item
+popup-shot l-item
+main-menu tools
+popup-shot l-tools
+main-menu help
+popup-shot l-help
+main-menu close
+context-menu Scroller
+popup-shot l-tile
+context-menu close
+context-menu media
+popup-shot l-folder
+context-menu close
+command view.theme-dark
+main-menu library
+popup-shot d-library
+main-menu library > Menu_Maintenance
+popup-shot d-maintenance
+main-menu edit
+popup-shot d-edit
+main-menu view
+popup-shot d-view
+main-menu item
+popup-shot d-item
+main-menu tools
+popup-shot d-tools
+main-menu help
+popup-shot d-help
+main-menu close
+context-menu Scroller
+popup-shot d-tile
+context-menu close
+context-menu media
+popup-shot d-folder
+context-menu close

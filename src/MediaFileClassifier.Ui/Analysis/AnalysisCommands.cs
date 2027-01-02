@@ -77,19 +77,19 @@ public sealed partial class AnalysisCommands(
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        registry.Add(new AppCommand(Analyze, CommandGroups.Item, 780, "Command_Analyze", () => AnalyzeSelectionAsync(null))
+        registry.Add(new AppCommand(Analyze, CommandGroups.Item, 600, "Command_Analyze", () => AnalyzeSelectionAsync(null))
         {
             AppliesTo = HasSelection,
         });
-        AddOnly(registry, AnalyzeEmbedding, 781, "Command_AnalyzeEmbedding", AnalyzerKeys.Embedding);
-        AddOnly(registry, AnalyzeDescriber, 782, "Command_AnalyzeDescriber", AnalyzerKeys.Describer);
-        AddOnly(registry, AnalyzeOcr, 783, "Command_AnalyzeOcr", AnalyzerKeys.Ocr);
+        AddOnly(registry, AnalyzeEmbedding, 610, "Command_AnalyzeEmbedding", AnalyzerKeys.Embedding);
+        AddOnly(registry, AnalyzeDescriber, 611, "Command_AnalyzeDescriber", AnalyzerKeys.Describer);
+        AddOnly(registry, AnalyzeOcr, 612, "Command_AnalyzeOcr", AnalyzerKeys.Ocr);
 
-        var pending = registry.Add(new AppCommand(AnalyzePending, CommandGroups.Library, 136, "Command_AnalyzePending", () => runner.StartAsync(AnalysisScope.Pending))
+        var pending = registry.Add(new AppCommand(AnalyzePending, CommandGroups.Tools, 100, "Command_AnalyzePending", () => runner.StartAsync(AnalysisScope.Pending))
         {
             WhyDisabled = NoLibrary,
         });
-        var results = registry.Add(new AppCommand(AnalyzeResults, CommandGroups.Library, 137, "Command_AnalyzeResults", () => runner.StartAsync(AnalysisScope.SearchResults))
+        var results = registry.Add(new AppCommand(AnalyzeResults, CommandGroups.Tools, 110, "Command_AnalyzeResults", () => runner.StartAsync(AnalysisScope.SearchResults))
         {
             WhyDisabled = NoLibrary,
         });

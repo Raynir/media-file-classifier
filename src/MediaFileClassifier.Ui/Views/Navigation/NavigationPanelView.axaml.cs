@@ -251,15 +251,23 @@ public partial class NavigationPanelView : UserControl
             return;
         }
 
-        var menu = new ContextMenu
+        var items = new List<Control>();
+        foreach (var action in actions)
         {
-            ItemsSource = actions.Select(action => new MenuItem
+            if (action.StartsGroup)
+            {
+                items.Add(new Separator());
+            }
+
+            items.Add(new MenuItem
             {
                 Header = action.Label,
                 Command = action.Command,
                 InputGesture = action.Key is { } key ? new KeyGesture(key) : null,
-            }).ToList(),
-        };
+            });
+        }
+
+        var menu = new ContextMenu { ItemsSource = items };
         menu.Open((Control)e.Source);
         e.Handled = true;
     }

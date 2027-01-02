@@ -14,7 +14,7 @@ public sealed class SettingsCommands(SettingsWindowPresenter presenter) : IComma
     /// <inheritdoc />
     public void Register(CommandRegistry registry)
     {
-        registry.Add(new AppCommand(OpenSettings, CommandGroups.Tools, 100, "Command_Settings", presenter.Show)
+        registry.Add(new AppCommand(OpenSettings, CommandGroups.Tools, 310, "Command_Settings", presenter.Show)
         {
             IconKey = "Icon.Settings",
             IsVisible = SettingsWindowPresenter.IsSupported,

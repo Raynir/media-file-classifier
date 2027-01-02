@@ -57,10 +57,10 @@ public sealed class AboutTests
         Assert.Equal(
             [HelpOrder.KeyboardShortcuts, HelpOrder.SetupWizard, HelpOrder.OpenLogFolder, HelpOrder.CopyDiagnostics, HelpOrder.About],
             help.OfType<AppCommand>().Where(item => item.IsVisible).Select(item => item.Order).ToArray());
-        Assert.True(HelpOrder.KeyboardShortcuts < HelpOrder.UpdateAvailable
+        Assert.True(HelpOrder.KeyboardShortcuts < HelpOrder.SetupWizard
+            && HelpOrder.SetupWizard < HelpOrder.UpdateAvailable
             && HelpOrder.UpdateAvailable < HelpOrder.CheckForUpdates
-            && HelpOrder.CheckForUpdates < HelpOrder.SetupWizard
-            && HelpOrder.SetupWizard < HelpOrder.OpenLogFolder
+            && HelpOrder.CheckForUpdates < HelpOrder.OpenLogFolder
             && HelpOrder.OpenLogFolder < HelpOrder.CopyDiagnostics
             && HelpOrder.CopyDiagnostics < HelpOrder.About);
     });

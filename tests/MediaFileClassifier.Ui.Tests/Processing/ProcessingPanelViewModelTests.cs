@@ -299,14 +299,14 @@ public sealed class ProcessingPanelViewModelTests : IDisposable
     }
 
     [Fact]
-    public void StatusBarIndicator_OpensThePanel_AndTheViewMenuHasACommandForIt()
+    public void StatusBarIndicator_OpensThePanel_AndTheToolsMenuHasACommandForIt()
     {
         var presenter = new ProcessingPanelPresenter(panel);
         var statusBar = new StatusBarViewModel([new ProcessingStatusSegment(feed, Localizer.Current, presenter)]);
         var registry = new CommandRegistry([new ProcessingCommands(presenter)], Localizer.Current, new FakeCapabilityGate());
 
         Assert.True(Assert.Single(statusBar.Right).IsClickable);
-        Assert.Equal(CommandGroups.View, registry[ProcessingCommands.OpenQueue].Group);
+        Assert.Equal(CommandGroups.Tools, registry[ProcessingCommands.OpenQueue].Group);
     }
 
     [Fact]

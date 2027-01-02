@@ -184,17 +184,19 @@ public sealed class ShellCommandsTests
     public void ViewMenu_GroupsEachPanelInASubmenu()
     {
         var view = new MainMenuViewModel(registry, localizer).Groups.Single(group => group.Group == CommandGroups.View);
-        var navigation = Assert.IsType<MenuSubmenu>(view.Items[0]);
+        var start = view.Items.ToList().FindIndex(entry => entry is MenuSubmenu { HeaderKey: "Menu_NavigationPanel" });
+        var navigation = Assert.IsType<MenuSubmenu>(view.Items[start]);
 
         Assert.Equal("_Navigation panel", navigation.Label);
         Assert.Equal(
             [ShellCommands.NavigationExpanded, ShellCommands.NavigationCollapsed, ShellCommands.NavigationHidden, null, ShellCommands.ToggleNavigation, ShellCommands.CollapseNavigation],
             navigation.Items.Select(entry => (entry as AppCommand)?.Id));
-        Assert.IsType<MenuSubmenu>(view.Items[1]);
-        Assert.Same(registry[ShellCommands.ToggleStatusBar], view.Items[2]);
-        Assert.Same(registry[ShellCommands.ResetLayout], view.Items[3]);
-        Assert.IsType<MenuSeparator>(view.Items[4]);
-        Assert.Same(registry[ShellCommands.ThemeSystem], view.Items[5]);
+        Assert.IsType<MenuSubmenu>(view.Items[start + 1]);
+        Assert.Same(registry[ShellCommands.ToggleStatusBar], view.Items[start + 2]);
+        Assert.Same(registry[ShellCommands.ResetLayout], view.Items[start + 3]);
+        Assert.IsType<MenuSeparator>(view.Items[start + 4]);
+        var theme = Assert.IsType<MenuSubmenu>(view.Items[start + 5]);
+        Assert.Same(registry[ShellCommands.ThemeSystem], theme.Items[0]);
     }
 
     [Fact]

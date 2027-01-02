@@ -97,22 +97,22 @@ public sealed partial class ItemCommands : ICommandContributor
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        commands.Add(registry.Add(new AppCommand(OpenInDefaultApp, CommandGroups.Item, 20, "Command_OpenInDefaultApp", OpenAsync)
+        commands.Add(registry.Add(new AppCommand(OpenInDefaultApp, CommandGroups.Item, 200, "Command_OpenInDefaultApp", OpenAsync)
         {
             AppliesTo = HasFocusedSelection,
             WhyDisabled = WhyUnavailable,
         }));
-        commands.Add(registry.Add(new AppCommand(OpenInPlayer, CommandGroups.Item, 25, "Command_OpenInPlayer", OpenInPlayerAsync)
+        commands.Add(registry.Add(new AppCommand(OpenInPlayer, CommandGroups.Item, 210, "Command_OpenInPlayer", OpenInPlayerAsync)
         {
             AppliesTo = () => details is not null && HasFocusedSelection() && focused?.MediaType == MediaType.Video,
             WhyDisabled = WhyUnavailable,
         }));
-        commands.Add(registry.Add(new AppCommand(Reveal, CommandGroups.Item, 30, "Command_RevealInExplorer", RevealAsync)
+        commands.Add(registry.Add(new AppCommand(Reveal, CommandGroups.Item, 220, "Command_RevealInExplorer", RevealAsync)
         {
             AppliesTo = () => platform.CanRevealInFileExplorer && HasFocusedSelection(),
             WhyDisabled = WhyUnavailable,
         }));
-        commands.Add(registry.Add(new AppCommand(CopyPath, CommandGroups.Item, 900, "Command_CopyPath", CopyPathAsync)
+        commands.Add(registry.Add(new AppCommand(CopyPath, CommandGroups.Item, 230, "Command_CopyPath", CopyPathAsync)
         {
             AppliesTo = () => selection.Count > 0,
         }));
@@ -121,7 +121,7 @@ public sealed partial class ItemCommands : ICommandContributor
         commands.Add(registry.Add(new AppCommand(
             RemoveMissing,
             CommandGroups.Item,
-            960,
+            710,
             "Command_RemoveMissing",
             () => registry.TryGet(RescanCommands.RemoveMissing, out var command) ? command.ExecuteAsync() : Task.CompletedTask)
         {

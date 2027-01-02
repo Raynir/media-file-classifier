@@ -4,6 +4,14 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Changed
+
+- The menus are grouped by what they do (MFC-1259). The Library menu is shorter: rarely used actions are in Maintenance, analysis and retrying failed items moved to Tools, and Library information came from View. The View menu has Go to and Theme submenus and shows whether the grid or the list is on; the processing queue, activity log and command palette moved to Tools. The item menu and the tiles' context menu follow the same order. "New library…" is now "Create library…".
+
+### Added
+
+- Right-clicking a folder in the navigation panel offers Rescan, Analyze, Reveal in File Explorer, Export this folder… and Manage folders… (MFC-1259). A subfolder offers Reveal in File Explorer.
+
 ## 1.11.0 — 2027-01-01
 
 ### Added

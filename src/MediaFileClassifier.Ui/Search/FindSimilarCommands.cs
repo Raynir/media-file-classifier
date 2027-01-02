@@ -25,7 +25,7 @@ public sealed class FindSimilarCommands(ISender sender, SelectionModel selection
     public void Register(CommandRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        registry.Add(new AppCommand(FindSimilar, CommandGroups.Item, 300, "Command_FindSimilar", FindSimilarAsync)
+        registry.Add(new AppCommand(FindSimilar, CommandGroups.Item, 400, "Command_FindSimilar", FindSimilarAsync)
         {
             AppliesTo = () => selection.Count >= 1,
         });

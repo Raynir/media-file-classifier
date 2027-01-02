@@ -38,14 +38,14 @@ public sealed class MaintenanceCommandsTests
     private static readonly LibraryBackup Backup = new("library-v14-20261030-115900-000.db", new DateTimeOffset(2026, 10, 30, 11, 59, 0, TimeSpan.Zero), 14);
 
     [Fact]
-    public Task Commands_AreInTheLibraryMenu_InABandOfTheirOwn() => RunAsync(open: true, services =>
+    public Task Commands_AreInTheLibraryMenu_InTheMaintenanceSubmenu() => RunAsync(open: true, services =>
     {
         var commands = services.GetRequiredService<CommandRegistry>();
 
         foreach (var id in new[] { MaintenanceCommands.RefreshIndex, MaintenanceCommands.RegenerateThumbnails, MaintenanceCommands.CheckIntegrity })
         {
             Assert.Equal(CommandGroups.Library, commands[id].Group);
-            Assert.Equal(2, commands[id].Order / 100);
+            Assert.Equal("Menu_Maintenance", commands[id].Submenu);
             Assert.True(commands[id].IsEnabled);
         }
 
@@ -66,12 +66,12 @@ public sealed class MaintenanceCommandsTests
     });
 
     [Fact]
-    public Task CompactDatabase_IsInTheLibraryMenuBand_AndNeedsALibrary() => RunAsync(open: false, services =>
+    public Task CompactDatabase_IsInTheMaintenanceSubmenu_AndNeedsALibrary() => RunAsync(open: false, services =>
     {
         var command = services.GetRequiredService<CommandRegistry>()[MaintenanceCommands.CompactDatabase];
 
         Assert.Equal(CommandGroups.Library, command.Group);
-        Assert.Equal(2, command.Order / 100);
+        Assert.Equal("Menu_Maintenance", command.Submenu);
         Assert.False(command.IsEnabled);
         Assert.Equal("Open a library first.", command.ToolTip);
     });

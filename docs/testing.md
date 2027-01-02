@@ -332,7 +332,9 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `dialog-focus <control>` | Fails unless the open dialog's focus is on the control with that `x:Name` or type name, e.g. `dialog-focus CancelButton`: a dialog focuses its first input or default button when it opens (MFC-1012). |
 | `popup-key <gesture>` | Presses a key on the focused control of the open popup (a flyout, a context menu or a combo drop-down), e.g. `popup-key Tab`; the report names the control that had the focus. A drop-down open inside a flyout is the open popup. `key` goes to the main window's focused control, which is not in the popup (MFC-1013). |
 | `popup-type <text>` | Types text into the focused text box of the open popup, e.g. a filter in the Filters panel (MFC-521). |
-| `popup-shot <name>` | Saves `<name>.png` of the open popup. |
+| `popup-shot <name>` | Saves `<name>.png` of the open popup, including a menu opened by the two steps below. |
+| `main-menu <group>[ > <submenu>]`, `main-menu close` | Opens a main menu group by its ID, e.g. `main-menu library`, or a submenu by its resource key, e.g. `main-menu library > Menu_Maintenance` (MFC-1259). A submenu is a popup of its own, so `popup-shot` shows only it. |
+| `context-menu <control or entry label>`, `context-menu close` | Right-clicks a control by `x:Name`, e.g. `context-menu Scroller` for the tile menu of the selected items, or a navigation entry by its label, e.g. a folder (MFC-1259). |
 | `dialog-type <text>` | Types text into the open dialog's focused text box, e.g. a typed confirmation (MFC-122). |
 | `dialog-size <w>x<h>` | Sizes the open dialog or settings window, e.g. to show a long page whole (MFC-133). |
 | `dialog-scroll <control>` | Scrolls the open dialog until the control with that `x:Name` is in view, for a page longer than the window, e.g. `dialog-scroll FindDuplicatesButton` (MFC-830). |

@@ -35,7 +35,7 @@ public sealed partial class CustomFieldCommands(
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        var command = registry.Add(new AppCommand(CustomFields, CommandGroups.Library, 127, "Command_CustomFields", ShowAsync)
+        var command = registry.Add(new AppCommand(CustomFields, CommandGroups.Library, 300, "Command_CustomFields", ShowAsync)
         {
             IsVisible = LibraryDialogs.IsSupported,
             WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,

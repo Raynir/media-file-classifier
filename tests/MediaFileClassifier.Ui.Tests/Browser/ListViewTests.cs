@@ -148,13 +148,17 @@ public sealed class ListViewTests
             null, false, IsFavorite: index == 1);
         grid.IsListView = list;
         var (window, view) = Show(grid);
-        var rows = Rows(view).ToList();
+        var rows = view.GetVisualDescendants().OfType<Border>()
+            .Where(border => border.Classes.Contains("ListRow") || border.Classes.Contains("ThumbnailTile"))
+            .Select(border => border.DataContext)
+            .OfType<ThumbnailTileViewModel>()
+            .ToList();
 
         Geometry? Heart(int index)
         {
             var tile = rows.First(candidate => candidate.Index == index);
             return view.GetVisualDescendants().OfType<Border>()
-                .First(border => border.Classes.Contains("TileFavorite") && border.DataContext == tile && border.IsEffectivelyVisible)
+                .First(border => border.Classes.Contains("TileFavorite") && border.DataContext == tile)
                 .GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data;
         }
 

@@ -20,6 +20,6 @@
             Value="{Binding Grid.TileSize}"
             ToolTip.Tip="{l:Loc Browser_TileSize}"
             AutomationProperties.Name="{l:Loc Browser_TileSize}" />
-    <PathIcon Data="{StaticResource Icon.Media.Image}" VerticalAlignment="Center" />
+    <PathIcon Classes="Medium" Data="{StaticResource Icon.Media.Image}" VerticalAlignment="Center" />
   </StackPanel>
 </UserControl>

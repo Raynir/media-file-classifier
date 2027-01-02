@@ -22,8 +22,8 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.ToolbarAction PathIcon">
-      <Setter Property="Width" Value="{DynamicResource Size.Control.Small}" />
-      <Setter Property="Height" Value="{DynamicResource Size.Control.Small}" />
+      <Setter Property="Width" Value="{DynamicResource Size.Icon.Medium}" />
+      <Setter Property="Height" Value="{DynamicResource Size.Icon.Medium}" />
       <Setter Property="Foreground" Value="{DynamicResource Brush.Icon}" />
     </Style>
     <Style Selector="Button.ToolbarAction:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -94,7 +94,7 @@
                           FlyoutPresenterClasses="Commands"
                           ItemsSource="{Binding Entries}" />
             </Button.Flyout>
-            <PathIcon Data="{StaticResource Icon.More}" />
+            <PathIcon Classes="Medium" Data="{StaticResource Icon.More}" />
           </Button>
         </DataTemplate>
       </ItemsControl.DataTemplates>

@@ -19,7 +19,7 @@
       </ListBox.ItemTemplate>
     </ListBox>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-      <Button x:Name="MoveButton" Content="{l:Loc CollectionMove_Move}" Command="{Binding MoveCommand}" IsDefault="True" />
+      <Button x:Name="MoveButton" Classes="accent" Content="{l:Loc CollectionMove_Move}" Command="{Binding MoveCommand}" IsDefault="True" />
       <Button x:Name="CancelButton" Content="{l:Loc CollectionName_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
     </StackPanel>
   </StackPanel>

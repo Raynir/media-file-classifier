@@ -6,16 +6,7 @@
              x:DataType="vm:BulkResolveDialogViewModel"
              Width="560">
   <UserControl.Styles>
-    <!-- The same danger button as the resolve dialog (D593). -->
-    <Style Selector="Button.danger">
-      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
-      <Setter Property="Foreground" Value="White" />
-    </Style>
-    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
-      <Setter Property="Foreground" Value="White" />
-      <Setter Property="Opacity" Value="0.9" />
-    </Style>
+    <!-- The same danger button as the resolve dialog (D593). -->
   </UserControl.Styles>
   <!-- Resolve all exact groups (E12-S04-T05): totals, options, every path in a virtualised list. -->
   <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="*,Auto" RowSpacing="{DynamicResource Space.L}">
@@ -50,14 +41,14 @@
     </StackPanel>
 
     <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}">
-      <Button x:Name="BulkCancelButton" Grid.Column="1" Content="{l:Loc Duplicates_Resolve_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
       <Button x:Name="BulkResolveButton"
-              Grid.Column="2"
+              Grid.Column="1"
               Classes.accent="{Binding !MoveToTrash}"
-              Classes.danger="{Binding MoveToTrash}"
+              Classes.Danger="{Binding MoveToTrash}"
               Content="{Binding ResolveText}"
               Command="{Binding ResolveCommand}"
               IsDefault="{Binding !MoveToTrash}" />
+      <Button x:Name="BulkCancelButton" Grid.Column="2" Content="{l:Loc Duplicates_Resolve_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" IsDefault="{Binding MoveToTrash}" />
     </Grid>
   </Grid>
 </UserControl>

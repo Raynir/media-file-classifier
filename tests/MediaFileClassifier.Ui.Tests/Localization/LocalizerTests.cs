@@ -14,6 +14,13 @@ public sealed class LocalizerTests
         Culture = CultureInfo.GetCultureInfo("en-US"),
     };
 
+    [Theory]
+    [InlineData(1, "1 item")]
+    [InlineData(0, "0 items")]
+    [InlineData(2, "2 items")]
+    public void Plural_UsesTheSingularText_ForACountOfOne(int count, string expected)
+        => Assert.Equal(expected, TestLocalizer.EnUs().Plural("Count_Items", count));
+
     [Fact]
     public void Get_ReturnsTheEnglishString()
     {

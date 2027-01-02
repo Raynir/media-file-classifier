@@ -91,13 +91,13 @@ public sealed class ViewerCommands(
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        var open = registry.Add(new AppCommand(Open, CommandGroups.Item, 10, "Command_ViewFullScreen", OpenFocusedAsync)
+        var open = registry.Add(new AppCommand(Open, CommandGroups.Item, 110, "Command_ViewFullScreen", OpenFocusedAsync)
         {
             IconKey = "Icon.FullScreen",
             AppliesTo = () => selection.Count > 0 && selection.FocusedId is not null
                 && regions is { Browser: ThumbnailGridViewModel, IsFullWindow: false, Viewer: null },
         });
-        var slideshow = registry.Add(new AppCommand(Slideshow, CommandGroups.Item, 11, "Viewer_StartSlideshow", ToggleSlideshowAsync)
+        var slideshow = registry.Add(new AppCommand(Slideshow, CommandGroups.Item, 120, "Viewer_StartSlideshow", ToggleSlideshowAsync)
         {
             IconKey = "Icon.Play",
             AppliesTo = () => regions.Viewer is not null || open.AppliesTo!(),

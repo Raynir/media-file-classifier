@@ -48,6 +48,7 @@ using MediaFileClassifier.Ui.Commands;
 using MediaFileClassifier.Ui.Diagnostics;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Navigation;
+using MediaFileClassifier.Ui.ViewModels;
 using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Details;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
@@ -66,6 +67,7 @@ using MediaFileClassifier.UseCases.Libraries.AddLibraryFolders;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupFiles;
+using MediaFileClassifier.UseCases.Libraries.GetLibraryStatistics;
 using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
 using MediaFileClassifier.UseCases.Monitoring.ChangeMonitoringMode;
 using MediaFileClassifier.UseCases.Settings;
@@ -84,6 +86,10 @@ namespace MediaFileClassifier.Desktop.Smoke;
 internal sealed class SmokeRunner(IServiceProvider services, Window window, SmokeOptions options, SmokeLogWatch log)
 {
     private object? pointerDevice;
+
+    // The menu a main-menu or context-menu step opened, for popup-shot.
+    private MenuItem? openMainMenu;
+    private ContextMenu? openContextMenu;
 
     /// <summary>
     /// The files <c>library sample</c> copies from <c>tests/SampleMedia</c>: still images, an animated GIF and WebP,
@@ -579,6 +585,10 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
                 return null;
             case "entry-action":
                 return StartEntryAction(step.Argument);
+            case "main-menu":
+                return OpenMainMenu(step.Argument);
+            case "context-menu":
+                return OpenContextMenu(step.Argument);
             case "allow-error":
                 log.AllowErrors(step.Argument);
                 return null;
@@ -796,11 +806,14 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             File.Copy(Path.Combine(samples, "jpeg-icc-offset.jpg"), Path.Combine(folder, $"copy-{i:D5}.jpg"));
         }
 
-        var grid = services.GetRequiredService<ThumbnailGridViewModel>();
-        var before = grid.Count;
-        await services.GetRequiredService<ISender>().Send(new AddLibraryFoldersCommand([new FolderHandle(folder, "many")]));
-        await PollAsync(() => Task.FromResult(grid.Count > before), timeout, "the first imported items");
-        return await IsIdleAsync() ? throw new SmokeStepException("the import ended already; use more files") : $"{grid.Count - before} of {count} items so far";
+        // The library's count, not the grid's: a search or scope left active would hide the new items.
+        var sender = services.GetRequiredService<ISender>();
+        async Task<int> CountAsync() => (await sender.Send(new GetLibraryStatisticsQuery()))?.Total ?? 0;
+        var before = await CountAsync();
+        var total = before;
+        await sender.Send(new AddLibraryFoldersCommand([new FolderHandle(folder, "many")]));
+        await PollAsync(async () => (total = await CountAsync()) > before, timeout, "the first imported items");
+        return await IsIdleAsync() ? throw new SmokeStepException("the import ended already; use more files") : $"{total - before} of {count} items so far";
     }
 
     // The file picker is a native dialog, so this copies sample files to a folder of their own and imports them as
@@ -967,6 +980,59 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
 
         await drop(payload);
         return hint.Text;
+    }
+
+    // Opens a group of the main menu ("library"), or a submenu of it ("library > Menu_Maintenance"), or closes the menu.
+    private string OpenMainMenu(string argument)
+    {
+        var menu = window.GetVisualDescendants().OfType<Menu>().FirstOrDefault(candidate => candidate.Name == "MainMenu")
+            ?? throw new SmokeStepException("the window has no main menu");
+        menu.Close();
+        openMainMenu = null;
+        if (argument == "close")
+        {
+            return "closed";
+        }
+
+        var parts = argument.Split('>', 2, StringSplitOptions.TrimEntries);
+        var group = menu.Items.OfType<MenuGroupViewModel>().FirstOrDefault(candidate => candidate.Group == parts[0])
+            ?? throw new SmokeStepException($"no menu group is called '{parts[0]}'");
+        var item = (MenuItem)menu.ContainerFromItem(group)!;
+        item.Open();
+        if (parts.Length == 2)
+        {
+            var entry = group.Items.OfType<MenuSubmenu>().FirstOrDefault(candidate => candidate.HeaderKey == parts[1])
+                ?? throw new SmokeStepException($"'{parts[0]}' has no submenu '{parts[1]}'");
+            item.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            item = item.ContainerFromItem(entry) as MenuItem ?? throw new SmokeStepException($"the submenu '{parts[1]}' isn't shown");
+            item.Open();
+        }
+
+        openMainMenu = item;
+        return argument;
+    }
+
+    // Right-clicks a control by its name (e.g. Scroller, for the tile menu) or a navigation entry by its label.
+    private string OpenContextMenu(string argument)
+    {
+        openContextMenu?.Close();
+        openContextMenu = null;
+        if (argument == "close")
+        {
+            return "closed";
+        }
+
+        var target = (Control?)FindVisible(argument)
+            ?? window.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(candidate => candidate.IsEffectivelyVisible && candidate.DataContext is NavigationEntry entry && entry.Label == argument)
+            ?? throw new SmokeStepException($"no shown control or navigation entry is called '{argument}'");
+        using (MenuBase.OpenedEvent.AddClassHandler<ContextMenu>((menu, _) => openContextMenu = menu, handledEventsToo: true))
+        {
+            target.RaiseEvent(new ContextRequestedEventArgs { RoutedEvent = InputElement.ContextRequestedEvent });
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        return openContextMenu is null ? throw new SmokeStepException($"'{argument}' opened no menu") : argument;
     }
 
     // Starts an action of an entry's context menu ("Trips > New sub-collection…"), not awaited: it shows a modal dialog.
@@ -1735,6 +1801,17 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
     /// </summary>
     private TopLevel? OpenPopup()
     {
+        // A main menu, or a context menu built for the click, which no control keeps (MFC-1259).
+        if (openMainMenu is { IsSubMenuOpen: true } item && item.ContainerFromIndex(0) is { } first && TopLevel.GetTopLevel(first) is { } dropDown && dropDown != window)
+        {
+            return dropDown;
+        }
+
+        if (openContextMenu is { IsOpen: true } opened && TopLevel.GetTopLevel(opened) is { } menuTop && menuTop != window)
+        {
+            return menuTop;
+        }
+
         foreach (var control in window.GetVisualDescendants().Concat(Dialog()?.GetVisualDescendants() ?? []).OfType<Control>())
         {
             Control? content = null;

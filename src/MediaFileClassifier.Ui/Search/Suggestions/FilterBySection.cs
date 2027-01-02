@@ -117,7 +117,7 @@ public sealed class FilterBySection : ISearchPopupSection
         Caption = mixed ? localizer.Get("SearchPopup_Kind_Tag") : null,
         Trailing = Count(tag.ItemCount),
         Icon = Icon("Icon.Tag"),
-        AutomationName = localizer.Format("SearchPopup_Row_Tag", tag.Name, Count(tag.ItemCount)),
+        AutomationName = localizer.Plural("SearchPopup_Row_Tag", tag.ItemCount, tag.Name, Count(tag.ItemCount)),
         Payload = tag,
     };
 
@@ -131,7 +131,7 @@ public sealed class FilterBySection : ISearchPopupSection
             Trailing = collection.ItemCount is { } count ? Count(count) : null,
             Icon = Icon("Icon.Collection"),
             AutomationName = collection.ItemCount is { } items
-                ? localizer.Format("SearchPopup_Row_Collection", text, Count(items))
+                ? localizer.Plural("SearchPopup_Row_Collection", items, text, Count(items))
                 : localizer.Format("SearchPopup_Row_CollectionNoCount", text),
             Payload = collection,
         };

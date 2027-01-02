@@ -19,7 +19,7 @@ public sealed partial class AcceptPageConfirmationViewModel : ViewModelBase
     {
         ArgumentNullException.ThrowIfNull(localizer);
 
-        Question = localizer.Format("ReviewGrid_AcceptQuestionPage", Format.Number(count));
+        Question = localizer.Plural("ReviewGrid_AcceptQuestionPage", count);
         OfflineText = offline > 0 ? localizer.Format("ReviewGrid_OfflineLeftOut", Format.Number(offline)) : null;
         AcceptText = localizer.Format("ReviewGrid_AcceptCount", Format.Number(count));
     }

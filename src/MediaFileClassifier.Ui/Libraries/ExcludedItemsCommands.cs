@@ -34,7 +34,7 @@ public sealed partial class ExcludedItemsCommands(
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        var command = registry.Add(new AppCommand(ExcludedItems, CommandGroups.Library, 125, "Command_ExcludedItems", ShowAsync)
+        var command = registry.Add(new AppCommand(ExcludedItems, CommandGroups.Library, 310, "Command_ExcludedItems", ShowAsync)
         {
             IsVisible = LibraryDialogs.IsSupported,
             WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,

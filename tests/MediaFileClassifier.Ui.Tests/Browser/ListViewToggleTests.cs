@@ -88,6 +88,22 @@ public sealed class ListViewToggleTests
     });
 
     [Fact]
+    public Task ViewCommands_ShowWhichViewIsOn() => TestApp.RunAsync(() =>
+    {
+        var store = new InMemorySettingsStore();
+        var grid = Restart(store);
+        var registry = new CommandRegistry([new BrowserCommands(() => grid, grid.Selection, store)], Localizer.Current, new FakeCapabilityGate());
+        var (gridView, listView) = (registry[BrowserCommands.GridView], registry[BrowserCommands.ListView]);
+        Assert.Equal((true, false), (gridView.IsChecked, listView.IsChecked));
+
+        // Also when the toolbar's button switched the view, not the menu.
+        grid.ShowList();
+        ListViewTests.Settle();
+
+        Assert.Equal((false, true), (gridView.IsChecked, listView.IsChecked));
+    });
+
+    [Fact]
     public Task HeaderClick_SortsByTheColumn_AndFlipsOnASecondClick() => TestApp.RunAsync(() =>
     {
         var sort = NewSort();

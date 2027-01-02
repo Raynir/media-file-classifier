@@ -20,7 +20,7 @@ public sealed class LibraryInfoCommands(LibraryInfoPresenter presenter, ILibrary
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        registry.Add(new AppCommand(OpenInfo, CommandGroups.View, 170, "Command_LibraryInfo", presenter.Show)
+        registry.Add(new AppCommand(OpenInfo, CommandGroups.Library, 320, "Command_LibraryInfo", presenter.Show)
         {
             IconKey = "Icon.Info",
             IsVisible = LibraryInfoPresenter.IsSupported,

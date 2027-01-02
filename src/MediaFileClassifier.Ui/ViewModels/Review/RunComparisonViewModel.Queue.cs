@@ -257,10 +257,10 @@ public sealed partial class RunComparisonViewModel
         var count = Format.Number(ids.Count);
         var (message, confirm) = action switch
         {
-            SuggestionBulkAction.AcceptAll => (localizer.Format("Compare_AcceptAllSuggestions_Confirm", count), localizer.Format("Compare_AcceptAllSuggestions_Button", count)),
-            SuggestionBulkAction.DismissAll => (localizer.Format("Compare_DismissAll_Confirm", count), localizer.Format("Compare_DismissAll_Button", count)),
-            SuggestionBulkAction.ApproveStaged => (localizer.Format("Compare_ApproveAllStaged_Confirm", count), localizer.Format("Compare_ApproveAllStaged_Button", count)),
-            _ => (localizer.Format("Compare_DiscardAllStaged_Confirm", count), localizer.Format("Compare_DiscardAllStaged_Button", count)),
+            SuggestionBulkAction.AcceptAll => (localizer.Plural("Compare_AcceptAllSuggestions_Confirm", ids.Count, count), localizer.Format("Compare_AcceptAllSuggestions_Button", count)),
+            SuggestionBulkAction.DismissAll => (localizer.Plural("Compare_DismissAll_Confirm", ids.Count, count), localizer.Format("Compare_DismissAll_Button", count)),
+            SuggestionBulkAction.ApproveStaged => (localizer.Plural("Compare_ApproveAllStaged_Confirm", ids.Count, count), localizer.Format("Compare_ApproveAllStaged_Button", count)),
+            _ => (localizer.Plural("Compare_DiscardAllStaged_Confirm", ids.Count, count), localizer.Format("Compare_DiscardAllStaged_Button", count)),
         };
         // The action is confirmed first, so Cancel leaves the choices on the item as they are.
         if ((dialogs is not null && !await dialogs.ConfirmAsync(message, confirm, localizer.Get("Compare_Cancel"))) || !await ConfirmLeaveAsync())
@@ -276,8 +276,8 @@ public sealed partial class RunComparisonViewModel
         Progress<int>? progress = null;
         if (ids.Count > LargeBulkThreshold)
         {
-            BulkProgressText = localizer.Format("Compare_BulkProgress", Format.Number(0), count);
-            var shown = new Progress<int>(handled => BulkProgressText = localizer.Format("Compare_BulkProgress", Format.Number(handled), count));
+            BulkProgressText = localizer.Plural("Compare_BulkProgress", ids.Count, Format.Number(0), count);
+            var shown = new Progress<int>(handled => BulkProgressText = localizer.Plural("Compare_BulkProgress", ids.Count, Format.Number(handled), count));
             progress = shown;
         }
 

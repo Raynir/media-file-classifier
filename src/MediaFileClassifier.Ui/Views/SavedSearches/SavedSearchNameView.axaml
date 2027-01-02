@@ -4,7 +4,6 @@
              xmlns:vm="using:MediaFileClassifier.Ui.SavedSearches"
              x:Class="MediaFileClassifier.Ui.Views.SavedSearches.SavedSearchNameView"
              x:DataType="vm:SavedSearchNameViewModel"
-             Width="{DynamicResource Size.Dialog.Width}"
              AutomationProperties.Name="{Binding Title}">
   <!-- Save search popover and Rename saved search (E09-S09-T02): Enter saves, Esc cancels, the error sits under the
        field, the summary says what is saved. -->
@@ -31,8 +30,8 @@
       <TextBlock x:Name="SummaryText" Text="{Binding Summary}" TextWrapping="Wrap" />
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-      <Button x:Name="CancelButton" Content="{l:Loc SavedSearch_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
       <Button x:Name="ConfirmButton" Classes="accent" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" IsDefault="True" />
+      <Button x:Name="CancelButton" Content="{l:Loc SavedSearch_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
     </StackPanel>
   </StackPanel>
 </UserControl>

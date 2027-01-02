@@ -28,7 +28,14 @@ public sealed class MainMenuViewModel : ViewModelBase
     /// Re-evaluates every command's enablement. The view calls it when a menu opens, so the menu always shows the
     /// current state, whatever changed the context (selection, library, editor, jobs).
     /// </summary>
-    public void RefreshCommands() => commands.Refresh();
+    public void RefreshCommands()
+    {
+        commands.Refresh();
+        foreach (var separator in Groups.SelectMany(group => group.Items).OfType<MenuSeparator>())
+        {
+            separator.Refresh();
+        }
+    }
 
     /// <summary>
     /// Gets the menu groups, in menu order.
@@ -38,7 +45,7 @@ public sealed class MainMenuViewModel : ViewModelBase
     /// <summary>
     /// Lays out a group's commands: commands with a <see cref="AppCommand.Submenu"/> go into that submenu, and
     /// a separator goes between commands whose orders are in different hundreds, e.g. 110 and 200. Inside a
-    /// submenu, a separator goes around each run of radio choices.
+    /// submenu, a separator also goes around each run of radio choices.
     /// </summary>
     /// <param name="commands">The visible commands, in order.</param>
     /// <param name="localizer">UI strings.</param>
@@ -57,7 +64,9 @@ public sealed class MainMenuViewModel : ViewModelBase
             var band = command.Order / 100;
             if (previousBand is not null && band != previousBand)
             {
-                entries.Add(new MenuSeparator());
+                // Hidden with the band below it, e.g. the updates of an app that can't update, so no two lines meet.
+                var below = commands.Where(item => item.Order / 100 == band).ToList();
+                entries.Add(new MenuSeparator(() => below.Any(item => item.IsVisible)));
             }
 
             previousBand = band;
@@ -74,16 +83,16 @@ public sealed class MainMenuViewModel : ViewModelBase
     private static List<IMenuEntry> SubmenuEntries(IEnumerable<AppCommand> commands)
     {
         var entries = new List<IMenuEntry>();
-        bool? previousIsRadio = null;
+        (int Band, bool IsRadio)? previous = null;
         foreach (var command in commands)
         {
-            var isRadio = command.ToggleType == Avalonia.Controls.MenuItemToggleType.Radio;
-            if (previousIsRadio is not null && isRadio != previousIsRadio)
+            var current = (command.Order / 100, command.ToggleType == Avalonia.Controls.MenuItemToggleType.Radio);
+            if (previous is not null && current != previous)
             {
                 entries.Add(new MenuSeparator());
             }
 
-            previousIsRadio = isRadio;
+            previous = current;
             entries.Add(command);
         }
 

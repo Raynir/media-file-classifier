@@ -69,6 +69,12 @@ public sealed class ShellCommands : ICommandContributor
     /// <summary>Command ID: close the app.</summary>
     public const string Exit = "library.exit";
 
+#if DEBUG
+    private const bool IsDebugBuild = true;
+#else
+    private const bool IsDebugBuild = false;
+#endif
+
     private readonly ShellLayout layout;
     private readonly ThemeService theme;
     private readonly Localizer localizer;
@@ -98,7 +104,7 @@ public sealed class ShellCommands : ICommandContributor
     /// <inheritdoc />
     public void Register(CommandRegistry registry)
     {
-        registry.Add(new AppCommand(Exit, CommandGroups.Library, 900, "Command_Exit", ExitApp)
+        registry.Add(new AppCommand(Exit, CommandGroups.Library, 700, "Command_Exit", ExitApp)
         {
             IconKey = "Icon.Exit",
             IsVisible = Application.Current?.ApplicationLifetime is IControlledApplicationLifetime,
@@ -106,15 +112,15 @@ public sealed class ShellCommands : ICommandContributor
 
         AppCommand[] layoutCommands =
         [
-            .. AddPanelCommands(registry, layout.Navigation, 100, "Navigation", "Icon.PanelLeftOpen", "Icon.Menu"),
-            .. AddPanelCommands(registry, layout.Details, 110, "Details", "Icon.PanelRightOpen", "Icon.PanelRightClose", WhyNoDetails),
-            registry.Add(new AppCommand(ToggleStatusBar, CommandGroups.View, 140, "Command_ToggleStatusBar", () => layout.IsStatusBarVisible = !layout.IsStatusBarVisible)
+            .. AddPanelCommands(registry, layout.Navigation, 300, "Navigation", "Icon.PanelLeftOpen", "Icon.Menu"),
+            .. AddPanelCommands(registry, layout.Details, 310, "Details", "Icon.PanelRightOpen", "Icon.PanelRightClose", WhyNoDetails),
+            registry.Add(new AppCommand(ToggleStatusBar, CommandGroups.View, 320, "Command_ToggleStatusBar", () => layout.IsStatusBarVisible = !layout.IsStatusBarVisible)
             {
                 ToggleType = MenuItemToggleType.CheckBox,
                 IsCheckedRule = () => layout.IsStatusBarVisible,
             }),
         ];
-        registry.Add(new AppCommand(ResetLayout, CommandGroups.View, 150, "Command_ResetLayout", layout.Reset));
+        registry.Add(new AppCommand(ResetLayout, CommandGroups.View, 340, "Command_ResetLayout", layout.Reset));
         void RefreshLayoutCommands()
         {
             foreach (var command in layoutCommands)
@@ -137,9 +143,9 @@ public sealed class ShellCommands : ICommandContributor
 
         var themeCommands = new[]
         {
-            AddThemeCommand(registry, ThemeSystem, 200, "Command_ThemeSystem", "Icon.ThemeSystem", ThemeMode.System),
-            AddThemeCommand(registry, ThemeLight, 210, "Command_ThemeLight", "Icon.ThemeLight", ThemeMode.Light),
-            AddThemeCommand(registry, ThemeDark, 220, "Command_ThemeDark", "Icon.ThemeDark", ThemeMode.Dark),
+            AddThemeCommand(registry, ThemeSystem, 400, "Command_ThemeSystem", "Icon.ThemeSystem", ThemeMode.System),
+            AddThemeCommand(registry, ThemeLight, 410, "Command_ThemeLight", "Icon.ThemeLight", ThemeMode.Light),
+            AddThemeCommand(registry, ThemeDark, 420, "Command_ThemeDark", "Icon.ThemeDark", ThemeMode.Dark),
         };
         theme.PropertyChanged += (_, _) =>
         {
@@ -150,11 +156,14 @@ public sealed class ShellCommands : ICommandContributor
         };
 
         registry.Add(new AppCommand(
-            PseudoLocalization, CommandGroups.Tools, 900, "Command_PseudoLocalization", () => localizer.IsPseudoLocalized = !localizer.IsPseudoLocalized)
+            PseudoLocalization, CommandGroups.Tools, 320, "Command_PseudoLocalization", () => localizer.IsPseudoLocalized = !localizer.IsPseudoLocalized)
         {
             IconKey = "Icon.Translate",
             ToggleType = MenuItemToggleType.CheckBox,
             IsCheckedRule = () => localizer.IsPseudoLocalized,
+
+            // A tool for developers: users don't see it. The --pseudo-loc switch works in every build.
+            IsVisible = IsDebugBuild,
         });
 
         registry.Add(new AppCommand(OpenLogFolder, CommandGroups.Help, HelpOrder.OpenLogFolder, "Command_OpenLogFolder", () => folderLauncher.OpenFolderAsync(paths.LogsDirectory))
@@ -231,6 +240,7 @@ public sealed class ShellCommands : ICommandContributor
     private AppCommand AddThemeCommand(CommandRegistry registry, string id, int order, string labelKey, string iconKey, ThemeMode mode)
         => registry.Add(new AppCommand(id, CommandGroups.View, order, labelKey, () => theme.Mode = mode)
         {
+            Submenu = "Menu_Theme",
             IconKey = iconKey,
             ToggleType = MenuItemToggleType.Radio,
             IsCheckedRule = () => theme.Mode == mode,

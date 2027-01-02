@@ -30,10 +30,10 @@ public sealed partial class BulkResolveDialogViewModel : ViewModelBase
         HasPairedRaw = hasPairedRaw;
         this.localizer = localizer;
         Paths = [.. plan.Paths];
-        SummaryText = localizer.Format("Duplicates_Bulk_Summary", Format.Number(plan.Groups.Count), Format.Number(Paths.Count), Format.FileSize(plan.WastedBytes));
-        SkippedText = plan.SkippedGroups > 0 ? localizer.Format("Duplicates_Bulk_Skipped", Format.Number(plan.SkippedGroups)) : string.Empty;
+        SummaryText = localizer.Format("Duplicates_Bulk_Summary", localizer.Plural("Count_Groups", plan.Groups.Count), localizer.Plural("Count_Files", Paths.Count), Format.FileSize(plan.WastedBytes));
+        SkippedText = plan.SkippedGroups > 0 ? localizer.Plural("Duplicates_Bulk_Skipped", plan.SkippedGroups) : string.Empty;
         PathsHeader = localizer.Format("Duplicates_Bulk_ShowPaths", Format.Number(Paths.Count));
-        TrashWarning = localizer.Format("Duplicates_Resolve_TrashWarning", Format.Number(Paths.Count));
+        TrashWarning = localizer.Plural("Duplicates_Resolve_TrashWarning", Paths.Count);
         ResolveText = localizer.Get("Duplicates_Bulk_Button");
     }
 
@@ -114,7 +114,7 @@ public sealed partial class BulkResolveDialogViewModel : ViewModelBase
         }
 
         ResolveText = value
-            ? localizer.Format("Duplicates_Bulk_ButtonTrash", Format.Number(Paths.Count))
+            ? localizer.Plural("Duplicates_Bulk_ButtonTrash", Paths.Count)
             : localizer.Get("Duplicates_Bulk_Button");
     }
 

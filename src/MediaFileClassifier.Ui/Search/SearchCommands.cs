@@ -22,12 +22,12 @@ public sealed class SearchCommands(IServiceProvider services) : ICommandContribu
     public void Register(CommandRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        registry.Add(new AppCommand(FocusSearch, CommandGroups.Edit, 200, "Command_FocusSearch", () =>
+        registry.Add(new AppCommand(FocusSearch, CommandGroups.Edit, 400, "Command_FocusSearch", () =>
         {
             services.GetRequiredService<SearchBarViewModel>().RequestFocus();
             return Task.CompletedTask;
         }));
-        registry.Add(new AppCommand(RefreshResults, CommandGroups.View, 340, "Command_RefreshResults", () =>
+        registry.Add(new AppCommand(RefreshResults, CommandGroups.View, 240, "Command_RefreshResults", () =>
         {
             services.GetRequiredService<SearchResultSource>().Refresh();
             return Task.CompletedTask;

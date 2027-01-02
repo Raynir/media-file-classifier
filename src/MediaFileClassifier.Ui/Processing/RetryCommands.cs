@@ -42,11 +42,11 @@ public sealed partial class RetryCommands(
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        var library = registry.Add(new AppCommand(RetryLibrary, CommandGroups.Library, 135, "Command_RetryFailedItems", () => RetryAsync(null))
+        var library = registry.Add(new AppCommand(RetryLibrary, CommandGroups.Tools, 120, "Command_RetryFailedItems", () => RetryAsync(null))
         {
             WhyDisabled = NoLibrary,
         });
-        registry.Add(new AppCommand(RetrySelected, CommandGroups.Item, 800, "Command_RetrySelected", RetrySelectedAsync)
+        registry.Add(new AppCommand(RetrySelected, CommandGroups.Item, 660, "Command_RetrySelected", RetrySelectedAsync)
         {
             AppliesTo = () => selection.Count > 0,
         });

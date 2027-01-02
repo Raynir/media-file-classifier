@@ -291,7 +291,7 @@ public sealed partial class TagsViewModel
             _ => localizer.Format("Tags_Running_Delete", sources),
         };
         OperationPercent = progress is { Total: > 0 } ? 100.0 * progress.Done / progress.Total : 0;
-        OperationProgressText = progress is null ? null : localizer.Format("Tags_Running_Progress", Format.Number(progress.Done), Format.Number(progress.Total));
+        OperationProgressText = progress is null ? null : localizer.Plural("Tags_Running_Progress", progress.Total, Format.Number(progress.Done), Format.Number(progress.Total));
         OperationName = localizer.Format("Tags_Running_Name", OperationText.TrimEnd('…'), (int)OperationPercent);
         OperationWaitingText = monitor.Waiting > 0 ? localizer.Format("Tags_Running_Waiting", Format.Number(monitor.Waiting)) : null;
         NotifyActions();

@@ -71,6 +71,7 @@ public sealed class IndexedFoldersFlowTests : IAsyncDisposable
         // Removing asks first, with the item count, and leaves the files alone.
         viewModel.RemoveCommand.Execute(null);
         Assert.Equal($"Remove {media} from the library? 0 items and their metadata are removed from the library. Files on disk aren't touched.", viewModel.Confirmation);
+        Assert.True(viewModel.IsDestructive);
         await viewModel.ConfirmCommand.ExecuteAsync(null);
         Assert.True(viewModel.IsEmpty);
         Assert.True(Directory.Exists(photos));

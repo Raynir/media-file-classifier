@@ -27,7 +27,7 @@ public sealed partial class TrashReportViewModel : ViewModelBase
                 .OrderBy(member => member.Action == DuplicateMemberAction.Trashed)
                 .Select(member => new TrashReportLine(member.Path, Describe(member, localizer), member.Action != DuplicateMemberAction.Trashed)),
         ];
-        Intro = localizer.Format("Duplicates_Report_Intro", Format.Number(Files.Count(file => file.IsProblem)), Format.Number(Files.Count));
+        Intro = localizer.Plural("Duplicates_Report_Intro", Files.Count, Format.Number(Files.Count(file => file.IsProblem)), Format.Number(Files.Count));
     }
 
     /// <summary>

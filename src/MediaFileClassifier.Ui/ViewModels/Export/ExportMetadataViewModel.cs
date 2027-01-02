@@ -428,7 +428,7 @@ public sealed partial class ExportMetadataViewModel : ViewModelBase, IDisposable
     // Running, done, failed
 
     /// <summary>Gets the running title.</summary>
-    public string RunningTitle => localizer.Format("Export_Running", Number(runner.Run?.ItemCount ?? 0));
+    public string RunningTitle => localizer.Plural("Export_Running", runner.Run?.ItemCount ?? 0, Number(runner.Run?.ItemCount ?? 0));
 
     /// <summary>Gets where the export writes.</summary>
     public string DestinationPath => runner.Run?.DestinationPath ?? string.Empty;
@@ -457,7 +457,7 @@ public sealed partial class ExportMetadataViewModel : ViewModelBase, IDisposable
     public string ProgressAccessibleName => IsIndeterminate ? localizer.Get("Export_Stage_Finish") : localizer.Format("Export_Progress_Name", Number((long)Percent));
 
     /// <summary>Gets the finished summary: items and size.</summary>
-    public string DoneSummary => runner.Result is { } result ? localizer.Format("Export_Done_Summary", Number(result.ItemCount), Localization.Format.FileSize(result.SizeBytes)) : string.Empty;
+    public string DoneSummary => runner.Result is { } result ? localizer.Plural("Export_Done_Summary", result.ItemCount, Number(result.ItemCount), Localization.Format.FileSize(result.SizeBytes)) : string.Empty;
 
     /// <summary>Gets what the file holds, or <see langword="null"/> for a flat file.</summary>
     public string? DoneIncluded

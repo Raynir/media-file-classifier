@@ -40,9 +40,8 @@ public sealed class HistoryTabKeyboardTests
         Assert.True(cancel.IsFocused);
         Assert.Contains(":focus-visible", cancel.Classes);
         var window = TopLevel.GetTopLevel(popup)!;
-        Press(window, PhysicalKey.Tab);
-        Assert.True(popup.FindControl<Button>("Confirm")!.IsFocused);
         Press(window, PhysicalKey.Tab, RawInputModifiers.Shift);
+        Assert.True(popup.FindControl<Button>("Confirm")!.IsFocused);
         Press(window, PhysicalKey.Tab, RawInputModifiers.Shift);
         Assert.True(popup.FindControl<ScrollViewer>("AfterValue")!.IsFocused);
         Press(window, PhysicalKey.Tab, RawInputModifiers.Shift);

@@ -32,8 +32,9 @@ public sealed class ReviewCommands(Func<NavigationPanelViewModel> panel, Pending
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        var command = registry.Add(new AppCommand(ReviewPending, CommandGroups.Library, 130, "Command_ReviewPending", Open)
+        var command = registry.Add(new AppCommand(ReviewPending, CommandGroups.View, 120, "Command_ReviewPending", Open)
         {
+            Submenu = Navigation.NavigationCommands.GoToSubmenu,
             WhyDisabled = () => session.Current is null
                 ? localizer.Get("Command_NoLibraryOpen")
                 : pending.Value == 0 ? localizer.Get("Command_ReviewPending_Nothing") : null,

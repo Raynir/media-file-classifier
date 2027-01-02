@@ -72,7 +72,9 @@ internal sealed class FakePlatformServices(IAppPaths paths) : IPlatformServices
 
     public IAppPaths Paths { get; } = paths;
 
-    public bool CanRevealInFileExplorer => false;
+    public bool CanRevealInFileExplorer { get; set; }
+
+    public List<FileLocation> Revealed { get; } = [];
 
     public Task<FolderHandle?> PickFolderAsync(string title, CancellationToken cancellationToken = default)
         => Task.FromResult(Folders.TryDequeue(out var folder) ? folder : null);
@@ -85,7 +87,11 @@ internal sealed class FakePlatformServices(IAppPaths paths) : IPlatformServices
         return Task.FromResult<IReadOnlyList<FileLocation>>([]);
     }
 
-    public Task RevealInFileExplorerAsync(FileLocation location, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task RevealInFileExplorerAsync(FileLocation location, CancellationToken cancellationToken = default)
+    {
+        Revealed.Add(location);
+        return Task.CompletedTask;
+    }
 
     public Task OpenWithDefaultAppAsync(FileLocation location, CancellationToken cancellationToken = default) => Task.CompletedTask;
 

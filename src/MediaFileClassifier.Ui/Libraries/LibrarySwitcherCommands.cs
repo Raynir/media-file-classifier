@@ -31,16 +31,16 @@ public sealed class LibrarySwitcherCommands(
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        registry.Add(new AppCommand(Switch, CommandGroups.Library, 105, "Command_SwitchLibrary", () => switcher.Value.OpenList())
+        registry.Add(new AppCommand(Switch, CommandGroups.Library, 120, "Command_SwitchLibrary", () => switcher.Value.OpenList())
         {
             IconKey = "Icon.Library",
             IsVisible = LibraryDialogs.IsSupported,
         });
 
         // Only the toasts run these.
-        registry.Add(new AppCommand(SwitchBack, CommandGroups.Library, 1000, "LibrarySwitch_SwitchBack", SwitchBackAsync) { IsVisible = false });
-        registry.Add(new AppCommand(ResumeImport, CommandGroups.Library, 1001, "LibrarySwitch_Resume", () => notices.Value.ResumeImportAsync()) { IsVisible = false });
-        registry.Add(new AppCommand(UndoRemove, CommandGroups.Library, 1002, "Switcher_Undo", () => notices.Value.UndoRemoveAsync()) { IsVisible = false });
+        registry.Add(new AppCommand(SwitchBack, CommandGroups.Library, 710, "LibrarySwitch_SwitchBack", SwitchBackAsync) { IsVisible = false });
+        registry.Add(new AppCommand(ResumeImport, CommandGroups.Library, 720, "LibrarySwitch_Resume", () => notices.Value.ResumeImportAsync()) { IsVisible = false });
+        registry.Add(new AppCommand(UndoRemove, CommandGroups.Library, 730, "Switcher_Undo", () => notices.Value.UndoRemoveAsync()) { IsVisible = false });
     }
 
     private Task SwitchBackAsync() => notices.Value.PreviousDirectory is { } directory

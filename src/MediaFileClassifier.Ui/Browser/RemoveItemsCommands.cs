@@ -51,7 +51,7 @@ public sealed partial class RemoveItemsCommands(
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        registry.Add(new AppCommand(Remove, CommandGroups.Item, 950, "Command_RemoveFromLibrary", RemoveAsync)
+        registry.Add(new AppCommand(Remove, CommandGroups.Item, 700, "Command_RemoveFromLibrary", RemoveAsync)
         {
             IconKey = "Icon.Delete",
             AppliesTo = () => selection.Count > 0,

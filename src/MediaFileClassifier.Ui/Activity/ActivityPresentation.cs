@@ -94,7 +94,7 @@ public sealed class ActivityPresentation(Localizer localizer)
         {
             return activity.Count(ActivityCounts.Undone) > 0
                 ? localizer.Get("Activity_ImportMetadata_Undone")
-                : localizer.Format("Activity_ImportMetadata", Format.Number(activity.Count(ActivityCounts.Matched)));
+                : localizer.Plural("Activity_ImportMetadata", activity.Count(ActivityCounts.Matched));
         }
 
         return localizer.Find($"Activity_Title_{activity.Type}") ?? localizer.Get("Activity_Title_Other");

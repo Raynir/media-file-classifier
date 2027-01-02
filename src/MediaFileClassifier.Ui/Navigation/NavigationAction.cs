@@ -9,4 +9,5 @@ namespace MediaFileClassifier.Ui.Navigation;
 /// <param name="Label">The text shown.</param>
 /// <param name="Command">What it does.</param>
 /// <param name="Key">The key that runs it while the entry is selected, such as F2, or <see langword="null"/> for none.</param>
-public sealed record NavigationAction(string Label, ICommand Command, Key? Key = null);
+/// <param name="StartsGroup">Whether the menu puts a separator before it.</param>
+public sealed record NavigationAction(string Label, ICommand Command, Key? Key = null, bool StartsGroup = false);

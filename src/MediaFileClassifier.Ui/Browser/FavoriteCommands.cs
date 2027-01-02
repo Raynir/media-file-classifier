@@ -49,7 +49,7 @@ public sealed partial class FavoriteCommands : ICommandContributor
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        command = registry.Add(new AppCommand(Favorite, CommandGroups.Item, 100, "Command_Favorite", ToggleAsync)
+        command = registry.Add(new AppCommand(Favorite, CommandGroups.Item, 300, "Command_Favorite", ToggleAsync)
         {
             IconKey = "Icon.Favorite",
             ToggleType = MenuItemToggleType.CheckBox,

@@ -21,7 +21,7 @@ internal static class QuitBackupPrompt
         var window = new LibraryMessageWindow(localizer["QuitBackup_Message"], localizer["QuitBackup_Stay"], localizer["QuitBackup_Quit"])
         {
             Title = localizer["QuitBackup_Title"],
-        };
+        }.WithSafeAnswerLast();
         showing?.Invoke(window);
         return await window.ShowDialog<bool?>(owner) == false;
     }

@@ -106,8 +106,8 @@ public sealed class SuggestionQueueTests
     [Theory]
     [InlineData(SuggestionBulkAction.AcceptAll, "Apply the new AI results to 3 items?\nFields you edited or accepted get the new value too.", "Accept 3")]
     [InlineData(SuggestionBulkAction.DismissAll, "Keep the current values of 3 items? The suggestions are dismissed.", "Keep current 3")]
-    [InlineData(SuggestionBulkAction.ApproveStaged, "Approve the staged results of 1 items?\nTheir new values are applied; fields you edited or accepted get them as suggestions.", "Approve 1")]
-    [InlineData(SuggestionBulkAction.DiscardStaged, "Discard the staged results of 1 items? Nothing changes.", "Discard 1")]
+    [InlineData(SuggestionBulkAction.ApproveStaged, "Approve the staged results of 1 item?\nTheir new values are applied; fields you edited or accepted get them as suggestions.", "Approve 1")]
+    [InlineData(SuggestionBulkAction.DiscardStaged, "Discard the staged results of 1 item? Nothing changes.", "Discard 1")]
     public async Task BulkAction_ConfirmsWithTheItemCount_SendsOneCommand_AndReloadsTheQueue(SuggestionBulkAction action, string message, string confirm)
     {
         var items = new Items();

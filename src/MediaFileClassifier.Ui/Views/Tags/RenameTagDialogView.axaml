@@ -19,8 +19,8 @@
       <TextBlock x:Name="SavedSearchesText" Grid.Column="1" Text="{Binding SavedSearchesText}" TextWrapping="Wrap" />
     </Grid>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="ConfirmButton" Classes="accent" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" IsDefault="True" />
       <Button x:Name="CancelButton" Content="{l:Loc Tags_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
-      <Button x:Name="ConfirmButton" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" IsDefault="True" />
     </StackPanel>
   </StackPanel>
 </UserControl>

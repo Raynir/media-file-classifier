@@ -12,7 +12,7 @@
     <TextBlock x:Name="PairedRawNote" Text="{l:Loc RemoveItems_PairedRaw}" IsVisible="{Binding HasPairedRaw}" TextWrapping="Wrap" />
     <CheckBox Content="{l:Loc RemoveItems_DontAskAgain}" IsChecked="{Binding DontAskAgain}" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-      <Button x:Name="RemoveButton" Content="{l:Loc RemoveItems_Remove}" Command="{Binding RemoveCommand}" />
+      <Button x:Name="RemoveButton" Classes="accent" Content="{l:Loc RemoveItems_Remove}" Command="{Binding RemoveCommand}" />
       <Button x:Name="CancelButton" Content="{l:Loc RemoveItems_Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
     </StackPanel>
   </StackPanel>

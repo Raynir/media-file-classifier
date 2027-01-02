@@ -141,7 +141,7 @@ public sealed partial class SearchNoticeViewModel : ViewModelBase
         if (Hint is null && summary.SkippedCount > 0)
         {
             // D051: the items analyzed with an older model are left out of the semantic search until re-indexed.
-            Hint = localizer.Format("Search_Hint_SkippedOutdated", summary.SkippedCount);
+            Hint = localizer.Plural("Search_Hint_SkippedOutdated", summary.SkippedCount, summary.SkippedCount);
         }
 
         if (Hint is null && summary.SimilarTo is { IsSingle: false } several && summary.UsedItemCount is > 0 && summary.UsedItemCount < several.ItemIds.Count)

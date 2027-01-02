@@ -16,7 +16,7 @@ public sealed class ActivityCommands(ActivityLogPresenter presenter) : ICommandC
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        registry.Add(new AppCommand(OpenLog, CommandGroups.View, 165, "Command_ActivityLog", presenter.Show)
+        registry.Add(new AppCommand(OpenLog, CommandGroups.Tools, 210, "Command_ActivityLog", presenter.Show)
         {
             IconKey = "Icon.Info",
             IsVisible = ActivityLogPresenter.IsSupported,

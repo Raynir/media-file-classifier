@@ -37,6 +37,10 @@ public sealed class FolderNavigation : INavigationContributor
     private readonly IPlatformServices? platform;
     private readonly IExportMetadataDialog? exportDialog;
 
+    // As last read. A refresh keeps the shown entries and their actions, so the actions look the folder up when they run:
+    // its path changes, for one, when another drive takes over.
+    private readonly Dictionary<Id<IndexedFolder>, IndexedFolder> latest = [];
+
     /// <summary>
     /// Initializes a new instance of the <see cref="FolderNavigation"/> class.
     /// </summary>
@@ -95,6 +99,7 @@ public sealed class FolderNavigation : INavigationContributor
     private NavigationEntry ToEntry(IndexedFolderSummary summary)
     {
         var folder = summary.Folder;
+        latest[folder.Id] = folder;
         return new NavigationEntry(folder.Id.ToString(), NameOf(folder.DisplayPath), "Icon.FolderOpen", new FolderScope(folder.Id), token => LoadSubfoldersAsync(folder, string.Empty, token))
         {
             Actions = FolderActions(folder),
@@ -119,7 +124,7 @@ public sealed class FolderNavigation : INavigationContributor
             actions.Add(new NavigationAction(Label("Folders_Analyze"), new AsyncRelayCommand(() => analysis.StartAsync(AnalysisScope.Folder(folder.Id)))));
         }
 
-        actions.AddRange(RevealAction(folder, string.Empty));
+        actions.AddRange(RevealAction(folder.Id, string.Empty));
         if (exportDialog is not null)
         {
             actions.Add(new NavigationAction(
@@ -131,13 +136,13 @@ public sealed class FolderNavigation : INavigationContributor
         return actions;
     }
 
-    private IEnumerable<NavigationAction> RevealAction(IndexedFolder folder, string subfolder)
+    private IEnumerable<NavigationAction> RevealAction(Id<IndexedFolder> folderId, string subfolder)
     {
         if (platform is { CanRevealInFileExplorer: true } services)
         {
             yield return new NavigationAction(
                 Label("Command_RevealInExplorer"),
-                new AsyncRelayCommand(() => services.RevealInFileExplorerAsync(new FileLocation(folder.ToHandle(), subfolder))));
+                new AsyncRelayCommand(() => services.RevealInFileExplorerAsync(new FileLocation(latest[folderId].ToHandle(), subfolder))));
         }
     }
 
@@ -165,7 +170,7 @@ public sealed class FolderNavigation : INavigationContributor
                 new FolderScope(folderId, child.Path),
                 token => LoadSubfoldersAsync(folder, child.Path, token))
             {
-                Actions = [.. RevealAction(folder, child.Path)],
+                Actions = [.. RevealAction(folderId, child.Path)],
                 Count = child.ItemCount,
             }),
         ];

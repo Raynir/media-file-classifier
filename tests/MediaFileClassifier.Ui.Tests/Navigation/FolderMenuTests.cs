@@ -53,6 +53,23 @@ public sealed class FolderMenuTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Reveal_AfterTheFolderMoved_OpensItsNewPlace()
+    {
+        app.Platform.CanRevealInFileExplorer = true;
+        var entry = await FolderEntryAsync();
+        var library = app.Services.GetRequiredService<ILibrarySession>().Current!;
+        var folder = Assert.Single(await library.Folders.GetAllAsync(Token));
+        var moved = Path.Combine(app.Root, "moved");
+        folder.Relink(moved, moved, DateTimeOffset.UtcNow);
+        await library.Folders.UpdateAsync(folder, Token);
+
+        await app.Services.GetRequiredService<NavigationPanelViewModel>().RefreshAsync();
+        entry.Actions.Single(action => action.Label == "Reveal in File Explorer").Command.Execute(null);
+
+        Assert.Equal(moved, Assert.Single(app.Platform.Revealed).Folder.Id);
+    }
+
+    [Fact]
     public async Task WithoutFileExplorer_RevealIsLeftOut()
     {
         var entry = await FolderEntryAsync();

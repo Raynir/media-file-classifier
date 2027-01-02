@@ -663,6 +663,8 @@ public static class UiModule
         services.AddSingleton<KeeperRuleSettings>();
         services.AddSingleton<DuplicateComparisonViewModel>();
         services.AddSingleton<DuplicatesViewModel>();
+        services.AddSingleton(provider => new Lazy<DuplicatesViewModel>(provider.GetRequiredService<DuplicatesViewModel>));
+        services.AddSingleton<ICommandContributor>(provider => new Duplicates.DuplicateCommands(provider.GetRequiredService<Lazy<DuplicatesViewModel>>()));
 
         // Tags page (E07-S05).
         services.TryAddSingleton<ITagItemsNavigator>(provider => new TagItemsNavigator(provider));
@@ -691,6 +693,7 @@ public static class UiModule
         services.AddSingleton<ICommandContributor>(provider => new SingleReviewCommands(provider.GetRequiredService<Lazy<SingleReviewViewModel>>(), provider.GetService<ReviewGridViewModel>()));
         services.AddSingleton(provider => new Lazy<BrowserPages>(provider.GetRequiredService<BrowserPages>));
         services.AddSingleton(provider => new Lazy<ViewModels.Import.ImportReportViewModel>(provider.GetRequiredService<ViewModels.Import.ImportReportViewModel>));
+        services.AddSingleton<ICommandContributor>(provider => new Import.ReportCommands(provider.GetRequiredService<Lazy<ViewModels.Import.ImportReportViewModel>>()));
         services.AddSingleton<BrowserPages>();
         services.AddSingleton(provider => new BrowserNavigator(provider));
         services.AddSingleton<Func<NavigationPanelViewModel>>(provider => provider.GetRequiredService<NavigationPanelViewModel>);

@@ -87,6 +87,7 @@
                        ImageSize="{Binding PreviewImageSize}"
                        RenderOptions.BitmapInterpolationMode="HighQuality"
                        sc:Shortcuts.Scope="viewer"
+                       sc:Shortcuts.OwnKeys="OemComma OemPeriod"
                        AutomationProperties.Name="{l:Loc Details_Preview}" />
           <!-- Animated GIF and WebP (E14-S12): the control plays; paused or stepped, the frame shows as a plain image. -->
           <Panel x:Name="AnimationHost"

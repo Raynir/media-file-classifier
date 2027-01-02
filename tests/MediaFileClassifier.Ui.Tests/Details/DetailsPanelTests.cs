@@ -1,4 +1,5 @@
-﻿using MediaFileClassifier.Infrastructure.Abstractions.Frames;
+﻿using MediaFileClassifier.Ui.Tests.Shortcuts;
+using MediaFileClassifier.Infrastructure.Abstractions.Frames;
 using MediaFileClassifier.Infrastructure.Abstractions.Libraries;
 using Avalonia;
 using Avalonia.Controls;
@@ -320,6 +321,27 @@ public sealed class DetailsPanelTests : IDisposable
         // Buttons do the same.
         view.FindControl<Button>("StepForwardButton")!.Command!.Execute(null);
         Assert.False(animation.IsPlaying);
+        window.Close();
+    });
+
+    [Fact]
+    public Task AnimatedPreview_KeepsCommaAndPeriod_AgainstAGeneralShortcut() => TestApp.RunAsync(() =>
+    {
+        var bed = new Bed(this, 2);
+        bed.AnimatedFile = CopySample("gif-variable-delays.gif");
+        bed.Select(0, SelectionGesture.Replace);
+        var view = new DetailsPanelView { DataContext = bed.Panel };
+        var window = new Window { Width = 400, Height = 800, Content = view };
+        var ran = KeyProbe.Attach(window, KeyProbe.Chord(PhysicalKey.Comma), KeyProbe.Chord(PhysicalKey.Period), KeyProbe.Chord(PhysicalKey.Q));
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(view.GetVisualDescendants().OfType<ZoomImage>().Single().Focus());
+
+        window.KeyPressQwerty(PhysicalKey.Period, RawInputModifiers.None);
+        window.KeyPressQwerty(PhysicalKey.Comma, RawInputModifiers.None);
+        window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.None);
+
+        Assert.Equal([KeyProbe.Chord(PhysicalKey.Q)], ran);
         window.Close();
     });
 

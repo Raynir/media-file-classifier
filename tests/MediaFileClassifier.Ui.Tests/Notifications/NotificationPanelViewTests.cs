@@ -1,3 +1,4 @@
+using MediaFileClassifier.Ui.Tests.Shortcuts;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -75,6 +76,22 @@ public sealed class NotificationPanelViewTests
         test.State.IsOpen = false;
         test.ToggleByShortcut();
         Assert.Equal("newer", test.FocusedMessage);
+    });
+
+    [Fact]
+    public Task Delete_OnAnEntry_StaysThePanels_AgainstAGeneralShortcut() => RunAsync(test =>
+    {
+        var ran = KeyProbe.Attach(test.Window, KeyProbe.Chord(PhysicalKey.Delete), KeyProbe.Chord(PhysicalKey.X));
+        test.Notify("a");
+        test.Notify("b");
+        test.ToggleByShortcut();
+        var first = test.FocusedMessage;
+
+        test.Press(PhysicalKey.Delete);
+        test.Press(PhysicalKey.X);
+
+        Assert.NotEqual(first, test.FocusedMessage);
+        Assert.Equal([KeyProbe.Chord(PhysicalKey.X)], ran);
     });
 
     [Fact]

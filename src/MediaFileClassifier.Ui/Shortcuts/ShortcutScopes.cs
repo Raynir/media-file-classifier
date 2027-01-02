@@ -28,10 +28,16 @@ public static class ShortcutScopes
     /// <summary>The navigation panel (E11-S02): F2 and Delete act on the selected collection there.</summary>
     public const string Navigation = "navigation";
 
+    /// <summary>The Duplicates view (E12-S03): the letter keys of the comparison.</summary>
+    public const string Duplicates = "duplicates";
+
+    /// <summary>The Needs review list of the import report.</summary>
+    public const string ImportReport = "importReport";
+
     /// <summary>
     /// Gets every scope, in the order the shortcut reference lists them.
     /// </summary>
-    public static IReadOnlyList<string> All { get; } = [Global, Browser, Editor, Review, Viewer, FullScreenViewer, Navigation];
+    public static IReadOnlyList<string> All { get; } = [Global, Browser, Editor, Review, Viewer, FullScreenViewer, Duplicates, ImportReport, Navigation];
 
     /// <summary>
     /// Gets the resource key of a scope's name in the shortcut reference, e.g. <c>Shortcuts_Scope_Global</c>.

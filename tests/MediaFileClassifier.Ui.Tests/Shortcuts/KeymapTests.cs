@@ -29,6 +29,8 @@ public sealed class KeymapTests
                 new MediaFileClassifier.Ui.Commands.Palette.PaletteCommands(new MediaFileClassifier.Ui.Commands.Palette.CommandPaletteState()),
                 new MediaFileClassifier.Ui.Notifications.NotificationCommands(new MediaFileClassifier.Ui.Notifications.NotificationPanelState()),
                 new MediaFileClassifier.Ui.Review.SingleReviewCommands(new Lazy<MediaFileClassifier.Ui.ViewModels.Review.SingleReviewViewModel>(() => throw new InvalidOperationException("No Single review in this test."))),
+                new MediaFileClassifier.Ui.Duplicates.DuplicateCommands(new Lazy<MediaFileClassifier.Ui.ViewModels.Duplicates.DuplicatesViewModel>(() => throw new InvalidOperationException("No Duplicates view in this test."))),
+                new MediaFileClassifier.Ui.Import.ReportCommands(new Lazy<MediaFileClassifier.Ui.ViewModels.Import.ImportReportViewModel>(() => throw new InvalidOperationException("No report in this test."))),
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Settings.SettingsCommands.OpenSettings, CommandGroups.Tools, 100, "Command_Settings", () => Task.CompletedTask)),
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Libraries.LibraryCommands.AddFolder, CommandGroups.Library, 115, "Command_AddFolder", () => Task.CompletedTask)),
                 new Contributor(new AppCommand(MediaFileClassifier.Ui.Libraries.LibraryCommands.ImportFiles, CommandGroups.Library, 116, "Command_ImportFiles", () => Task.CompletedTask)),

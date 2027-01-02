@@ -1,3 +1,6 @@
+using MediaFileClassifier.Ui.Shortcuts;
+using MediaFileClassifier.Ui.Import;
+using MediaFileClassifier.Ui.Commands;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -102,6 +105,25 @@ public sealed class ImportReportViewTests : IAsyncLifetime
         var rows = page.Review.Rows.Cast<ReviewRowViewModel>().ToList();
         Assert.Equal((merge, skip), (rows[1].IsMerge, rows[1].IsSkip));
         Assert.Equal(PackageItemDecision.None, rows[0].Decision);
+    });
+
+    [Fact]
+    public Task Review_ALetterTypedInThePageNumber_DecidesNothing() => TestApp.RunAsync(async () =>
+    {
+        await bed.ReviewReportAsync(250);
+        var page = await ShowAsync();
+        var box = Find<TextBox>("PageBox");
+        Assert.True(box.Focus());
+        box.Clear();
+
+        Press(PhysicalKey.M);
+        window!.KeyTextInput("m");
+        Press(PhysicalKey.S);
+        window!.KeyTextInput("s");
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("ms", box.Text);
+        Assert.All(page.Review.Rows.Cast<ReviewRowViewModel>(), row => Assert.Equal(PackageItemDecision.None, row.Decision));
     });
 
     [Fact]
@@ -427,6 +449,9 @@ public sealed class ImportReportViewTests : IAsyncLifetime
         }
 
         window = new Window { Width = 1300, Height = 900, Content = new ImportReportView { DataContext = page } };
+        var registry = new CommandRegistry(
+            [new ReportCommands(new Lazy<ImportReportViewModel>(page))], TestLocalizer.EnUs(), new Commands.FakeCapabilityGate());
+        new ShortcutHandler(new Keymap(registry), new ShortcutReferenceState()).Attach(window);
         window.Show();
         Dispatcher.UIThread.RunJobs();
         return page;

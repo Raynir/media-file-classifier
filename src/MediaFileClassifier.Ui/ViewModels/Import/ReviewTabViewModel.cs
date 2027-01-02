@@ -118,6 +118,12 @@ public sealed record ReviewFilter(PackageMatchKind? Kind, string Label)
 /// </summary>
 public sealed partial class ReviewTabViewModel : ReportTabViewModel
 {
+    /// <summary>
+    /// Gets or sets how the view tells which row has the focus, itself or one of its buttons, for the Merge and Skip
+    /// commands. The result is <c>null</c> when no row has it.
+    /// </summary>
+    public Func<ReviewRowViewModel?>? FocusedRow { get; set; }
+
     // What was picked and not applied yet, over all pages.
     private readonly Dictionary<Guid, (PackageItemDecision Decision, IReadOnlyList<Id<MediaItem>> Candidates)> picks = [];
     private readonly ImportReportViewModel report;

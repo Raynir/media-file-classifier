@@ -1,3 +1,4 @@
+using MediaFileClassifier.Ui.Tests.Shortcuts;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -141,6 +142,21 @@ public class TagsViewTests
 
         Press(bed, Key.Enter);
         Assert.Equal(["puppy"], bed.Navigator.Shown);
+    });
+
+    [Fact]
+    public Task TheList_KeepsDelete_AgainstAGeneralShortcut() => TestApp.RunAsync(async () =>
+    {
+        using var bed = new TagsTestBed(TagsTestBed.Tag("dog", 3));
+        await bed.ShowAsync();
+        var ran = KeyProbe.Attach(TopLevel.GetTopLevel(bed.Find<ListBox>("TagList"))!, KeyProbe.Chord(PhysicalKey.Delete), KeyProbe.Chord(PhysicalKey.Q));
+        bed.Find<ListBox>("TagList").ContainerFromIndex(0)!.Focus();
+
+        bed.Window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        bed.Window.KeyPressQwerty(PhysicalKey.Q, RawInputModifiers.None);
+
+        Assert.Equal([KeyProbe.Chord(PhysicalKey.Q)], ran);
     });
 
     [Fact]

@@ -62,7 +62,7 @@ public sealed class JobNotificationsTests
     [InlineData(ImportStages.ImportJob, 5, 0, "Import finished", "5 imported")]
     [InlineData(ImportStages.ImportJob, 3, 2, "Import finished", "3 imported, 2 failed")]
     [InlineData(ImportStages.ImportJob, 0, 5, "Import failed", "5 failed")]
-    [InlineData(AnalysisStages.AnalysisJob, 5, 0, "Analysis finished", "5 analysed")]
+    [InlineData(AnalysisStages.AnalysisJob, 5, 0, "Analysis finished", "5 analyzed")]
     [InlineData(AnalysisStages.AnalysisJob, 0, 5, "Analysis failed", "5 failed")]
     public void WindowsGetsATitleAndTheParts_AndHowLongItTook(string type, int done, int failed, string title, string details)
     {
@@ -144,7 +144,7 @@ public sealed class JobNotificationsTests
         progress.Finish(Finished(AnalysisStages.AnalysisJob, ProcessingJobState.Completed, Stage("embedding", 10, 6, 4), Stage("describer", 10, 6, 4), Stage("ocr", 10, 2, 8)));
 
         var notification = Assert.Single(raised);
-        Assert.Equal("Analysis failed: no item could be analysed (10 failed)", notification.Message);
+        Assert.Equal("Analysis failed: no item could be analyzed (10 failed)", notification.Message);
         Assert.Equal(NotificationSeverity.Error, notification.Severity);
     }
 

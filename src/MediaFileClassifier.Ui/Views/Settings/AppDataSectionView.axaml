@@ -7,7 +7,7 @@
              x:DataType="vm:AppDataSectionViewModel">
   <!-- App data (MFC-865, D832): where the settings, logs, caches and models are and how big they are, Open folder,
        and Remove app data…, which asks first. Libraries are never removed. -->
-  <StackPanel Spacing="{DynamicResource Space.S}">
+  <StackPanel Margin="{DynamicResource Padding.Compact}" Spacing="{DynamicResource Space.S}">
     <TextBlock x:Name="AppDataDescription" Text="{Binding Description}" TextWrapping="Wrap" />
     <TextBlock Classes="Secondary" Text="{l:Loc AppData_LibrariesNote}" TextWrapping="Wrap" />
     <TextBlock x:Name="AppDataFfmpegNote" Classes="Secondary" Text="{Binding FfmpegNote}" TextWrapping="Wrap" />

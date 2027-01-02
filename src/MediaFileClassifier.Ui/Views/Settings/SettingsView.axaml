@@ -7,7 +7,7 @@
   <!-- Provisional layout (D095): a category sidebar and a list of generated controls. E17-S01-T00 designs the real one. -->
   <UserControl.Styles>
     <Style Selector="Border.SettingRow">
-      <Setter Property="Padding" Value="{DynamicResource Padding.Header}" />
+      <Setter Property="Padding" Value="{DynamicResource Padding.SettingRow}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Divider}" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
@@ -32,7 +32,7 @@
     <Style Selector="ContentControl.Editor">
       <Setter Property="DockPanel.Dock" Value="Right" />
       <Setter Property="Width" Value="{DynamicResource Size.SettingControl}" />
-      <Setter Property="Margin" Value="{DynamicResource Padding.Header}" />
+      <Setter Property="Margin" Value="{DynamicResource Margin.SettingControl}" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <!-- In a narrow window the control goes under the texts, so the label keeps its width. -->
@@ -102,7 +102,7 @@
     <!-- Settings of the selected category -->
     <Border Classes="Content" Container.Name="SettingsContent" Container.Sizing="Width">
       <DockPanel Margin="{DynamicResource Padding.Panel}">
-        <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.Compact}">
+        <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Margin.SettingsHeader}">
           <Button x:Name="ResetCategoryButton"
                   DockPanel.Dock="Right"
                   VerticalAlignment="Center"
@@ -148,10 +148,18 @@
                    TextWrapping="Wrap" />
 
         <ScrollViewer>
-          <ItemsControl ItemsSource="{Binding VisibleEntries}">
+          <!-- The right margin keeps the controls clear of the scroll bar; the header has the same one. -->
+          <ItemsControl ItemsSource="{Binding VisibleEntries}" Margin="{DynamicResource Margin.SettingsScrollGutter}">
             <ItemsControl.DataTemplates>
               <!-- A generated setting: label, tags, help and error on the left; the control on the right. -->
               <DataTemplate DataType="vm:SettingItemViewModel">
+                <StackPanel>
+                  <TextBlock Classes="Label"
+                             Text="{Binding GroupHeading}"
+                             IsVisible="{Binding ShowsGroupHeading}"
+                             Margin="{DynamicResource Margin.SettingGroup}"
+                             AutomationProperties.HeadingLevel="2"
+                             TextWrapping="Wrap" />
                 <Border Classes="SettingRow">
                   <DockPanel>
                     <ContentControl Classes="Editor"
@@ -210,7 +218,8 @@
                                    Margin="{DynamicResource Padding.Compact}"
                                    VerticalAlignment="Center"
                                    TextWrapping="Wrap" />
-                        <Border Classes="Tag" ToolTip.Tip="{Binding ScopeToolTip}" Margin="{DynamicResource Padding.Compact}">
+                        <!-- Only the exception has a badge: library settings (D1477). -->
+                        <Border Classes="Tag" IsVisible="{Binding IsLibrarySetting}" ToolTip.Tip="{Binding ScopeToolTip}" Margin="{DynamicResource Padding.Compact}">
                           <TextBlock Text="{Binding ScopeLabel}" />
                         </Border>
                         <Border Classes="Tag"
@@ -241,10 +250,18 @@
                     </StackPanel>
                   </DockPanel>
                 </Border>
+                </StackPanel>
               </DataTemplate>
 
               <!-- A hand-built section, shown with the view the view locator maps to its view model. -->
               <DataTemplate DataType="vm:CustomSettingsSectionViewModel">
+                <StackPanel IsVisible="{Binding IsShown}">
+                  <TextBlock Classes="Label"
+                             Text="{Binding GroupHeading}"
+                             IsVisible="{Binding ShowsGroupHeading}"
+                             Margin="{DynamicResource Margin.SettingGroup}"
+                             AutomationProperties.HeadingLevel="2"
+                             TextWrapping="Wrap" />
                 <Border Classes="SettingRow">
                   <StackPanel Spacing="{DynamicResource Space.S}">
                     <TextBlock Classes="Tertiary Caption"
@@ -253,11 +270,13 @@
                                Margin="{DynamicResource Padding.Compact}" />
                     <TextBlock Classes="Subtitle"
                                Text="{Binding Label}"
+                               IsVisible="{Binding ShowsLabel}"
                                Margin="{DynamicResource Padding.Compact}"
                                TextWrapping="Wrap" />
                     <ContentControl Content="{Binding Content}" />
                   </StackPanel>
                 </Border>
+                </StackPanel>
               </DataTemplate>
             </ItemsControl.DataTemplates>
           </ItemsControl>

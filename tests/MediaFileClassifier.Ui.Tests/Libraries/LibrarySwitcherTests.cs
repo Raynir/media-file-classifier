@@ -299,10 +299,10 @@ public sealed class LibrarySwitcherTests
     public void SwitchDialog_HasOneLineForEachKindOfLostWork() => Assert.Equal(
         string.Join(
             Environment.NewLine,
-            "Exporting metadata will be cancelled.",
+            "Exporting metadata will be canceled.",
             "The bulk action will stop. Changes made so far are kept.",
             "Merging the imported matches will stop. Matches merged so far are kept.",
-            "The backup will be cancelled."),
+            "The backup will be canceled."),
         SwitchLibraryPrompt.Message(new LeaveLibraryStatus(
             "folder",
             "Name",

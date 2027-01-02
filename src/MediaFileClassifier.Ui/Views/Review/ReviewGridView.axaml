@@ -154,10 +154,9 @@
   <DockPanel>
     <!-- Page controls on top (E08-S04, D634). -->
     <Border DockPanel.Dock="Top" x:Name="PageHeader" Padding="{DynamicResource Margin.ReviewGridBelow}">
-      <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.M}" LineSpacing="{DynamicResource Space.S}">
+      <WrapPanel Classes="ReviewRow" Orientation="Horizontal" ItemSpacing="{DynamicResource Space.L}" LineSpacing="{DynamicResource Space.S}">
         <TextBlock x:Name="PageLabel" Text="{Binding PageText}" VerticalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" AutomationProperties.Name="{Binding PageText}" />
         <TextBlock x:Name="ItemsLabel" Classes="Secondary" Text="{Binding ItemsText}" VerticalAlignment="Center" />
-        <ComboBox x:Name="PageSizeBox" AutomationProperties.Name="{l:Loc ReviewGrid_PageSize}" />
         <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" VerticalAlignment="Center">
           <TextBlock Classes="Secondary" Text="{l:Loc ReviewGrid_TileSize}" VerticalAlignment="Center" />
           <Slider x:Name="TileSizeSlider" Width="120" Minimum="120" Maximum="320" TickFrequency="10" IsSnapToTickEnabled="True"
@@ -174,10 +173,11 @@
       </WrapPanel>
     </Border>
 
-    <!-- Previous and next page below. -->
-    <Grid shv:ToastFloor.IsButtonBar="True" DockPanel.Dock="Bottom" x:Name="PageFooter" ColumnDefinitions="*,Auto,Auto,*" ColumnSpacing="{DynamicResource Space.S}" Margin="{DynamicResource Margin.ReviewGridAbove}">
+    <!-- Previous and next page below, with the page size beside them (F3, MFC-1260). -->
+    <Grid shv:ToastFloor.IsButtonBar="True" DockPanel.Dock="Bottom" x:Name="PageFooter" Classes="ReviewRow" ColumnDefinitions="*,Auto,Auto,*" ColumnSpacing="{DynamicResource Space.S}" Margin="{DynamicResource Margin.ReviewGridAbove}">
       <Button x:Name="PreviousPageButton" Grid.Column="1" Content="{l:Loc ReviewGrid_Previous}" Command="{Binding PreviousPageCommand}" AutomationProperties.Name="{l:Loc ReviewGrid_Previous}" />
       <Button x:Name="NextPageButton" Grid.Column="2" Content="{l:Loc ReviewGrid_Next}" Command="{Binding NextPageCommand}" AutomationProperties.Name="{l:Loc ReviewGrid_Next}" />
+      <ComboBox x:Name="PageSizeBox" Grid.Column="3" HorizontalAlignment="Left" AutomationProperties.Name="{l:Loc ReviewGrid_PageSize}" />
     </Grid>
 
     <!-- The selection bar floats at the bottom while anything is selected (E08-S04-T02). -->
@@ -186,24 +186,24 @@
             Padding="{DynamicResource Padding.Compact}" Margin="{DynamicResource Margin.ReviewGridAbove}">
       <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">
         <TextBlock x:Name="SelectionLabel" Text="{Binding SelectionText}" VerticalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" />
-        <StackPanel x:Name="ActionButtons" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsNotAsking}">
+        <WrapPanel x:Name="ActionButtons" Orientation="Horizontal" ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}" IsVisible="{Binding IsNotAsking}">
           <Button x:Name="AcceptButton" Content="{l:Loc ReviewGrid_Accept}" Command="{Binding AcceptCommand}" IsEnabled="{Binding CanAccept}"
                   ToolTip.Tip="{Binding AcceptDisabledReason}" AutomationProperties.Name="{Binding SelectionText, StringFormat='Accept, {0}'}" />
           <Button x:Name="ReanalyzeButton" Content="{l:Loc ReviewGrid_Reanalyze}" Command="{Binding ReanalyzeCommand}" IsEnabled="{Binding CanAct}" />
           <Button x:Name="RejectButton" Content="{l:Loc ReviewGrid_Reject}" Command="{Binding RejectCommand}" IsEnabled="{Binding CanAct}" />
           <Button x:Name="OpenButton" Content="{l:Loc ReviewGrid_Open}" Command="{Binding OpenSelectedTileCommand}" />
           <Button x:Name="ClearButton" Content="{l:Loc ReviewGrid_Clear}" Command="{Binding ClearSelectionCommand}" />
-        </StackPanel>
+        </WrapPanel>
         <!-- Above 20 items the bar turns into a confirmation (D419). -->
-        <StackPanel x:Name="AskPanel" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsAsking}">
+        <WrapPanel x:Name="AskPanel" Orientation="Horizontal" ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}" IsVisible="{Binding IsAsking}">
           <TextBlock Text="{Binding AskQuestion}" VerticalAlignment="Center" />
           <Button x:Name="AskConfirmButton" Classes="accent" Content="{Binding AskConfirmText}" Command="{Binding ConfirmPendingCommand}" />
           <Button x:Name="AskCancelButton" Content="{l:Loc ReviewGrid_Cancel}" Command="{Binding CancelPendingCommand}" />
-        </StackPanel>
-        <StackPanel x:Name="RunningPanel" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsActing}">
+        </WrapPanel>
+        <WrapPanel x:Name="RunningPanel" Orientation="Horizontal" ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}" IsVisible="{Binding IsActing}">
           <TextBlock Classes="Secondary" Text="{Binding ActionProgressText}" VerticalAlignment="Center" />
           <Button x:Name="StopButton" Content="{l:Loc ReviewGrid_Stop}" Command="{Binding StopCommand}" />
-        </StackPanel>
+        </WrapPanel>
       </WrapPanel>
     </Border>
 

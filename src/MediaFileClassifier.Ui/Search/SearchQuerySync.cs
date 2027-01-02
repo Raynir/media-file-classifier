@@ -36,8 +36,9 @@ public sealed partial class SearchQuerySync : IDisposable
     /// stays as typed, and only an operator that is already in the text is kept in step.
     /// </summary>
     public static readonly BooleanSetting ShowFiltersAsOperators = new(
-        "search.showFiltersAsOperators", SettingScope.App, SettingCategories.General, "Setting_ShowFiltersAsOperators", defaultValue: false)
+        "search.showFiltersAsOperators", SettingScope.App, SettingCategories.Search, "Setting_ShowFiltersAsOperators", defaultValue: false)
     {
+        Order = 110,
         HelpKey = "Setting_ShowFiltersAsOperators_Help",
     };
 

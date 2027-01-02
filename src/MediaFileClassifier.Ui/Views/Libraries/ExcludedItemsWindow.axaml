@@ -13,5 +13,5 @@
         ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner">
   <!-- Hosts the shared view on the desktop; the view locator maps the view model to ExcludedItemsView. -->
-  <ContentControl Content="{Binding}" />
+  <ContentControl Margin="{DynamicResource Padding.Panel}" Content="{Binding}" />
 </Window>

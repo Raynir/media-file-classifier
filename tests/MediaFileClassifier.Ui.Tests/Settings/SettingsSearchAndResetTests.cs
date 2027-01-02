@@ -33,14 +33,14 @@ public sealed class SettingsSearchAndResetTests : IDisposable
     [Fact]
     public void Search_FindsSettingsByLabelAcrossCategories()
     {
-        viewModel.SearchText = "  ANALYSE ";
+        viewModel.SearchText = "  ANALYZE ";
 
         var result = Assert.Single(viewModel.VisibleEntries);
-        Assert.Equal("Analyse new items automatically", result.Label);
+        Assert.Equal("Analyze new items automatically", result.Label);
         Assert.True(result.ShowsCategory);
         Assert.Equal("Library", result.CategoryLabel);
         Assert.Null(viewModel.SelectedCategory);
-        Assert.Equal("Results for “ANALYSE”", viewModel.Heading);
+        Assert.Equal("Results for “ANALYZE”", viewModel.Heading);
         Assert.True(viewModel.ShowsLibraryNote);
         Assert.False(viewModel.CanResetCategory);
     }

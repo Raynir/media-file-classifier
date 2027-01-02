@@ -44,7 +44,7 @@
           <controls:PatternFill Grid.Column="1" Pattern="Stripes" Fill="{DynamicResource Brush.Status.Missing.Foreground}" />
           <controls:PatternFill Grid.Column="2" Pattern="Dots" Fill="{DynamicResource Brush.Status.Excluded.Foreground}" />
         </Grid>
-        <StackPanel x:Name="Legend" Orientation="Horizontal" Spacing="{DynamicResource Space.M}" IsVisible="{Binding HasReport}">
+        <WrapPanel x:Name="Legend" ItemSpacing="{DynamicResource Space.M}" LineSpacing="{DynamicResource Space.M}" IsVisible="{Binding HasReport}">
           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
             <controls:PatternFill Pattern="Solid" Width="20" Height="12" VerticalAlignment="Center" Fill="{DynamicResource SystemAccentColor}" />
             <TextBlock Classes="Caption" Text="{l:Loc Report_Tab_Matched}" />
@@ -57,7 +57,7 @@
             <controls:PatternFill Pattern="Dots" Width="20" Height="12" VerticalAlignment="Center" Fill="{DynamicResource Brush.Status.Excluded.Foreground}" />
             <TextBlock Classes="Caption" Text="{l:Loc Report_Tab_Unmatched}" />
           </StackPanel>
-        </StackPanel>
+        </WrapPanel>
         <TextBlock x:Name="MessageText" Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                    IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <ProgressBar IsIndeterminate="True" IsVisible="{Binding ShowsBusy}" />
@@ -99,8 +99,10 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <Button x:Name="OpenQueueButton" Content="{l:Loc Embed_OpenQueue}" Command="{Binding OpenProcessingQueueCommand}" IsVisible="{Binding ShowsOpenQueue}" />
-          <Button x:Name="OpenModelsButton" Content="{l:Loc Embed_OpenModels}" Command="{Binding OpenAiModelsCommand}" IsVisible="{Binding ShowsOpenModels}" />
+          <WrapPanel ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">
+            <Button x:Name="OpenQueueButton" Content="{l:Loc Embed_OpenQueue}" Command="{Binding OpenProcessingQueueCommand}" IsVisible="{Binding ShowsOpenQueue}" />
+            <Button x:Name="OpenModelsButton" Content="{l:Loc Embed_OpenModels}" Command="{Binding OpenAiModelsCommand}" IsVisible="{Binding ShowsOpenModels}" />
+          </WrapPanel>
         </StackPanel>
       </ScrollViewer>
     </StackPanel>

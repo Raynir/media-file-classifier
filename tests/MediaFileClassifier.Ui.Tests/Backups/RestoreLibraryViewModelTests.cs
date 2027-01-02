@@ -218,8 +218,8 @@ public sealed class RestoreLibraryViewModelTests
 
         Assert.EndsWith(Format.DateTime(BackupBed.Now.AddDays(-9)) + "?", window.ConfirmTitle, StringComparison.Ordinal);
         Assert.Equal(7, window.ConfirmLines.Count);
-        Assert.Equal("Exporting metadata will be cancelled.", window.ConfirmLines[5]);
-        Assert.Equal("The backup will be cancelled.", window.ConfirmLines[6]);
+        Assert.Equal("Exporting metadata will be canceled.", window.ConfirmLines[5]);
+        Assert.Equal("The backup will be canceled.", window.ConfirmLines[6]);
     }
 
     [Fact]

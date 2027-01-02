@@ -30,7 +30,7 @@ public sealed partial class ShellRegions : ObservableObject
     /// Gets or sets the media browser in the centre (E14).
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDetails), nameof(IsDetailsVisible), nameof(IsSetup), nameof(IsChromeVisible))]
+    [NotifyPropertyChangedFor(nameof(HasDetails), nameof(IsDetailsVisible), nameof(IsSetup), nameof(IsChromeVisible), nameof(IsToolbarShown))]
     public partial ViewModelBase? Browser { get; set; }
 
     /// <summary>
@@ -68,7 +68,7 @@ public sealed partial class ShellRegions : ObservableObject
 
     /// <summary>
     /// Gets a value indicating whether the setup wizard is shown: it has the window without the side panels and the
-    /// model banner (D1476).
+    /// model banner (D1476), and without the toolbar.
     /// </summary>
     public bool IsSetup => Browser is SetupWizardViewModel;
 
@@ -88,9 +88,9 @@ public sealed partial class ShellRegions : ObservableObject
     public bool IsDetailsVisible => IsChromeVisible && HasDetails;
 
     /// <summary>
-    /// Gets a value indicating whether the toolbar shows: something fills it and the window is not full-window.
+    /// Gets a value indicating whether the toolbar shows: something fills it and the side panels may show.
     /// </summary>
-    public bool IsToolbarShown => !IsFullWindow && Toolbar is not null;
+    public bool IsToolbarShown => IsChromeVisible && Toolbar is not null;
 
     partial void OnToolbarChanged(ViewModelBase? value) => OnPropertyChanged(nameof(IsToolbarShown));
 }

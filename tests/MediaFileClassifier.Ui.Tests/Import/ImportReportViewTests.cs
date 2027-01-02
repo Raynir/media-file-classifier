@@ -382,7 +382,7 @@ public sealed class ImportReportViewTests : IAsyncLifetime
 
         FillPattern[] patterns = [FillPattern.Solid, FillPattern.Stripes, FillPattern.Dots];
         Assert.Equal(patterns, Patterns(Find<Grid>("SharesBar")));
-        Assert.Equal(patterns, Patterns(Find<StackPanel>("Legend")));
+        Assert.Equal(patterns, Patterns(Find<WrapPanel>("Legend")));
 
         static IEnumerable<FillPattern> Patterns(Control parent) => parent.GetVisualDescendants().OfType<PatternFill>().Select(fill => fill.Pattern);
     });

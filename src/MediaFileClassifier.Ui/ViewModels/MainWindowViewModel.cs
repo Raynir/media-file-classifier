@@ -91,6 +91,15 @@ public sealed class MainWindowViewModel : ViewModelBase
         Menu = menu;
         StatusBar = statusBar;
         Shortcuts = shortcuts;
+        // A drawer left open when the setup wizard takes the window would leave its scrim behind (D1476).
+        regions.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ShellRegions.IsSetup) && regions.IsSetup)
+            {
+                layout.CloseDrawers();
+            }
+        };
+
         NavigationContextMenu =
         [
             commands[ShellCommands.CollapseNavigation],

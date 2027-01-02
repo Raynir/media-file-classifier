@@ -4,6 +4,7 @@
              xmlns:vd="using:MediaFileClassifier.Ui.Views.Details"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
+             xmlns:shv="using:MediaFileClassifier.Ui.Views"
              x:Class="MediaFileClassifier.Ui.Views.Review.SingleReviewView"
              x:DataType="vm:SingleReviewViewModel"
              Focusable="True"
@@ -71,7 +72,7 @@
     </Border>
 
     <!-- Action bar -->
-    <Border DockPanel.Dock="Bottom" x:Name="ActionBar" Classes="Panel" BorderThickness="0,1,0,0" Padding="{DynamicResource Padding.Header}">
+    <Border shv:ToastFloor.IsButtonBar="True" DockPanel.Dock="Bottom" x:Name="ActionBar" Classes="Panel" BorderThickness="0,1,0,0" Padding="{DynamicResource Padding.Header}">
       <DockPanel>
         <TextBlock DockPanel.Dock="Top"
                    x:Name="ActionError"

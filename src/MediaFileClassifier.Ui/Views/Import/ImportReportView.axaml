@@ -88,7 +88,7 @@
         </TabItem>
       </TabControl>
     </Panel>
-    <StackPanel x:Name="FooterPanel" Grid.Row="2" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasReport}">
+    <StackPanel shv:ToastFloor.IsButtonBar="True" x:Name="FooterPanel" Grid.Row="2" Spacing="{DynamicResource Space.S}" IsVisible="{Binding HasReport}">
       <ToggleButton x:Name="DetailsButton" Content="{l:Loc Report_Details}" IsChecked="{Binding IsFooterOpen}" />
       <ScrollViewer MaxHeight="160" IsVisible="{Binding IsFooterOpen}">
         <StackPanel Spacing="{DynamicResource Space.XS}">

@@ -281,7 +281,7 @@
     </Border>
 
     <!-- Accept all new, Keep all current, and Apply with the number of choices (E08-S06-T02). -->
-    <Border x:Name="ActionBar"
+    <Border shv:ToastFloor.IsButtonBar="True" x:Name="ActionBar"
             DockPanel.Dock="Bottom"
             BorderBrush="{DynamicResource Brush.Border.Divider}"
             BorderThickness="0,1,0,0"

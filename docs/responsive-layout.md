@@ -28,6 +28,6 @@ Every command is in the main menu (`ShellCommandsTests.EveryCommand_IsReachableF
 | Items: select, open, favourite, reveal, remove, find similar | The browser and the Item menu | Smoke script commands `item.favorite`, `edit.select-none` |
 | Details, metadata editing, preview and video player | Details drawer: the button at the right of the page's first row, or the `view.details-expanded` command | `03-minimum-details` |
 | Folders dialog, settings, processing queue, library info, maintenance | Menus (Library, Tools, View) | `05-minimum-folders-dialog` |
-| Status bar, toasts | Bottom of the window and above it | All shots |
+| Status bar, toasts | Bottom of the window and above it; toasts stay above a page's bottom button bar, marked `ToastFloor.IsButtonBar` (D1475) | All shots |
 
 Observation: at 480 high, the banner (while there's no model), the toolbar and the pill row leave about a third of the window for the grid, which scrolls. It's usable but cramped; a shorter toolbar at small heights is a candidate for E20.

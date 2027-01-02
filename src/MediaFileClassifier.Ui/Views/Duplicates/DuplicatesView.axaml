@@ -296,7 +296,7 @@
             </Grid>
 
             <!-- Suggestion and the resolution actions (E12-S04). -->
-            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+            <Grid shv:ToastFloor.IsButtonBar="True" Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">
               <TextBlock x:Name="SuggestionLabel" Classes="Secondary" VerticalAlignment="Center" TextWrapping="Wrap" DataContext="{Binding Comparison}" x:DataType="vm:DuplicateComparisonViewModel" Text="{Binding SuggestionText}" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
                 <Button x:Name="IgnoreButton"

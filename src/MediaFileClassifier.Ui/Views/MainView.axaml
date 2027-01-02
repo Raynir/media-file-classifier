@@ -83,7 +83,10 @@
     <Menu x:Name="MainMenu" DockPanel.Dock="Top" Classes="Commands" ItemsSource="{Binding Menu.Groups}" IsEnabled="{Binding !IsSwitching}" />
 
     <!-- The "no model" banner (E06-S12-T04), while search has no embedding model. -->
-    <vmo:ModelBannerView x:Name="ModelBanner" DockPanel.Dock="Top" DataContext="{Binding ModelBanner}" IsVisible="{Binding IsVisible}" />
+    <!-- Not over the setup wizard, whose Models step offers the same download (D1476). -->
+    <Panel DockPanel.Dock="Top" IsVisible="{Binding !Regions.IsSetup}">
+      <vmo:ModelBannerView x:Name="ModelBanner" DataContext="{Binding ModelBanner}" IsVisible="{Binding IsVisible}" />
+    </Panel>
 
     <Panel x:Name="StatusBarHost" DockPanel.Dock="Bottom" IsVisible="{Binding Layout.IsStatusBarVisible}">
       <Panel.ContextMenu>

@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.ViewModels;
+using MediaFileClassifier.Ui.ViewModels.Libraries;
+using MediaFileClassifier.Ui.ViewModels.Setup;
 
 namespace MediaFileClassifier.Ui.Shell;
 
@@ -28,7 +30,7 @@ public sealed partial class ShellRegions : ObservableObject
     /// Gets or sets the media browser in the centre (E14).
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDetails), nameof(IsDetailsVisible))]
+    [NotifyPropertyChangedFor(nameof(HasDetails), nameof(IsDetailsVisible), nameof(IsSetup), nameof(IsChromeVisible))]
     public partial ViewModelBase? Browser { get; set; }
 
     /// <summary>
@@ -65,14 +67,20 @@ public sealed partial class ShellRegions : ObservableObject
     public bool IsViewerClosed => Viewer is null;
 
     /// <summary>
+    /// Gets a value indicating whether the setup wizard is shown: it has the window without the side panels and the
+    /// model banner (D1476).
+    /// </summary>
+    public bool IsSetup => Browser is SetupWizardViewModel;
+
+    /// <summary>
     /// Gets a value indicating whether the side panels and the toolbar may show.
     /// </summary>
-    public bool IsChromeVisible => !IsFullWindow;
+    public bool IsChromeVisible => !IsFullWindow && !IsSetup;
 
     /// <summary>
     /// Gets a value indicating whether the browser area's content goes with the details panel; the dashboard doesn't.
     /// </summary>
-    public bool HasDetails => Browser is not IBrowserPage { HasDetails: false };
+    public bool HasDetails => Browser is not (IBrowserPage { HasDetails: false } or WelcomeViewModel or SetupWizardViewModel);
 
     /// <summary>
     /// Gets a value indicating whether the details panel may show. Its own state, such as its width, stays as it is.

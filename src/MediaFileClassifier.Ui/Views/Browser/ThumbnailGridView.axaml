@@ -447,12 +447,11 @@
           </StackPanel>
         </Border>
         <!-- The results header: quick filters and the Filters flyout (E10-S02), and the sort control at its end (E10-S04). -->
-        <DockPanel>
+        <DockPanel x:Name="PillRow" Margin="{DynamicResource Padding.PageRow}" HorizontalSpacing="{DynamicResource Space.S}">
           <!-- The grid / list toggle (E14-S02), after the sort control as in the design. -->
           <StackPanel DockPanel.Dock="Right"
                       Orientation="Horizontal"
                       Spacing="{DynamicResource Space.XS}"
-                      Margin="{DynamicResource Padding.Compact}"
                       VerticalAlignment="Top"
                       AutomationProperties.Name="{l:Loc Browser_ViewToggle}">
             <Button x:Name="GridViewButton"
@@ -482,7 +481,8 @@
                            Content="{l:Loc Dashboard_Back}"
                            Command="{Binding DashboardLink.GoBackCommand}"
                            IsVisible="{Binding DashboardLink.IsShown, FallbackValue=False}"
-                           Margin="{DynamicResource Padding.Compact}"
+                           Height="{DynamicResource Size.Chip}"
+                           VerticalContentAlignment="Center"
                            VerticalAlignment="Top" />
           <Border IsVisible="{Binding Filters.IsVisible, FallbackValue=False}">
             <searchViews:FilterBarView DataContext="{Binding Filters}" />
@@ -494,18 +494,23 @@
     <Border DockPanel.Dock="Top"
             x:Name="ReorderHintBar"
             IsVisible="{Binding ReorderHint, Converter={x:Static ObjectConverters.IsNotNull}}"
-            Padding="{DynamicResource Padding.Compact}">
+            Padding="{DynamicResource Padding.PageRow}">
       <TextBlock Classes="Secondary" Text="{Binding ReorderHint}" />
     </Border>
     <!-- Search notice (E09-S01-T05): result count, hints and the less relevant option. -->
     <Border DockPanel.Dock="Top"
             IsVisible="{Binding Notice.IsVisible}"
-            Padding="{DynamicResource Padding.Compact}">
+            Padding="{DynamicResource Padding.PageRow}">
       <StackPanel DataContext="{Binding Notice}"
                   x:DataType="search:SearchNoticeViewModel">
       <StackPanel Orientation="Horizontal"
                   Spacing="{DynamicResource Space.M}">
-        <TextBlock Classes="Secondary" Text="{Binding Message}" VerticalAlignment="Center" />
+        <!-- With nothing to show, the grid's own message is the only one (D1471). -->
+        <TextBlock x:Name="ResultCount"
+                   Classes="Secondary"
+                   Text="{Binding Message}"
+                   IsVisible="{Binding !$parent[UserControl].((vm:ThumbnailGridViewModel)DataContext).IsEmpty}"
+                   VerticalAlignment="Center" />
         <TextBlock Classes="Secondary"
                    Text="{Binding Hint}"
                    IsVisible="{Binding Hint, Converter={x:Static ObjectConverters.IsNotNull}}"
@@ -588,9 +593,21 @@
                  VerticalAlignment="Center"
                  TextWrapping="Wrap"
                  MaxWidth="480" />
+      <StackPanel IsVisible="{Binding ShowsEmptyLibrary}"
+                  Spacing="{DynamicResource Space.M}"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  MaxWidth="480">
+        <TextBlock Classes="Secondary" Text="{l:Loc Browser_Empty}" TextWrapping="Wrap" TextAlignment="Center" />
+        <Button x:Name="EmptyAddFolderButton"
+                HorizontalAlignment="Center"
+                IsVisible="{Binding CanAddFolder}"
+                Content="{l:Loc Browser_AddFolder}"
+                Command="{Binding AddFolderCommand}" />
+      </StackPanel>
       <TextBlock Classes="Secondary"
-                 IsVisible="{Binding ShowsEmptyLibrary}"
-                 Text="{l:Loc Browser_Empty}"
+                 IsVisible="{Binding ShowsNoFavorites}"
+                 Text="{l:Loc Browser_NoFavorites}"
                  HorizontalAlignment="Center"
                  VerticalAlignment="Center"
                  TextWrapping="Wrap"

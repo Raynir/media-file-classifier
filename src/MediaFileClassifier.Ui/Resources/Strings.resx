@@ -9858,6 +9858,12 @@ Destination: {2}</value>
   <data name="Browser_NoMatch" xml:space="preserve">
     <value>Nothing matches. Change the search or clear the filters.</value>
   </data>
+  <data name="Browser_NoFavorites" xml:space="preserve">
+    <value>No favorites yet. Press F or Ctrl+D on an item to add it.</value>
+  </data>
+  <data name="Browser_AddFolder" xml:space="preserve">
+    <value>Add folder…</value>
+  </data>
   <data name="Browser_EmptyScope" xml:space="preserve">
     <value>Nothing here yet.</value>
   </data>

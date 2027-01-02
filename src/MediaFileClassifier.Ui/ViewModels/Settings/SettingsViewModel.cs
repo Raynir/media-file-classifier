@@ -21,6 +21,16 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private readonly Localizer localizer;
     private SettingsCategoryViewModel? categoryBeforeSearch;
 
+    private static readonly (string HeadingKey, string[] Keys)[] GeneralGroups =
+    [
+        ("SettingsGroup_Startup", ["general.openLastLibrary", "general.startOnDashboard", "search.restoreFilters"]),
+        ("SettingsGroup_Closing", ["general.closeWindow", "general.quitWhenDone"]),
+        ("SettingsGroup_Notifications", ["general.informationalNotifications", "general.windowsNotifications"]),
+        ("SettingsGroup_VideoPlayer", ["Setting_VideoPlayer"]),
+        ("SettingsGroup_Monitoring", ["monitoring.ignorePatterns", "monitoring.notifyThreshold", "monitoring.pollIntervalMinutes"]),
+        ("SettingsGroup_Privacy", ["items.askBeforeRemoving", "diagnostics.offerCrashReport", "AppData_Heading"]),
+    ];
+
     /// <summary>
     /// Initializes a new instance of the <see cref="SettingsViewModel"/> class.
     /// </summary>
@@ -46,14 +56,14 @@ public sealed partial class SettingsViewModel : ViewModelBase
         var drawnBySections = sectionList.SelectMany(section => section.Settings).ToHashSet();
         Categories = [.. SettingCategories.All.Select(category => new SettingsCategoryViewModel(
             category,
-            [.. registry.InCategory(category)
+            Group(category, [.. registry.InCategory(category)
                 .Where(setting => !drawnBySections.Contains(setting))
                 .Select(setting => (setting.Order, Entry: (SettingsEntryViewModel)CreateItem(setting, services)))
                 .Concat(sectionList
                     .Where(section => section.Category == category)
                     .Select(section => (section.Order, Entry: (SettingsEntryViewModel)new CustomSettingsSectionViewModel(section, localizer))))
                 .OrderBy(pair => pair.Order)
-                .Select(pair => pair.Entry)],
+                .Select(pair => pair.Entry)]),
             localizer))];
         SelectedCategory = Categories[0];
 
@@ -161,6 +171,40 @@ public sealed partial class SettingsViewModel : ViewModelBase
         : localizer.Get("Settings_ResetAll_Confirm") + " " + localizer.Get("Settings_ResetAll_NoLibrary");
 
     private IEnumerable<SettingItemViewModel> Items => Categories.SelectMany(category => category.Entries).OfType<SettingItemViewModel>();
+
+    // General holds unrelated rows, so they are shown under small headings (G2, MFC-1260). The entry's group is set
+    // by its setting key, or by its label key for a hand-built section.
+    private static IReadOnlyList<SettingsEntryViewModel> Group(string category, IReadOnlyList<SettingsEntryViewModel> entries)
+    {
+        if (category != SettingCategories.General)
+        {
+            return entries;
+        }
+
+        var grouped = entries.OrderBy(GroupIndex).ToList();
+        var previous = -1;
+        foreach (var entry in grouped)
+        {
+            var index = GroupIndex(entry);
+            if (index != previous && index < GeneralGroups.Length)
+            {
+                entry.GroupLabelKey = GeneralGroups[index].HeadingKey;
+            }
+
+            previous = index;
+        }
+
+        return grouped;
+    }
+
+    private static int GroupIndex(SettingsEntryViewModel entry)
+    {
+        var key = entry is SettingItemViewModel item ? item.Definition.Key : entry.LabelKey;
+        var index = Array.FindIndex(GeneralGroups, group => group.Keys.Contains(key));
+
+        // A setting nobody placed goes last, under no heading of its own.
+        return index < 0 ? GeneralGroups.Length : index;
+    }
 
     private static SettingItemViewModel CreateItem(SettingDefinition setting, SettingItemServices services) => setting switch
     {

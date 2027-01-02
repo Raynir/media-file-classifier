@@ -112,6 +112,21 @@ public sealed class UpdateSegmentsAndSectionsTests : IDisposable
         Assert.True(section.ShowsBetaWarning);
     }
 
+    [Theory]
+    [InlineData(true, UpdateChannel.Stable, true)]
+    [InlineData(false, UpdateChannel.Stable, false)]
+    [InlineData(false, UpdateChannel.Beta, true)]
+    public void StatusSection_HasContentOnlyWhileItHasSomethingToSay(bool canUpdate, UpdateChannel channel, bool expected)
+    {
+        updater.CanUpdate = canUpdate;
+        updater.CurrentVersion = "1.7.0";
+        var section = new UpdatesStatusSectionViewModel(service, card, settings, TestLocalizer.EnUs(), action => action());
+
+        settings.SetValue(UpdateSettings.Channel, channel);
+
+        Assert.Equal(expected, section.HasContent);
+    }
+
     [Fact]
     public void StatusSection_OnABetaBuildFollowingStable_SaysTheBuildIsAhead()
     {

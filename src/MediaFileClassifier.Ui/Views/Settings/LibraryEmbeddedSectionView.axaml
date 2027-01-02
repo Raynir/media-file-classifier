@@ -4,11 +4,12 @@
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              x:Class="MediaFileClassifier.Ui.Views.Settings.LibraryEmbeddedSectionView"
              x:DataType="vm:LibraryEmbeddedSectionViewModel">
-  <!-- An existing library view (indexed folders, excluded items) in a box of fixed height; the view locator maps its
+  <!-- An existing library view (indexed folders, excluded items) in a box; a fixed height for a long list,
+       a least height for one that may grow (MFC-1260); the view locator maps its
        view model to the view, the same one the dialog shows. -->
-  <StackPanel>
+  <StackPanel Margin="{DynamicResource Padding.Compact}">
     <TextBlock Classes="Secondary" Text="{l:Loc LibrarySection_NoLibrary}" IsVisible="{Binding !HasLibrary}" TextWrapping="Wrap" />
-    <Border Classes="Panel" Height="{Binding ContentHeight}" IsVisible="{Binding HasLibrary}">
+    <Border Classes="Panel" Height="{Binding ContentHeight}" MinHeight="{Binding MinContentHeight}" IsVisible="{Binding HasLibrary}">
       <ContentControl Content="{Binding Content}" />
     </Border>
   </StackPanel>

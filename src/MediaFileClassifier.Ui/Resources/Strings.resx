@@ -701,6 +701,24 @@
   <data name="UnsavedChanges_Stay" xml:space="preserve">
     <value>Stay</value>
   </data>
+  <data name="SettingsGroup_Closing" xml:space="preserve">
+    <value>Closing</value>
+  </data>
+  <data name="SettingsGroup_Monitoring" xml:space="preserve">
+    <value>Folder monitoring</value>
+  </data>
+  <data name="SettingsGroup_Notifications" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="SettingsGroup_Privacy" xml:space="preserve">
+    <value>Privacy and data</value>
+  </data>
+  <data name="SettingsGroup_Startup" xml:space="preserve">
+    <value>Startup</value>
+  </data>
+  <data name="SettingsGroup_VideoPlayer" xml:space="preserve">
+    <value>Video player</value>
+  </data>
   <data name="SettingsCategory_General" xml:space="preserve">
     <value>General</value>
   </data>

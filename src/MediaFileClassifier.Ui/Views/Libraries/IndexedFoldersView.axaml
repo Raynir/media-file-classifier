@@ -5,7 +5,7 @@
              x:Class="MediaFileClassifier.Ui.Views.Libraries.IndexedFoldersView"
              x:DataType="vm:IndexedFoldersViewModel">
   <!-- Provisional folders dialog (D095): Figma has no screen for it yet. E02-S03-T00 designs the real one. -->
-  <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,*,Auto,Auto" RowSpacing="{DynamicResource Space.S}">
+  <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="{DynamicResource Space.S}">
     <StackPanel Grid.Row="0" Spacing="{DynamicResource Space.S}">
       <TextBlock Classes="Title" Text="{l:Loc Folders_Title}" IsVisible="{Binding !IsEmbedded}" />
       <TextBlock Classes="Secondary" Text="{l:Loc Folders_Hint}" TextWrapping="Wrap" />
@@ -33,7 +33,8 @@
                  IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
     </StackPanel>
 
-    <Panel Grid.Row="1">
+    <!-- At least three folders show, however long the rules below are (G5, MFC-1260). -->
+    <Panel Grid.Row="1" MinHeight="{DynamicResource Size.FolderList.MinHeight}">
       <TextBlock Classes="Secondary" Text="{l:Loc Folders_Empty}" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" />
       <ListBox ItemsSource="{Binding Folders}"
                SelectedItem="{Binding SelectedFolder}"

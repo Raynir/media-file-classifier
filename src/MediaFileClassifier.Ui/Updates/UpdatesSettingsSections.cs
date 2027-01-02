@@ -4,6 +4,7 @@ using MediaFileClassifier.Infrastructure.Abstractions.Updates;
 using MediaFileClassifier.Ui.About;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.ViewModels;
+using MediaFileClassifier.Ui.ViewModels.Settings;
 using MediaFileClassifier.UseCases.Updates;
 
 namespace MediaFileClassifier.Ui.Updates;
@@ -28,7 +29,7 @@ public sealed class UpdatesVersionSectionViewModel(UpdateService service, AppVer
 /// follow them ("Automatic checks are off.", the Beta warning, "You stay on 1.7.0-beta.2 until Stable passes it."),
 /// Check now and the last check's time. The switch and the channel themselves are ordinary settings (D850).
 /// </summary>
-public sealed partial class UpdatesStatusSectionViewModel : ViewModelBase
+public sealed partial class UpdatesStatusSectionViewModel : ViewModelBase, IOptionalSection
 {
     private readonly UpdateService service;
     private readonly UpdateViewModel card;
@@ -61,6 +62,11 @@ public sealed partial class UpdatesStatusSectionViewModel : ViewModelBase
     }
 
     /// <summary>Gets a value indicating whether this build can check for updates.</summary>
+    /// <summary>
+    /// Gets a value indicating whether there is anything to show: a build that can't update often has nothing.
+    /// </summary>
+    public bool HasContent => CanCheck || ShowsChecksOff || ShowsBetaWarning || ShowsAhead;
+
     public bool CanCheck => service.CanUpdate;
 
     /// <summary>Gets a value indicating whether "Automatic checks are off." shows.</summary>
@@ -85,6 +91,7 @@ public sealed partial class UpdatesStatusSectionViewModel : ViewModelBase
 
     private void Refresh()
     {
+        OnPropertyChanged(nameof(HasContent));
         OnPropertyChanged(nameof(ShowsChecksOff));
         OnPropertyChanged(nameof(ShowsBetaWarning));
         OnPropertyChanged(nameof(ShowsAhead));

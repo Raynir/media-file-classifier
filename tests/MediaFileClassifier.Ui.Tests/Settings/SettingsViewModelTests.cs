@@ -232,6 +232,43 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Null(Item<TextSettingItemViewModel>(KnownSettings.OpenAiCompatibleEndpoint).ApplyModeNote);
     }
 
+    [Fact]
+    public void General_ShowsItsSettingsUnderSmallHeadings()
+    {
+        var general = CreateViewModel().Categories.Single(category => category.Category == SettingCategories.General);
+
+        Assert.Equal(
+            ["Startup", "Closing", "Notifications", "Video player", "Folder monitoring", "Privacy and data"],
+            general.Entries.Where(entry => entry.ShowsGroupHeading).Select(entry => entry.GroupHeading));
+
+        // The heading says "Video player", so the section under it doesn't say it again.
+        var player = general.Entries.Single(entry => entry.LabelKey == "Setting_VideoPlayer");
+        Assert.False(player.ShowsLabel);
+    }
+
+    [Fact]
+    public void SearchResults_HaveNoGroupHeadings_AndEveryEntryKeepsItsLabel()
+    {
+        var viewModel = CreateViewModel();
+
+        viewModel.SearchText = "video player";
+
+        Assert.NotEmpty(viewModel.VisibleEntries);
+        Assert.All(viewModel.VisibleEntries, entry => Assert.False(entry.ShowsGroupHeading));
+        Assert.All(viewModel.VisibleEntries, entry => Assert.True(entry.ShowsLabel));
+    }
+
+    [Fact]
+    public void SearchSettings_AreInSearch()
+    {
+        var search = CreateViewModel().Categories.Single(category => category.Category == SettingCategories.Search);
+
+        var keys = search.Entries.OfType<SettingItemViewModel>().Select(item => item.Definition.Key).ToList();
+
+        Assert.Contains("search.showFiltersAsOperators", keys);
+        Assert.Contains("search.savedSearchCounts", keys);
+    }
+
     public void Dispose() => services.Dispose();
 
     private SettingsViewModel CreateViewModel() => services.GetRequiredService<SettingsViewModel>();

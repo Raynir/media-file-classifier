@@ -41,7 +41,7 @@ public sealed class CustomSettingsSectionViewModel : SettingsEntryViewModel
     public CustomSettingsSectionViewModel(CustomSettingsSection section, Localizer localizer)
         : base(section.Category, section.LabelKey, localizer)
     {
-        content = new Lazy<ViewModelBase>(section.CreateViewModel);
+        content = new Lazy<ViewModelBase>(() => Create(section));
         settings = section.Settings;
     }
 
@@ -50,7 +50,29 @@ public sealed class CustomSettingsSectionViewModel : SettingsEntryViewModel
     /// </summary>
     public ViewModelBase Content => content.Value;
 
+    /// <summary>
+    /// Gets a value indicating whether the section and its heading are shown.
+    /// </summary>
+    public bool IsShown => Content is not IOptionalSection section || section.HasContent;
+
     /// <inheritdoc />
     public override bool Matches(string search) =>
         base.Matches(search) || settings.Any(setting => Localizer.Get(setting.LabelKey).Contains(search, StringComparison.CurrentCultureIgnoreCase));
+
+    private ViewModelBase Create(CustomSettingsSection section)
+    {
+        var viewModel = section.CreateViewModel();
+        if (viewModel is IOptionalSection optional)
+        {
+            optional.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(IOptionalSection.HasContent) or null or "")
+                {
+                    OnPropertyChanged(nameof(IsShown));
+                }
+            };
+        }
+
+        return viewModel;
+    }
 }

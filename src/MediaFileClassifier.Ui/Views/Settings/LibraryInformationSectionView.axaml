@@ -5,7 +5,7 @@
              x:Class="MediaFileClassifier.Ui.Views.Settings.LibraryInformationSectionView"
              x:DataType="vm:LibraryInformationSectionViewModel">
   <!-- The library's location with Reveal and Copy path, then the shared statistics view. -->
-  <StackPanel Spacing="{DynamicResource Space.M}">
+  <StackPanel Margin="{DynamicResource Padding.Compact}" Spacing="{DynamicResource Space.M}">
     <StackPanel Spacing="{DynamicResource Space.XS}" IsVisible="{Binding HasLibrary}">
       <TextBlock Classes="Caption" Text="{l:Loc LibrarySection_Location}" />
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">

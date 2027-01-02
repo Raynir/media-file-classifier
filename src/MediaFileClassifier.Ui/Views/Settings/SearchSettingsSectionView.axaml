@@ -6,18 +6,16 @@
              x:DataType="vm:SearchSettingsSectionViewModel">
   <!-- Recent searches (E09-S08-T03, designs/E09-S08-search-history.md section 2): the switch, what it does, and
        Clear history…. The questions are asked in place; focus goes to Cancel, so Enter never deletes by accident. -->
-  <StackPanel Spacing="{DynamicResource Space.S}">
+  <StackPanel Margin="{DynamicResource Padding.Compact}" Spacing="{DynamicResource Space.S}">
     <CheckBox x:Name="RememberRecentBox"
               IsChecked="{Binding RememberRecent}"
               Content="{l:Loc Settings_Search_History}" />
     <TextBlock Classes="Secondary"
-               Margin="{DynamicResource Padding.Compact}"
                Text="{l:Loc Settings_Search_HistoryHelp}"
                TextWrapping="Wrap" />
     <TextBlock x:Name="OffText"
                Classes="Secondary"
                IsVisible="{Binding IsOff}"
-               Margin="{DynamicResource Padding.Compact}"
                Text="{l:Loc Settings_Search_HistoryOff}" />
 
     <StackPanel x:Name="DisablePrompt" IsVisible="{Binding IsAskingDisable}" Spacing="{DynamicResource Space.S}">
@@ -36,7 +34,6 @@
             Command="{Binding AskClearCommand}" />
     <TextBlock Classes="Secondary"
                IsVisible="{Binding !HasLibrary}"
-               Margin="{DynamicResource Padding.Compact}"
                Text="{l:Loc Settings_Search_NoLibrary}"
                TextWrapping="Wrap" />
     <StackPanel x:Name="ClearPrompt" IsVisible="{Binding IsAskingClear}" Spacing="{DynamicResource Space.S}">

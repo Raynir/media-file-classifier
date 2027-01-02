@@ -28,6 +28,11 @@ public partial class MainView : UserControl
     private const double ToastWidth = 360;
 
     /// <summary>
+    /// Gets the page's bottom button bars on screen, which the toasts stay above. <see cref="ToastFloor"/> fills it.
+    /// </summary>
+    internal HashSet<Control> ButtonBars { get; } = [];
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="MainView"/> class.
     /// </summary>
     public MainView()
@@ -35,6 +40,7 @@ public partial class MainView : UserControl
         InitializeComponent();
         MainMenu.AddHandler(MenuItem.ClickEvent, OnMainMenuClick, handledEventsToo: true);
         SizeChanged += (_, _) => PlaceNotificationPanel();
+        LayoutUpdated += (_, _) => RaiseToasts();
         StatusBarHost.SizeChanged += (_, _) => PlaceNotificationPanel();
         StatusBarHost.PropertyChanged += (_, e) => PlaceAgainWhenShown(e);
         NotificationPanel.PropertyChanged += (_, e) => PlaceAgainWhenShown(e);
@@ -198,10 +204,34 @@ public partial class MainView : UserControl
         NotificationPanel.Margin = new Thickness(0, 0, edge, statusBar + (statusBar > 0 ? PanelGap / 2 : PanelGap));
 
         var open = NotificationPanel.IsVisible;
-        ToastArea.Margin = new Thickness(0, 0, open ? panelWidth + edge : 0, 0);
+        ToastArea.Margin = new Thickness(0, 0, open ? panelWidth + edge : 0, ToastArea.Margin.Bottom);
 
         // The toasts' own right margin stays between them and the panel.
         ToastHost.Width = open ? Math.Clamp(width - panelWidth - edge - (2 * PanelGap) - ToastHost.Margin.Right, 0, ToastWidth) : ToastWidth;
+    }
+
+    // The toasts stand above a page's bottom buttons (D1475): the highest bar under them sets how high.
+    private void RaiseToasts()
+    {
+        var margin = ToastArea.Margin;
+        var right = Bounds.Width - margin.Right - ToastHost.Margin.Right;
+        var left = right - ToastHost.Width;
+        var lift = 0d;
+        foreach (var bar in ButtonBars)
+        {
+            if (bar.IsEffectivelyVisible && bar.Bounds.Height > 0 && bar.TranslatePoint(default, this) is { } top
+                && top.X < right && top.X + bar.Bounds.Width > left)
+            {
+                lift = Math.Max(lift, Bounds.Height - top.Y + PanelGap - ToastHost.Margin.Bottom);
+            }
+        }
+
+        // Never above the middle of the window, and left alone unless it moved: a new margin lays out again.
+        lift = Math.Round(Math.Min(lift, Bounds.Height / 2));
+        if (Math.Abs(lift - margin.Bottom) >= 1)
+        {
+            ToastArea.Margin = new Thickness(0, 0, margin.Right, lift);
+        }
     }
 
     private void OnScrimPressed(object? sender, PointerPressedEventArgs e)

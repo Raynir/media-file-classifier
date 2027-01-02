@@ -185,6 +185,9 @@
   <Thickness x:Key="Padding.DashboardTile">16,12</Thickness>
   <Thickness x:Key="Padding.DashboardRow">12,8</Thickness>
   <Thickness x:Key="Padding.Header">16</Thickness>
+  <!-- The navigation panel's header row (MFC-1265): with its 1 px line it is Size.Toolbar high. -->
+  <x:Double x:Key="Size.NavigationHeader">71</x:Double>
+  <Thickness x:Key="Padding.NavigationHeader">16,0</Thickness>
   <Thickness x:Key="Padding.Control">12,6</Thickness>
   <Thickness x:Key="Padding.Compact">4</Thickness>
   <!-- The Tags page: its running and selection bars, the flush tab host and the gap under the tab strip. -->
@@ -216,6 +219,8 @@
   <x:Double x:Key="Size.FacetCount">48</x:Double>
   <x:Double x:Key="Size.FacetCount.Segment">28</x:Double>
   <Thickness x:Key="Padding.StatusSegment">8,0</Thickness>
+  <!-- A navigation row's count ends where the icon in a section's button ends (MFC-1265): (Size.Control - Size.Icon.Small) / 2. -->
+  <Thickness x:Key="Padding.NavigationRow">0,0,11,0</Thickness>
   <!-- The toolbar row (E13-S03), after Figma (25:378): 30 from the sides, controls centred in Size.Toolbar. -->
   <Thickness x:Key="Padding.Toolbar">30,0</Thickness>
   <!-- Lists in dialogs and overlays: space under a group, and around a row. -->
@@ -305,6 +310,8 @@
   <x:Double x:Key="Size.Dashboard.Plot">120</x:Double>
   <x:Double x:Key="Size.Icon">24</x:Double>
   <x:Double x:Key="Size.Icon.Small">12</x:Double>
+  <!-- Toolbar icons and the panel buttons beside 12 px text (MFC-1265). -->
+  <x:Double x:Key="Size.Icon.Medium">16</x:Double>
   <x:Double x:Key="Size.Icon.Large">48</x:Double>
   <x:Double x:Key="Size.Tile.Width">120</x:Double>
   <x:Double x:Key="Size.Tile.Height">97</x:Double>

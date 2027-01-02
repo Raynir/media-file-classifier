@@ -306,11 +306,11 @@ public sealed class SavedSearchNavigationTests
             // The row's tooltip is the text object, which the view's template shows wrapped.
             var beachRow = window.GetVisualDescendants().OfType<TreeViewItem>().First(item => AutomationProperties.GetName(item) == "Saved search beach, 0 items")
                 .GetVisualDescendants().OfType<DockPanel>().First(row => ToolTip.GetTip(row) is not null);
-            Assert.Equal("beach · 0", Assert.IsType<NavigationToolTip>(ToolTip.GetTip(beachRow)).Text);
+            Assert.Equal("beach", Assert.IsType<NavigationToolTip>(ToolTip.GetTip(beachRow)).Text);
             ToolTip.SetIsOpen(beachRow, true);
             Dispatcher.UIThread.RunJobs();
             var shown = window.GetVisualDescendants().OfType<TextBlock>().Concat(beachRow.GetLogicalDescendants().OfType<TextBlock>()).ToList();
-            Assert.Contains(shown, text => text is { Text: "beach · 0", TextWrapping: TextWrapping.Wrap });
+            Assert.Contains(shown, text => text is { Text: "beach", TextWrapping: TextWrapping.Wrap });
             ToolTip.SetIsOpen(beachRow, false);
             Assert.Contains("All media", names);
 
@@ -330,7 +330,7 @@ public sealed class SavedSearchNavigationTests
 
     [Theory]
     [InlineData("", false)]
-    [InlineData("beach · 0", true)]
+    [InlineData("beach", true)]
     public Task ToolTipTemplate_ShowsTheTextBlock_OnlyWhenThereIsText(string text, bool textShown) => TestApp.RunAsync(() =>
     {
         using var picture = new WriteableBitmap(new PixelSize(40, 30), new Vector(96, 96), PixelFormat.Bgra8888);

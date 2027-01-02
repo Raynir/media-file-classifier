@@ -4,6 +4,7 @@
              xmlns:c="using:MediaFileClassifier.Ui.Controls"
              xmlns:d="using:MediaFileClassifier.Ui.Dashboard"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Dashboard"
+             xmlns:shv="using:MediaFileClassifier.Ui.Views"
              x:Class="MediaFileClassifier.Ui.Views.Dashboard.DashboardView"
              x:DataType="vm:DashboardViewModel">
   <!--
@@ -130,18 +131,25 @@
               Command="{Binding AddFolderCommand}" />
     </c:EmptyStateView>
 
+    <!-- The empty page has no title row: the buttons lie over its top corners. -->
+    <shv:PageHeaderRow VerticalAlignment="Top" IsVisible="{Binding IsEmpty}">
+      <Panel />
+    </shv:PageHeaderRow>
+
     <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding !IsEmpty}">
       <StackPanel Margin="{DynamicResource Padding.Dashboard}"
                   MaxWidth="{DynamicResource Size.Dashboard.MaxWidth}"
                   Spacing="{DynamicResource Space.XL}">
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          <TextBlock x:Name="PageHeading"
-                     Classes="Title"
-                     Text="{l:Loc Dashboard_Title}"
-                     Focusable="True"
-                     AutomationProperties.HeadingLevel="1" />
-          <TextBlock x:Name="LibraryNameText" Classes="Secondary" Text="{Binding LibraryName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
+        <shv:PageHeaderRow>
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+            <TextBlock x:Name="PageHeading"
+                       Classes="Title"
+                       Text="{l:Loc Dashboard_Title}"
+                       Focusable="True"
+                       AutomationProperties.HeadingLevel="1" />
+            <TextBlock x:Name="LibraryNameText" Classes="Secondary" Text="{Binding LibraryName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </shv:PageHeaderRow>
 
         <StackPanel x:Name="Sections" Spacing="{DynamicResource Space.XL}" IsVisible="{Binding IsContentShown}">
           <StackPanel Spacing="{DynamicResource Space.S}">

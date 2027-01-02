@@ -33,6 +33,30 @@
       <Setter Property="ZIndex" Value="2" />
       <Setter Property="KeyboardNavigation.TabNavigation" Value="Cycle" />
     </Style>
+    <!-- The navigation header: side by side, the line under it level with the toolbar's; stacked in the rail. -->
+    <Style Selector="DockPanel#NavigationHeader">
+      <Setter Property="Height" Value="{DynamicResource Size.NavigationHeader}" />
+      <Setter Property="Margin" Value="{DynamicResource Padding.NavigationHeader}" />
+    </Style>
+    <Style Selector="DockPanel#NavigationHeader.Rail">
+      <Setter Property="Height" Value="NaN" />
+      <Setter Property="Margin" Value="{DynamicResource Padding.Header}" />
+    </Style>
+    <Style Selector="DockPanel#NavigationHeader > Button#NavigationMenuButton">
+      <Setter Property="DockPanel.Dock" Value="Left" />
+    </Style>
+    <Style Selector="DockPanel#NavigationHeader.Rail > Button#NavigationMenuButton">
+      <Setter Property="DockPanel.Dock" Value="Top" />
+    </Style>
+    <Style Selector="DockPanel#NavigationHeader > Button#NavigationMenuButton > PathIcon">
+      <Setter Property="Width" Value="{DynamicResource Size.Icon.Medium}" />
+      <Setter Property="Height" Value="{DynamicResource Size.Icon.Medium}" />
+    </Style>
+    <Style Selector="DockPanel#NavigationHeader.Rail > Button#NavigationMenuButton > PathIcon">
+      <Setter Property="Width" Value="{DynamicResource Size.Icon}" />
+      <Setter Property="Height" Value="{DynamicResource Size.Icon}" />
+    </Style>
+
     <Style Selector="Panel#DetailsHost" x:DataType="vm:MainWindowViewModel">
       <Setter Property="Width" Value="{Binding Layout.Details.Width}" />
       <Setter Property="Grid.Column" Value="2" />
@@ -59,7 +83,10 @@
     <Menu x:Name="MainMenu" DockPanel.Dock="Top" Classes="Commands" ItemsSource="{Binding Menu.Groups}" IsEnabled="{Binding !IsSwitching}" />
 
     <!-- The "no model" banner (E06-S12-T04), while search has no embedding model. -->
-    <vmo:ModelBannerView x:Name="ModelBanner" DockPanel.Dock="Top" DataContext="{Binding ModelBanner}" IsVisible="{Binding IsVisible}" />
+    <!-- Not over the setup wizard, whose Models step offers the same download (D1476). -->
+    <Panel DockPanel.Dock="Top" IsVisible="{Binding !Regions.IsSetup}">
+      <vmo:ModelBannerView x:Name="ModelBanner" DataContext="{Binding ModelBanner}" IsVisible="{Binding IsVisible}" />
+    </Panel>
 
     <Panel x:Name="StatusBarHost" DockPanel.Dock="Bottom" IsVisible="{Binding Layout.IsStatusBarVisible}">
       <Panel.ContextMenu>
@@ -92,24 +119,24 @@
             <ContextMenu Classes="Commands" ItemsSource="{Binding NavigationContextMenu}" />
           </Border.ContextMenu>
           <DockPanel>
-            <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.Header}">
-              <Button DockPanel.Dock="Left"
-                      Classes="Icon"
-                      Command="{Binding Commands[view.collapse-navigation]}"
-                      ToolTip.Tip="{Binding Commands[view.collapse-navigation].ToolTip}"
-                      AutomationProperties.Name="{Binding Commands[view.collapse-navigation].PlainLabel}">
-                <PathIcon Data="{StaticResource Icon.Menu}" />
-              </Button>
-              <TextBlock Classes="Subtitle"
-                         Text="{l:Loc Navigation_Title}"
-                         IsVisible="{Binding Layout.Navigation.IsExpanded}"
-                         Margin="{DynamicResource Padding.Compact}"
-                         VerticalAlignment="Center"
-                         TextWrapping="Wrap" />
-            </DockPanel>
-            <!-- The library switcher (E02-S08), outside the tree: arrow keys there change the scope at once. -->
+            <!--
+              The menu button and the library switcher (E02-S08) in one row as high as the toolbar, so their lines meet;
+              in the rail they're stacked (MFC-1265). The switcher is outside the tree: arrow keys there change the scope.
+            -->
             <Border DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Brush.Border.Divider}">
-              <vl:LibrarySwitcherView DataContext="{Binding Switcher}" />
+              <DockPanel x:Name="NavigationHeader"
+                         Classes.Rail="{Binding Layout.Navigation.IsRail}"
+                         HorizontalSpacing="{DynamicResource Space.S}"
+                         VerticalSpacing="{DynamicResource Space.S}">
+                <Button x:Name="NavigationMenuButton"
+                        Classes="Icon"
+                        Command="{Binding Commands[view.collapse-navigation]}"
+                        ToolTip.Tip="{Binding Commands[view.collapse-navigation].ToolTip}"
+                        AutomationProperties.Name="{Binding Commands[view.collapse-navigation].PlainLabel}">
+                  <PathIcon Data="{StaticResource Icon.Menu}" />
+                </Button>
+                <vl:LibrarySwitcherView DataContext="{Binding Switcher}" VerticalAlignment="Center" />
+              </DockPanel>
             </Border>
             <!-- The navigation view shows its own icon rail while the panel is collapsed (D108). -->
             <Panel IsEnabled="{Binding !IsSwitching}">
@@ -147,63 +174,31 @@
 
       <!-- Media browser -->
       <Border x:Name="BrowserArea" Grid.Row="1" Grid.Column="1" Classes="Content">
-        <DockPanel>
-          <!-- Holds only the buttons that reopen a collapsed panel, so it takes no space while neither is needed (MFC-1027). -->
-          <DockPanel DockPanel.Dock="Top" Height="{DynamicResource Size.ContentHeader}" Margin="{DynamicResource Padding.Header}">
-            <DockPanel.IsVisible>
-              <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                <Binding Path="Layout.Navigation.NeedsOpenButton" />
-                <MultiBinding Converter="{x:Static BoolConverters.And}">
-                  <Binding Path="Layout.Details.NeedsOpenButton" />
-                  <Binding Path="Regions.HasDetails" />
-                </MultiBinding>
-              </MultiBinding>
-            </DockPanel.IsVisible>
-            <Button DockPanel.Dock="Left"
-                    Classes="Icon"
-                    IsVisible="{Binding Layout.Navigation.NeedsOpenButton}"
-                    Command="{Binding Commands[view.toggle-navigation]}"
-                    ToolTip.Tip="{Binding Commands[view.toggle-navigation].ToolTip}"
-                    AutomationProperties.Name="{Binding Commands[view.toggle-navigation].PlainLabel}">
-              <PathIcon Data="{StaticResource Icon.PanelLeftOpen}" />
-            </Button>
-            <Button DockPanel.Dock="Right"
-                    Classes="Icon"
-                    Command="{Binding Commands[view.toggle-details]}"
-                    ToolTip.Tip="{Binding Commands[view.toggle-details].ToolTip}"
-                    AutomationProperties.Name="{Binding Commands[view.toggle-details].PlainLabel}">
-              <Button.IsVisible>
-                <MultiBinding Converter="{x:Static BoolConverters.And}">
-                  <Binding Path="Layout.Details.NeedsOpenButton" />
-                  <Binding Path="Regions.HasDetails" />
-                </MultiBinding>
-              </Button.IsVisible>
-              <PathIcon Data="{StaticResource Icon.PanelRightOpen}" />
-            </Button>
+        <Panel>
+          <ContentControl Content="{Binding Regions.Browser}" />
+          <!-- A page has the buttons that reopen a collapsed panel in its first row (D1470); without a page, they're here. -->
+          <v:PageHeaderRow VerticalAlignment="Top" IsVisible="{Binding Regions.Browser, Converter={x:Static ObjectConverters.IsNull}}">
             <Panel />
-          </DockPanel>
-          <Panel>
-            <ContentControl Content="{Binding Regions.Browser}" />
-            <StackPanel IsVisible="{Binding Regions.Browser, Converter={x:Static ObjectConverters.IsNull}}"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        MaxWidth="480"
-                        Margin="{DynamicResource Padding.Panel}"
-                        Spacing="{DynamicResource Space.S}">
-              <PathIcon Classes="Large"
-                        Data="{StaticResource Icon.Library}"
-                        Foreground="{DynamicResource Brush.Text.Tertiary}" />
-              <TextBlock Classes="Title"
-                         Text="{l:Loc MainWindow_EmptyTitle}"
-                         TextAlignment="Center"
-                         TextWrapping="Wrap" />
-              <TextBlock Classes="Secondary"
-                         Text="{l:Loc MainWindow_EmptyHint}"
-                         TextAlignment="Center"
-                         TextWrapping="Wrap" />
-            </StackPanel>
-          </Panel>
-        </DockPanel>
+          </v:PageHeaderRow>
+          <StackPanel IsVisible="{Binding Regions.Browser, Converter={x:Static ObjectConverters.IsNull}}"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      MaxWidth="480"
+                      Margin="{DynamicResource Padding.Panel}"
+                      Spacing="{DynamicResource Space.S}">
+            <PathIcon Classes="Large"
+                      Data="{StaticResource Icon.Library}"
+                      Foreground="{DynamicResource Brush.Text.Tertiary}" />
+            <TextBlock Classes="Title"
+                       Text="{l:Loc MainWindow_EmptyTitle}"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap" />
+            <TextBlock Classes="Secondary"
+                       Text="{l:Loc MainWindow_EmptyHint}"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap" />
+          </StackPanel>
+        </Panel>
       </Border>
 
       <!-- Preview and details -->
@@ -228,7 +223,7 @@
                         Command="{Binding Commands[view.collapse-details]}"
                         ToolTip.Tip="{Binding Commands[view.collapse-details].ToolTip}"
                         AutomationProperties.Name="{Binding Commands[view.collapse-details].PlainLabel}">
-                  <PathIcon Data="{StaticResource Icon.PanelRightClose}" />
+                  <PathIcon Classes="Medium" Data="{StaticResource Icon.PanelRightClose}" />
                 </Button>
                 <TextBlock Classes="Title"
                            Text="{l:Loc Details_Title}"

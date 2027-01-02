@@ -84,17 +84,14 @@ public sealed class LibraryNavigation : INavigationContributor
         pendingReview = new NavigationEntry(PendingReviewKey, localizer.Get("Navigation_PendingReview"), "Icon.Review", scope: null)
         {
             Open = pages is null ? null : pages.ShowReview,
-            HidesZeroCount = true,
         };
         newSuggestions = new NavigationEntry(NewSuggestionsKey, localizer.Get("Navigation_NewSuggestions"), "Icon.Provenance.NewSuggestion", scope: null)
         {
             Open = pages is null ? null : pages.ShowNewSuggestions,
-            HidesZeroCount = true,
         };
         duplicates = new NavigationEntry(DuplicatesKey, localizer.Get("Navigation_Duplicates"), "Icon.Duplicates", scope: null)
         {
             Open = pages is null ? null : pages.ShowDuplicates,
-            HidesZeroCount = true,
         };
         Section.Entries.Add(new NavigationEntry(DashboardKey, localizer.Get("Navigation_Dashboard"), "Icon.Dashboard", scope: null)
         {

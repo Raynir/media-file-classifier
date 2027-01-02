@@ -102,7 +102,7 @@
     <!-- Settings of the selected category -->
     <Border Classes="Content" Container.Name="SettingsContent" Container.Sizing="Width">
       <DockPanel Margin="{DynamicResource Padding.Panel}">
-        <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Padding.Compact}">
+        <DockPanel DockPanel.Dock="Top" Margin="{DynamicResource Margin.SettingsHeader}">
           <Button x:Name="ResetCategoryButton"
                   DockPanel.Dock="Right"
                   VerticalAlignment="Center"
@@ -148,12 +148,13 @@
                    TextWrapping="Wrap" />
 
         <ScrollViewer>
-          <ItemsControl ItemsSource="{Binding VisibleEntries}">
+          <!-- The right margin keeps the controls clear of the scroll bar; the header has the same one. -->
+          <ItemsControl ItemsSource="{Binding VisibleEntries}" Margin="{DynamicResource Margin.SettingsScrollGutter}">
             <ItemsControl.DataTemplates>
               <!-- A generated setting: label, tags, help and error on the left; the control on the right. -->
               <DataTemplate DataType="vm:SettingItemViewModel">
                 <StackPanel>
-                  <TextBlock Classes="Label Caption"
+                  <TextBlock Classes="Label"
                              Text="{Binding GroupHeading}"
                              IsVisible="{Binding ShowsGroupHeading}"
                              Margin="{DynamicResource Margin.SettingGroup}"
@@ -255,7 +256,7 @@
               <!-- A hand-built section, shown with the view the view locator maps to its view model. -->
               <DataTemplate DataType="vm:CustomSettingsSectionViewModel">
                 <StackPanel IsVisible="{Binding IsShown}">
-                  <TextBlock Classes="Label Caption"
+                  <TextBlock Classes="Label"
                              Text="{Binding GroupHeading}"
                              IsVisible="{Binding ShowsGroupHeading}"
                              Margin="{DynamicResource Margin.SettingGroup}"

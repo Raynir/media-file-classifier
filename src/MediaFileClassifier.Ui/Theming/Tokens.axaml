@@ -189,6 +189,8 @@
   <Thickness x:Key="Padding.SettingRow">0,16</Thickness>
   <Thickness x:Key="Margin.SettingControl">16,16,4,16</Thickness>
   <Thickness x:Key="Margin.SettingGroup">4,20,4,4</Thickness>
+  <Thickness x:Key="Margin.SettingsScrollGutter">0,0,16,0</Thickness>
+  <Thickness x:Key="Margin.SettingsHeader">4,4,20,4</Thickness>
   <!-- The navigation panel's header row (MFC-1265): with its 1 px line it is Size.Toolbar high. -->
   <x:Double x:Key="Size.NavigationHeader">71</x:Double>
   <Thickness x:Key="Padding.NavigationHeader">16,0</Thickness>

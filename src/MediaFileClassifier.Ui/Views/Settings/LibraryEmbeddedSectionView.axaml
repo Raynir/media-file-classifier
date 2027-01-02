@@ -9,7 +9,7 @@
        view model to the view, the same one the dialog shows. -->
   <StackPanel Margin="{DynamicResource Padding.Compact}">
     <TextBlock Classes="Secondary" Text="{l:Loc LibrarySection_NoLibrary}" IsVisible="{Binding !HasLibrary}" TextWrapping="Wrap" />
-    <Border Classes="Panel" Height="{Binding ContentHeight}" MinHeight="{Binding MinContentHeight}" IsVisible="{Binding HasLibrary}">
+    <Border Height="{Binding ContentHeight}" MinHeight="{Binding MinContentHeight}" IsVisible="{Binding HasLibrary}">
       <ContentControl Content="{Binding Content}" />
     </Border>
   </StackPanel>

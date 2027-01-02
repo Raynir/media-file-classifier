@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  English UI strings (D029). Every user-facing string lives here (E13-S08).
+  Key names: <Area>_<Name>, e.g. MainWindow_EmptyTitle. Views bind them with {l:Loc Key};
+  code reads them through Localizer. A second language goes in Strings.<culture>.resx (E13-S10).
+-->
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="add-files_Title" xml:space="preserve">
+    <value>Add folders and files</value>
+  </data>
+  <data name="add-files_Summary" xml:space="preserve">
+    <value>Tell the app where your photos and videos are, so you can search and organize them. Your files stay where they are, unchanged: the app keeps its own notes and thumbnails in your library.</value>
+  </data>
+  <data name="add-files_Body" xml:space="preserve">
+    <value>## Add a folder {#add-folder}
+Add a folder when you want everything in it, now and later. New files you put there are imported too.
+1. Choose {command:library.add-folder} in the **Library** menu, or the button of the same name above your media.
+2. Pick the folder. Its subfolders are included.
+3. Keep working while the import runs. The status bar shows how far it is, and items appear as they're ready.
+{picture:main|The Add folder… and Import files… buttons are above your media. Your folders are at the bottom of the navigation panel.}
+When the import ends, the app analyzes the new items so that you can search for what is in them. To start the analysis yourself instead, turn off **Analyze new items automatically** in {settings:library|Settings › Library}.
+If you pick a folder that contains folders you added earlier, the app asks whether to merge them. Your titles, tags and collections are kept. A folder inside one that is already added needs no adding: its files are in the library.
+## Import single files {#import-files}
+Import files when you want only some of a folder, such as five photos out of a thousand.
+1. Choose {command:library.import-files} in the **Library** menu.
+2. Select one or more files and choose **Open**.
+The folder then shows in the navigation panel, but only the files you picked are in the library. In {command:library.folders} it's marked **Selected files only**. Choose **Index whole folder** there if you want the rest as well.
+## Drag and drop {#drag-and-drop}
+Drag files or folders from File Explorer onto the window and drop them anywhere except the search bar. Files are imported, and folders are added. A message then tells you how many files were new, already there or not supported.
+{picture:drop|The window shows where to drop.}
+Dropping a picture on the search bar doesn't import it. It looks for similar pictures instead: see {topic:find-similar|Find similar pictures}.
+## Choose what a folder brings in {#folder-rules}
+Open {command:library.folders} and select a folder to see its rules:
+- **Include hidden files and folders** is off at first.
+- **Include cloud files that aren't on this device** is off at first, because reading such files downloads them.
+- **Excluded subfolders** leaves out folders you don't want, such as drafts.
+{picture:folders|The rules of the selected folder.}
+Choose **Apply** to save. The app then checks the folder again. Items you leave out keep the details you wrote, and they come back if you include them later.
+## Supported formats {#formats}
+- **Pictures:** JPEG, PNG, GIF, WebP, HEIC, HEIF, AVIF, TIFF, BMP, and the camera RAW formats CR2, CR3, NEF, ARW, DNG and RAF.
+- **Videos:** MP4, MOV, MKV, WebM and AVI.
+HEIC and AVIF pictures may need an extension from the Microsoft Store. If one is missing, {settings:general|Settings › General} has a link to it under **App data**.
+## Remove a folder {#remove-folder}
+In {command:library.folders}, select the folder and choose **Remove**. Its items leave the library together with their tags and descriptions, so the app asks first. Your files on disk are never touched.</value>
+  </data>
+</root>

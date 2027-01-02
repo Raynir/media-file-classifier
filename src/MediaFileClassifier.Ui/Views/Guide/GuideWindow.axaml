@@ -1,0 +1,16 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Guide"
+        xmlns:v="using:MediaFileClassifier.Ui.Views.Guide"
+        xmlns:l="using:MediaFileClassifier.Ui.Localization"
+        x:Class="MediaFileClassifier.Ui.Views.Guide.GuideWindow"
+        x:DataType="vm:GuideViewModel"
+        Title="{l:Loc Guide_WindowTitle}"
+        Width="960"
+        Height="640"
+        MinWidth="480"
+        MinHeight="420"
+        CanResize="True"
+        Background="{DynamicResource Brush.Surface.Content}">
+  <v:GuideView x:Name="View" />
+</Window>

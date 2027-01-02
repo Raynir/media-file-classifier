@@ -29,6 +29,25 @@ public sealed class SetupWizardFlowTests : IAsyncDisposable
 
     private ISettingsStore Store => app.Services.GetRequiredService<ISettingsStore>();
 
+    // The view binds to the wizard's step as soon as the wizard is shown (MFC-1262).
+    [Fact]
+    public Task Open_HasPickedTheStep_BeforeTheWizardShows() => TestApp.RunAsync(() =>
+    {
+        var shown = new List<bool>();
+        Regions.PropertyChanged += (_, _) =>
+        {
+            if (Regions.Browser is SetupWizardViewModel wizard)
+            {
+                shown.Add(wizard.Current is not null);
+            }
+        };
+
+        app.Services.GetRequiredService<SetupWizardHost>().Open(SetupWizardMode.FirstRun);
+
+        Assert.NotEmpty(shown);
+        Assert.All(shown, Assert.True);
+    });
+
     [Fact]
     public Task FirstLaunch_ShowsTheWizard_AndSkipSetupLeavesTheWelcomeScreenForGood() => TestApp.RunAsync(async () =>
     {

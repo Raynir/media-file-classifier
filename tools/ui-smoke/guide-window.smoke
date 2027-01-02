@@ -1,0 +1,59 @@
+# The in-app guide's window (MFC-1262): the sample topic, search, nothing found, a narrow window and
+# pseudo-localized text, in light and dark. The guide's own window counts as the dialog (docs/testing.md).
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/guide-window.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+library sample
+
+command help.guide
+wait-for dialog
+dialog-size 960x640
+wait 1s
+dialog-shot 01-topic-light
+
+# The search box has the focus when the guide opens.
+dialog-type folder
+wait 500ms
+dialog-shot 02-search-light
+dialog-key Down
+dialog-key Enter
+wait 500ms
+dialog-shot 03-result-light
+dialog-key Ctrl+F
+dialog-type hologram
+wait 500ms
+dialog-shot 04-nothing-light
+dialog-key Escape
+
+dialog-size 500x640
+wait 500ms
+dialog-shot 05-narrow-light
+dialog-key Ctrl+F
+wait 500ms
+dialog-shot 05-narrow-topics-light
+dialog-key Escape
+
+dialog-size 960x640
+command tools.pseudo-localization
+wait 500ms
+dialog-shot 06-pseudo-light
+
+command view.theme-dark
+wait 500ms
+dialog-shot 07-pseudo-dark
+command tools.pseudo-localization
+wait 500ms
+dialog-shot 08-topic-dark
+dialog-size 500x640
+wait 500ms
+dialog-shot 09-narrow-dark
+dialog-size 960x640
+dialog-key Ctrl+F
+dialog-type folder
+wait 500ms
+dialog-shot 10-search-dark
+dialog-key Ctrl+F
+dialog-type hologram
+wait 500ms
+dialog-shot 11-nothing-dark

@@ -37,8 +37,17 @@ public static class PseudoLocalizer
             return text;
         }
 
-        var builder = new StringBuilder(text.Length * 2);
-        builder.Append('[');
+        return "[" + Accent(text) + Pad(text.Length) + "]";
+    }
+
+    /// <summary>
+    /// Adds the accents only, for a piece of a longer text. Placeholders stay as they are.
+    /// </summary>
+    /// <param name="text">The piece.</param>
+    /// <returns>The accented piece.</returns>
+    public static string Accent(string text)
+    {
+        var builder = new StringBuilder(text.Length);
         var placeholderDepth = 0;
         foreach (var c in text)
         {
@@ -51,13 +60,23 @@ public static class PseudoLocalizer
             builder.Append(placeholderDepth == 0 && Accents.TryGetValue(c, out var accented) ? accented : c);
         }
 
-        var padding = Math.Max(2, (int)Math.Ceiling(text.Length * Expansion));
+        return builder.ToString();
+    }
+
+    /// <summary>
+    /// The filler that makes a text about 40% longer.
+    /// </summary>
+    /// <param name="length">Length of the original text.</param>
+    /// <returns>The filler.</returns>
+    public static string Pad(int length)
+    {
+        var builder = new StringBuilder();
+        var padding = Math.Max(2, (int)Math.Ceiling(length * Expansion));
         for (var i = 0; i < padding; i++)
         {
             builder.Append(Padding[i % Padding.Length]);
         }
 
-        builder.Append(']');
         return builder.ToString();
     }
 }

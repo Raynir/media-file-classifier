@@ -45,6 +45,8 @@
   <StreamGeometry x:Key="Icon.Calendar">M180-80q-24 0-42-18t-18-42v-620q0-24 18-42t42-18h65v-60h65v60h340v-60h65v60h65q24 0 42 18t18 42v620q0 24-18 42t-42 18H180Zm0-60h600v-430H180v430Zm0-490h600v-130H180v130Zm0 0v-130 130Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.ChevronDown">M480-345 240-585l43-43 197 198 197-197 43 43-240 239Z</StreamGeometry>
   <!-- expand_less -->
+  <StreamGeometry x:Key="Icon.ChevronLeft">M560-240 320-480l240-240 56 56-184 184 184 184-56 56Z</StreamGeometry>
+  <StreamGeometry x:Key="Icon.ChevronRight">M504-480 320-664l56-56 240 240-240 240-56-56 184-184Z</StreamGeometry>
   <StreamGeometry x:Key="Icon.ChevronUp">m283-345-43-43 240-240 240 240-43 43-197-197-197 197Z</StreamGeometry>
   <!-- play_arrow -->
   <StreamGeometry x:Key="Icon.Play">M320-203v-560l440 280-440 280Zm60-280Zm0 171 269-171-269-171v342Z</StreamGeometry>

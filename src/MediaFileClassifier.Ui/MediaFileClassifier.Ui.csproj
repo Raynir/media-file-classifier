@@ -6,6 +6,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The guide's pictures (D1516). -->
+    <AvaloniaResource Include="Assets/Guide/**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="MediaFileClassifier.Ui.Tests" />
   </ItemGroup>
 

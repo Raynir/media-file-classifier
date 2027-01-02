@@ -11086,4 +11086,85 @@ Destination: {2}</value>
   <data name="Setting_RecentCommands" xml:space="preserve">
     <value>Recently used commands</value>
   </data>
+  <data name="Command_Guide" xml:space="preserve">
+    <value>Guide</value>
+  </data>
+  <data name="Guide_WindowTitle" xml:space="preserve">
+    <value>Guide</value>
+  </data>
+  <data name="Guide_Search" xml:space="preserve">
+    <value>Search the guide</value>
+  </data>
+  <data name="Guide_ClearSearch" xml:space="preserve">
+    <value>Clear the search</value>
+  </data>
+  <data name="Guide_Topics" xml:space="preserve">
+    <value>Topics</value>
+  </data>
+  <data name="Guide_TopicList" xml:space="preserve">
+    <value>Guide topics</value>
+  </data>
+  <data name="Guide_Back" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Guide_Forward" xml:space="preserve">
+    <value>Forward</value>
+  </data>
+  <data name="Guide_InThisTopic" xml:space="preserve">
+    <value>In this topic</value>
+  </data>
+  <data name="Guide_Related" xml:space="preserve">
+    <value>Related topics</value>
+  </data>
+  <data name="Guide_Previous" xml:space="preserve">
+    <value>Previous topic</value>
+  </data>
+  <data name="Guide_Next" xml:space="preserve">
+    <value>Next topic</value>
+  </data>
+  <data name="Guide_NotTranslated" xml:space="preserve">
+    <value>This topic isn't translated yet, so it's in English.</value>
+  </data>
+  <data name="Guide_NothingFound" xml:space="preserve">
+    <value>Nothing found for “{0}”</value>
+  </data>
+  <data name="Guide_NothingFoundHint" xml:space="preserve">
+    <value>Try another word, or clear the search to see all topics.</value>
+  </data>
+  <data name="Guide_ResultsOne" xml:space="preserve">
+    <value>{0} topic</value>
+  </data>
+  <data name="Guide_Results" xml:space="preserve">
+    <value>{0} topics</value>
+  </data>
+  <data name="Guide_Shortcut" xml:space="preserve">
+    <value>shortcut {0}</value>
+  </data>
+  <data name="Guide_DialogOpen" xml:space="preserve">
+    <value>Close the dialog in the app first.</value>
+  </data>
+  <data name="Guide_ClosePicture" xml:space="preserve">
+    <value>Close the picture</value>
+  </data>
+  <data name="Guide_Group_GettingStarted" xml:space="preserve">
+    <value>Getting started</value>
+  </data>
+  <data name="Guide_Group_Files" xml:space="preserve">
+    <value>Files and libraries</value>
+  </data>
+  <data name="Guide_Group_Find" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="Guide_Group_Media" xml:space="preserve">
+    <value>Look at your media</value>
+  </data>
+  <data name="Guide_Group_Ai" xml:space="preserve">
+    <value>AI analysis</value>
+  </data>
+  <data name="Guide_Group_Organize" xml:space="preserve">
+    <value>Organize</value>
+  </data>
+  <data name="Guide_Group_App" xml:space="preserve">
+    <value>The app</value>
+  </data>
 </root>

@@ -45,8 +45,11 @@ public static class CommandGroups
 /// </summary>
 public static class HelpOrder
 {
+    /// <summary>The guide, first in the menu (D1506).</summary>
+    public const int Guide = 100;
+
     /// <summary>Keyboard shortcuts.</summary>
-    public const int KeyboardShortcuts = 100;
+    public const int KeyboardShortcuts = 105;
 
     /// <summary>Update available (auto-update).</summary>
     public const int UpdateAvailable = 200;

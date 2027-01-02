@@ -339,7 +339,7 @@ A script has one step per line; `#` starts a comment line. Paths are relative to
 | `dialog-type <text>` | Types text into the open dialog's focused text box, e.g. a typed confirmation (MFC-122). |
 | `dialog-size <w>x<h>` | Sizes the open dialog or settings window, e.g. to show a long page whole (MFC-133). |
 | `dialog-scroll <control>` | Scrolls the open dialog until the control with that `x:Name` is in view, for a page longer than the window, e.g. `dialog-scroll FindDuplicatesButton` (MFC-830). |
-| `dialog-shot <name>` | Saves `<name>.png` of the open dialog. |
+| `dialog-shot <name>` | Saves `<name>.png` of the open dialog. While no dialog is open, the guide window (`command help.guide`) is the dialog for this and the other `dialog-` steps. |
 | `dialog-select <folder>` | Selects the folder with that name in the open folders dialog's list, as a click does (MFC-124). In the settings window it selects a sidebar category by its ID, e.g. `dialog-select Library` (MFC-133). |
 | `drag-over on|off` | Shows or hides the drop overlay as dragging over the window does (MFC-125). |
 | `force-busy create\|open on\|off` | Shows or clears the busy state of the open create-library dialog (`create`) or of opening a library (`open`, on the welcome screen), which are over in milliseconds on a fast machine (MFC-1161, MFC-1162). |

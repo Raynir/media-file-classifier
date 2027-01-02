@@ -4,6 +4,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 ## Unreleased
 
+### Added
+
+- An in-app guide (MFC-1262): **Help › Guide** opens it in a window of its own, with a topic list, search over titles and texts, Back and Forward, buttons that run commands with your shortcut beside them, and links to topics and Settings. It works offline. Its first topic is "Add folders and files"; the others follow.
+
 ### Changed
 
 - The letter keys of Duplicates (Z, I) and of the import report (M, S) are in the keyboard shortcut list, in two new groups, and follow the key's physical position like the other shortcuts. Views that use plain keys of their own keep them from General shortcuts (MFC-1269).

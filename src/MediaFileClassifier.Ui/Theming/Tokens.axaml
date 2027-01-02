@@ -245,6 +245,15 @@
   <Thickness x:Key="Padding.Field">0,0,0,8</Thickness>
   <!-- A coloured note inside a dialog (the trash warning), and the indent of an option's hint under its check box (E12-S04). -->
   <Thickness x:Key="Padding.Callout">12,8</Thickness>
+  <!-- The guide window (E13-S13). -->
+  <Thickness x:Key="Margin.GuidePane">12</Thickness>
+  <Thickness x:Key="Margin.GuideSearch">0,0,0,8</Thickness>
+  <Thickness x:Key="Margin.GuideSearchIcon">8,0,0,0</Thickness>
+  <Thickness x:Key="Margin.GuideResultCount">4,0,0,8</Thickness>
+  <Thickness x:Key="Margin.GuideResult">0,4</Thickness>
+  <Thickness x:Key="Margin.GuideNothing">8,32</Thickness>
+  <Thickness x:Key="Margin.GuideNav">24,8,24,0</Thickness>
+  <Thickness x:Key="Margin.GuideTopic">24,8,24,32</Thickness>
   <Thickness x:Key="Margin.Indent">28,0,0,0</Thickness>
   <Thickness x:Key="Margin.IndentList">16,0,0,0</Thickness>
   <!--
@@ -274,6 +283,8 @@
   <FontFamily x:Key="Font.Family">fonts:Inter#Inter, $Default</FontFamily>
   <!-- Monospace text such as the crash report (E19-S08). -->
   <FontFamily x:Key="Font.Family.Mono">Cascadia Mono, Consolas, Courier New, $Default</FontFamily>
+  <!-- A guide topic's title (D1517: the text under it is Subtitle-sized). -->
+  <x:Double x:Key="FontSize.GuideTitle">24</x:Double>
   <x:Double x:Key="FontSize.Title">18</x:Double>
   <x:Double x:Key="FontSize.Subtitle">14</x:Double>
   <x:Double x:Key="FontSize.Body">12</x:Double>

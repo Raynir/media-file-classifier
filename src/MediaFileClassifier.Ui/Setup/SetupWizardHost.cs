@@ -111,8 +111,9 @@ public sealed class SetupWizardHost
         steps = CreateSteps();
         Current = new SetupWizardViewModel(mode, steps, store, localizer, () => session?.Current is not null);
         Current.Finished += OnFinished;
-        regions.Browser = Current;
+        // The step is picked before the view shows, which binds to it (MFC-1262).
         _ = Current.StartAsync(resumeAt);
+        regions.Browser = Current;
 
         // Detection starts at once and never blocks a step: the hardware is usually known before its step shows, and
         // the local server step joins the list when a server answers (D845, D847).

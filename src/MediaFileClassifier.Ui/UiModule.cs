@@ -138,6 +138,7 @@ public static class UiModule
             .Register<LibraryInfoViewModel, LibraryInfoView>()
             .Register<ProcessingPanelViewModel, ProcessingPanelView>()
             .Register<ActivityLogViewModel, ActivityLogView>()
+            .Register<ViewModels.Guide.GuideViewModel, Views.Guide.GuideView>()
             .Register<DuplicatesViewModel, DuplicatesView>()
             .Register<TagsViewModel, TagsView>()
             .Register<ViewModels.Dashboard.DashboardViewModel, Views.Dashboard.DashboardView>()
@@ -554,6 +555,7 @@ public static class UiModule
         services.AddSingleton<About.AboutState>();
         services.AddSingleton(About.AppVersion.Current);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, About.AboutCommands>());
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, Guide.GuideCommands>());
         services.AddSingleton<About.AboutViewModel>();
 
         // Crash reports and Copy diagnostics (E19-S08).
@@ -713,6 +715,15 @@ public static class UiModule
         services.AddSingleton<IActivityNavigator, ActivityNavigator>();
         services.AddSingleton<ActivityLogViewModel>();
         services.AddSingleton<ActivityLogPresenter>();
+
+        // The in-app guide (E13-S13): a window of its own, made when it is first opened.
+        services.TryAddSingleton<Guide.IGuideTextSource, Guide.ResourceGuideTextSource>();
+        services.TryAddSingleton<Guide.IGuidePictures, Guide.GuidePictures>();
+        services.TryAddSingleton<Guide.IGuideHost, Guide.GuideHost>();
+        services.AddSingleton<Guide.GuideTexts>();
+        services.AddSingleton<ViewModels.Guide.GuideViewModel>();
+        services.AddSingleton<Guide.GuidePresenter>();
+        services.TryAddSingleton(provider => new Lazy<Guide.GuidePresenter>(provider.GetRequiredService<Guide.GuidePresenter>));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ActivityCommands>());
 
         services.TryAddEnumerable(ServiceDescriptor.Singleton<ICommandContributor, ProcessingCommands>());

@@ -74,6 +74,12 @@ public sealed partial class ProcessingJobViewModel : ObservableObject
     public partial string Description { get; private set; } = string.Empty;
 
     /// <summary>
+    /// Gets the description's tooltip: the folder's full path, or the description itself.
+    /// </summary>
+    [ObservableProperty]
+    public partial string DescriptionToolTip { get; private set; } = string.Empty;
+
+    /// <summary>
     /// Gets the state, counts and estimated time left, in one line.
     /// </summary>
     [ObservableProperty]
@@ -257,7 +263,7 @@ public sealed partial class ProcessingJobViewModel : ObservableObject
 
         if (Pending >= ProcessingPanelViewModel.LargeJobThreshold)
         {
-            CancelQuestion = localizer.Format("Processing_CancelConfirm", Format.Number(Pending));
+            CancelQuestion = localizer.Plural("Processing_CancelConfirm", Pending);
             return;
         }
 
@@ -317,7 +323,9 @@ public sealed partial class ProcessingJobViewModel : ObservableObject
 
     private void Refresh()
     {
-        Description = job.Description;
+        var name = JobName.Of(job.Description, localizer);
+        Description = name.Name;
+        DescriptionToolTip = name.Path ?? name.Name;
         var failed = job.Failed;
         FailedText = failed > 0 ? localizer.Format("Processing_FailedCount", Format.Number(failed)) : null;
         HasFailures = failed > 0;

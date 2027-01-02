@@ -22,8 +22,8 @@
       </StackPanel>
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="ConfirmButton" Classes="Danger" Content="{l:Loc CustomFields_Delete}" Command="{Binding ConfirmCommand}" />
       <Button x:Name="CancelButton" Content="{l:Loc CustomFields_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
-      <Button x:Name="ConfirmButton" Content="{l:Loc CustomFields_Delete}" Command="{Binding ConfirmCommand}" />
     </StackPanel>
   </StackPanel>
 </UserControl>

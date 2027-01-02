@@ -19,7 +19,7 @@
                  TextWrapping="Wrap" />
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-      <Button x:Name="ConfirmButton" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" IsDefault="True" />
+      <Button x:Name="ConfirmButton" Classes="accent" Content="{Binding ConfirmLabel}" Command="{Binding ConfirmCommand}" IsDefault="True" />
       <Button x:Name="CancelButton" Content="{l:Loc CollectionName_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
     </StackPanel>
   </StackPanel>

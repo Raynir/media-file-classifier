@@ -68,7 +68,7 @@
             <StackPanel Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsConfirmingDelete}">
               <TextBlock Text="{Binding DeleteQuestion}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-                <Button Classes="accent" Content="{l:Loc Models_DeleteConfirm}" Command="{Binding ConfirmDeleteCommand}" />
+                <Button Classes="Danger" Content="{l:Loc Models_DeleteConfirm}" Command="{Binding ConfirmDeleteCommand}" />
                 <Button Content="{l:Loc Models_Cancel}" Command="{Binding CancelDeleteCommand}" />
               </StackPanel>
             </StackPanel>

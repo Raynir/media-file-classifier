@@ -9,7 +9,7 @@
   <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.L}">
     <TextBlock x:Name="QuestionText" Text="{Binding Question}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-      <Button x:Name="DeleteButton" Content="{l:Loc SavedSearch_DeleteConfirm}" Command="{Binding DeleteCommand}" />
+      <Button x:Name="DeleteButton" Classes="Danger" Content="{l:Loc SavedSearch_DeleteConfirm}" Command="{Binding DeleteCommand}" />
       <Button x:Name="CancelButton" Content="{l:Loc SavedSearch_Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
     </StackPanel>
   </StackPanel>

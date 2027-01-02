@@ -374,7 +374,7 @@ public sealed class CollectionMembership(
             undo = null;
             var name = (await sender.Send(new GetCollectionsQuery())).FirstOrDefault(collection => collection.Id == id)?.Name ?? string.Empty;
             notifications.Notify(new Notification(
-                localizer.Format("CollectionsToast_Created", name, Format.Number(created.AddedItemIds.Count)),
+                localizer.Plural("CollectionsToast_Created", created.AddedItemIds.Count, name, Format.Number(created.AddedItemIds.Count)),
                 NotificationSeverity.Success,
                 Key: ToastKey));
         }

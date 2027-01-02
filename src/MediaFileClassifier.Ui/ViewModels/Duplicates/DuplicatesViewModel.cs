@@ -339,7 +339,7 @@ public sealed partial class DuplicatesViewModel : ViewModelBase, IBrowserPage
         IsEmpty = list.TotalGroups == 0;
         Header = list.TotalGroups == 0
             ? localizer.Get("Duplicates_Title")
-            : localizer.Format("Duplicates_Header", list.TotalGroups, Format.FileSize(list.TotalWastedBytes));
+            : localizer.Plural("Duplicates_Header", list.TotalGroups, list.TotalGroups, Format.FileSize(list.TotalWastedBytes));
         IsLoading = false;
     }
 
@@ -419,7 +419,7 @@ public sealed partial class DuplicatesViewModel : ViewModelBase, IBrowserPage
         var trashed = result.Members.Count(member => member.Action == DuplicateMemberAction.Trashed);
         Status = result.Status switch
         {
-            ResolveDuplicateGroupStatus.Resolved when dialog.Options.MoveToTrash => localizer.Format("Duplicates_Resolve_DoneTrash", Format.Number(trashed)),
+            ResolveDuplicateGroupStatus.Resolved when dialog.Options.MoveToTrash => localizer.Plural("Duplicates_Resolve_DoneTrash", trashed),
             ResolveDuplicateGroupStatus.Resolved => localizer.Format("Duplicates_Resolve_Done", Format.Number(result.Members.Count - 1)),
             ResolveDuplicateGroupStatus.KeeperUnavailable => localizer.Get("Duplicates_Resolve_NoKeeper"),
             _ => localizer.Get("Duplicates_Ignore_Failed"),
@@ -472,16 +472,16 @@ public sealed partial class DuplicatesViewModel : ViewModelBase, IBrowserPage
         }
 
         var options = dialog.Options;
-        var groups = Format.Number(result.ResolvedGroups);
+        var groups = localizer.Plural("Count_Groups", result.ResolvedGroups);
         Status = options switch
         {
-            { MoveToTrash: true } => localizer.Format("Duplicates_Bulk_DoneTrash", groups, Format.Number(result.Members.Count(member => member.Action == DuplicateMemberAction.Trashed))),
-            { RemoveFromLibrary: true } => localizer.Format("Duplicates_Bulk_Done", groups, Format.Number(result.Members.Count(member => member.Action == DuplicateMemberAction.Removed))),
-            _ => localizer.Format("Duplicates_Bulk_DoneKept", groups),
+            { MoveToTrash: true } => localizer.Format("Duplicates_Bulk_DoneTrash", groups, localizer.Plural("Count_Files", result.Members.Count(member => member.Action == DuplicateMemberAction.Trashed))),
+            { RemoveFromLibrary: true } => localizer.Format("Duplicates_Bulk_Done", groups, localizer.Plural("Count_Files", result.Members.Count(member => member.Action == DuplicateMemberAction.Removed))),
+            _ => localizer.Plural("Duplicates_Bulk_DoneKept", result.ResolvedGroups, Format.Number(result.ResolvedGroups)),
         };
         if (result.SkippedGroups > 0)
         {
-            Status += " " + localizer.Format("Duplicates_Bulk_DoneSkipped", Format.Number(result.SkippedGroups));
+            Status += " " + localizer.Plural("Duplicates_Bulk_DoneSkipped", result.SkippedGroups);
         }
 
         await RefreshAsync().ConfigureAwait(true);

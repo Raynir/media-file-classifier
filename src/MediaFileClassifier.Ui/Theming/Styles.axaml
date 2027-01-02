@@ -257,6 +257,22 @@
     <Setter Property="Margin" Value="0,0,4,4" />
   </Style>
 
+  <!-- The red fill of an answer that deletes or overwrites (D1001, D1474). -->
+  <Style Selector="Button.Danger">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Button.Danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="Opacity" Value="0.9" />
+  </Style>
+  <Style Selector="Button.Danger:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="Opacity" Value="0.8" />
+  </Style>
+
   <!-- Icon-only buttons, e.g. panel toggles -->
   <Style Selector="Button.Icon">
     <Setter Property="Width" Value="{DynamicResource Size.Control}" />

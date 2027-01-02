@@ -6,18 +6,6 @@
              x:DataType="vm:UndoImportViewModel"
              Width="520"
              AutomationProperties.Name="{l:Loc Undo_Title}">
-  <UserControl.Styles>
-    <!-- The danger button of the duplicate resolve dialogs (D593): the destructive answer is filled with the error red, dark enough for white text in both themes. -->
-    <Style Selector="Button.danger">
-      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
-      <Setter Property="Foreground" Value="White" />
-    </Style>
-    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
-      <Setter Property="Foreground" Value="White" />
-      <Setter Property="Opacity" Value="0.9" />
-    </Style>
-  </UserControl.Styles>
   <!-- Undo a metadata import (E07-S09 section 8). When changes would be lost, Cancel is the default button, so Enter
        never undoes by accident. -->
   <StackPanel Margin="{DynamicResource Padding.Panel}" Spacing="{DynamicResource Space.M}">
@@ -47,15 +35,15 @@
                AutomationProperties.LiveSetting="Polite" />
 
     <DockPanel IsVisible="{Binding !IsRestoring}">
-      <Button x:Name="CancelButton" DockPanel.Dock="Left" Content="{l:Loc Undo_Cancel}" Command="{Binding CancelCommand}"
-              IsVisible="{Binding CanCancel}" IsCancel="True" IsDefault="{Binding IsLossy}" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-        <Button x:Name="UndoButton" Content="{l:Loc Undo_Button}" Command="{Binding UndoCommand}" IsVisible="{Binding IsClean}"
+        <Button x:Name="UndoButton" Classes="accent" Content="{l:Loc Undo_Button}" Command="{Binding UndoCommand}" IsVisible="{Binding IsClean}"
                 IsDefault="{Binding IsClean}" />
-        <Button x:Name="LoseButton" Classes="danger" Content="{Binding LoseText}" Command="{Binding UndoCommand}"
+        <Button x:Name="LoseButton" Classes="Danger" Content="{Binding LoseText}" Command="{Binding UndoCommand}"
                 IsVisible="{Binding IsLossy}" />
         <Button x:Name="OpenBackupsButton" Content="{l:Loc Undo_OpenBackups}" Command="{Binding OpenBackupsCommand}"
                 IsVisible="{Binding ShowsOpenBackups}" />
+        <Button x:Name="CancelButton" Content="{l:Loc Undo_Cancel}" Command="{Binding CancelCommand}"
+                IsVisible="{Binding CanCancel}" IsCancel="True" IsDefault="{Binding IsLossy}" />
         <Button x:Name="CloseButton" Content="{l:Loc Undo_Close}" Command="{Binding CancelCommand}" IsVisible="{Binding IsFailed}"
                 IsDefault="{Binding IsFailed}" IsCancel="True" />
       </StackPanel>

@@ -43,8 +43,8 @@
       </StackPanel>
       <TextBlock x:Name="BlockedText" Classes="Secondary" TextWrapping="Wrap" Text="{Binding BlockedText}" IsVisible="{Binding IsBlocked}" />
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-        <Button x:Name="CancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsOptions}" />
         <Button x:Name="BackUpButton" Classes="accent" Content="{l:Loc Backup_Start}" Command="{Binding BackUpCommand}" IsDefault="{Binding IsOptions}" />
+        <Button x:Name="CancelButton" Content="{l:Loc Backup_Cancel}" Command="{Binding CloseCommand}" IsCancel="{Binding IsOptions}" />
       </StackPanel>
     </StackPanel>
 
@@ -111,8 +111,8 @@
       <TextBlock Classes="Secondary" TextWrapping="Wrap" Text="{Binding BlockedText}" IsVisible="{Binding IsBlocked}" />
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-          <Button x:Name="FailedCloseButton" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsFailed}" />
           <Button x:Name="TryAgainButton" Classes="accent" Content="{l:Loc Backup_TryAgain}" Command="{Binding TryAgainCommand}" IsDefault="{Binding IsFailed}" />
+          <Button x:Name="FailedCloseButton" Content="{l:Loc Backup_Close}" Command="{Binding CloseCommand}" IsCancel="{Binding IsFailed}" />
         </StackPanel>
         <Button x:Name="FailedChangeFolderButton" HorizontalAlignment="Left" Content="{l:Loc Backup_ChangeFolder}" Command="{Binding ChangeFolderCommand}" />
       </DockPanel>

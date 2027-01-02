@@ -109,6 +109,16 @@ public sealed class Localizer
         => string.Format(CultureInfo.CurrentCulture, Get(key), args);
 
     /// <summary>
+    /// Formats a text about a count (D993): the key with the suffix <c>One</c> for a count of one, otherwise the key.
+    /// </summary>
+    /// <param name="key">Resource key of the text for several.</param>
+    /// <param name="count">The count the text is about.</param>
+    /// <param name="args">Values for the placeholders; the formatted count when there are none.</param>
+    /// <returns>The formatted string.</returns>
+    public string Plural(string key, long count, params object?[] args)
+        => Format(count == 1 ? key + "One" : key, args.Length > 0 ? args : [Localization.Format.Number(count)]);
+
+    /// <summary>
     /// Gets the string with the given key now and again after every <see cref="Changed"/>.
     /// </summary>
     /// <param name="key">Resource key.</param>

@@ -12,7 +12,7 @@
     <TextBlock Classes="Secondary" Text="{Binding OfflineText}" TextWrapping="Wrap"
                IsVisible="{Binding OfflineText, Converter={x:Static ObjectConverters.IsNotNull}}" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
-      <Button x:Name="AcceptButton" Content="{Binding AcceptText}" Command="{Binding AcceptCommand}" />
+      <Button x:Name="AcceptButton" Classes="accent" Content="{Binding AcceptText}" Command="{Binding AcceptCommand}" />
       <Button x:Name="CancelButton" Content="{l:Loc RemoveItems_Cancel}" Command="{Binding CancelCommand}" IsDefault="True" IsCancel="True" />
     </StackPanel>
   </StackPanel>

@@ -39,6 +39,21 @@ public partial class LibraryMessageWindow : Window
     }
 
     /// <summary>
+    /// Makes the primary answer the safe one of a question about leaving: it goes last (D1473), keeps the accent
+    /// fill and the focus, and Escape gives it too.
+    /// </summary>
+    /// <returns>This window.</returns>
+    public LibraryMessageWindow WithSafeAnswerLast()
+    {
+        var buttons = (Panel)PrimaryButton.Parent!;
+        buttons.Children.Remove(PrimaryButton);
+        buttons.Children.Add(PrimaryButton);
+        SecondaryButton.IsCancel = false;
+        PrimaryButton.IsCancel = true;
+        return this;
+    }
+
+    /// <summary>
     /// Gets a value indicating whether the user chose to read fewer frames of the long videos.
     /// </summary>
     public bool IsReduceChecked => ReduceCheck.IsChecked == true;

@@ -66,6 +66,7 @@ using MediaFileClassifier.UseCases.Libraries.AddLibraryFolders;
 using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.CreateLibrary;
 using MediaFileClassifier.UseCases.Libraries.GetLibraryBackupFiles;
+using MediaFileClassifier.UseCases.Libraries.GetLibraryStatistics;
 using MediaFileClassifier.UseCases.Libraries.ScheduledBackups;
 using MediaFileClassifier.UseCases.Monitoring.ChangeMonitoringMode;
 using MediaFileClassifier.UseCases.Settings;
@@ -796,11 +797,14 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
             File.Copy(Path.Combine(samples, "jpeg-icc-offset.jpg"), Path.Combine(folder, $"copy-{i:D5}.jpg"));
         }
 
-        var grid = services.GetRequiredService<ThumbnailGridViewModel>();
-        var before = grid.Count;
-        await services.GetRequiredService<ISender>().Send(new AddLibraryFoldersCommand([new FolderHandle(folder, "many")]));
-        await PollAsync(() => Task.FromResult(grid.Count > before), timeout, "the first imported items");
-        return await IsIdleAsync() ? throw new SmokeStepException("the import ended already; use more files") : $"{grid.Count - before} of {count} items so far";
+        // The library's count, not the grid's: a search or scope left active would hide the new items.
+        var sender = services.GetRequiredService<ISender>();
+        async Task<int> CountAsync() => (await sender.Send(new GetLibraryStatisticsQuery()))?.Total ?? 0;
+        var before = await CountAsync();
+        var total = before;
+        await sender.Send(new AddLibraryFoldersCommand([new FolderHandle(folder, "many")]));
+        await PollAsync(async () => (total = await CountAsync()) > before, timeout, "the first imported items");
+        return await IsIdleAsync() ? throw new SmokeStepException("the import ended already; use more files") : $"{total - before} of {count} items so far";
     }
 
     // The file picker is a native dialog, so this copies sample files to a folder of their own and imports them as

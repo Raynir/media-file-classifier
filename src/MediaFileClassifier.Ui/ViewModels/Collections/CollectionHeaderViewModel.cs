@@ -394,8 +394,8 @@ public sealed partial class CollectionHeaderViewModel : ViewModelBase
         var items = shownCount == 1
             ? localizer["CollectionHeader_OneItem"]
             : split
-                ? localizer.Format("CollectionHeader_ItemsWithSubs", Format.Number(shownCount), Format.Number(ownCount), Format.Number(subCount))
-                : localizer.Format("CollectionHeader_Items", Format.Number(shownCount));
+                ? localizer.Plural("CollectionHeader_ItemsWithSubs", shownCount, Format.Number(shownCount), Format.Number(ownCount), Format.Number(subCount))
+                : localizer.Plural("CollectionHeader_Items", shownCount);
         Subtitle = missing > 0 ? items + " " + localizer.Format("CollectionHeader_Missing", Format.Number(missing)) : items;
     }
 

@@ -306,7 +306,9 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
                 return;
             }
 
-            ResultMessage = localizer.Format(result.ChangedItemIds.Count == 0 ? "Bulk_Result_None" : "Bulk_Result_Saved", result.ChangedItemIds.Count);
+            ResultMessage = result.ChangedItemIds.Count == 0
+            ? localizer.Get("Bulk_Result_None")
+            : localizer.Plural("Bulk_Result_Saved", result.ChangedItemIds.Count, result.ChangedItemIds.Count);
         }
         catch (OperationCanceledException)
         {
@@ -355,7 +357,7 @@ public sealed partial class BulkEditorViewModel : ViewModelBase, IDisposable
         try
         {
             var result = await sender.Send(new UndoBulkEditCommand());
-            ResultMessage = result.RestoredItemIds.Count == 0 ? null : localizer.Format("Bulk_Result_Undone", result.RestoredItemIds.Count);
+            ResultMessage = result.RestoredItemIds.Count == 0 ? null : localizer.Plural("Bulk_Result_Undone", result.RestoredItemIds.Count, result.RestoredItemIds.Count);
         }
         catch (Exception ex)
         {

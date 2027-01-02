@@ -33,7 +33,7 @@
                 </StackPanel>
               </Border>
             </StackPanel>
-            <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Description}" />
+            <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding DescriptionToolTip}" />
           </DockPanel>
           <ProgressBar Minimum="0"
                        Maximum="100"

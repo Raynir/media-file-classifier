@@ -40,8 +40,8 @@
       <TextBlock x:Name="QuestionText" Text="{Binding Question}" TextWrapping="Wrap" />
       <TextBlock x:Name="QuestionDetailText" Text="{Binding QuestionDetail}" TextWrapping="Wrap" />
       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <Button x:Name="ConfirmDeleteButton" Classes="Danger" Content="{l:Loc History_Settings_Delete}" Command="{Binding ConfirmDeleteCommand}" />
         <Button x:Name="CancelDeleteButton" Content="{l:Loc History_Settings_Cancel}" Command="{Binding CancelDeleteCommand}" />
-        <Button x:Name="ConfirmDeleteButton" Content="{l:Loc History_Settings_Delete}" Command="{Binding ConfirmDeleteCommand}" />
       </StackPanel>
     </StackPanel>
     <StackPanel x:Name="BusyPanel" IsVisible="{Binding IsDeleting}" Spacing="{DynamicResource Space.XS}">

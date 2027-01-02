@@ -297,6 +297,8 @@
   <!-- Not in Figma: dialogs and overlay cards such as the shortcut reference. -->
   <x:Double x:Key="Size.Dialog.Width">520</x:Double>
   <x:Double x:Key="Size.Dialog.MaxHeight">560</x:Double>
+  <!-- A form in a flyout; Fluent's flyout cuts off anything wider than 456. -->
+  <x:Double x:Key="Size.Flyout.Width">360</x:Double>
   <x:Double x:Key="Size.Toolbar">72</x:Double>
   <!-- Not in Figma: the narrowest the search slot gets before toolbar actions move into the overflow menu. -->
   <x:Double x:Key="Size.Toolbar.SearchMin">160</x:Double>

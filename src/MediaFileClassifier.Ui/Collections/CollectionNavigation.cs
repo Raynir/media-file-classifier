@@ -194,7 +194,7 @@ public sealed class CollectionNavigation : INavigationContributor
         // A parent's tooltip adds what its sub-collections hold (design E11-S04).
         entry.ToolTipText = node.Children.Count == 0
             ? null
-            : localizer.Format("Collections_TooltipParent", path, Format.Number(summary.ItemCount), Format.Number(node.SubCollectionItemCount));
+            : localizer.Plural("Collections_TooltipParent", summary.ItemCount, path, Format.Number(summary.ItemCount), Format.Number(node.SubCollectionItemCount));
         children[entry] = [.. node.Children.Select(child => Build(child, path, children, seen))];
         return entry;
     }

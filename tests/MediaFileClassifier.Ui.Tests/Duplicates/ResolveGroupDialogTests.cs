@@ -168,9 +168,9 @@ public sealed class ResolveGroupDialogTests
         dialog.MoveToTrash = true;
 
         Assert.True(dialog.Options.MoveToTrash);
-        Assert.Equal("Resolve and move 1 files to trash", dialog.ResolveText);
+        Assert.Equal("Resolve and move 1 file to trash", dialog.ResolveText);
         Assert.Equal(["D:\\Photos\\copy.jpg"], dialog.TrashPaths);
-        Assert.Contains("1 files will be moved to the trash", dialog.TrashWarning, StringComparison.Ordinal);
+        Assert.Contains("This file will be moved to the trash", dialog.TrashWarning, StringComparison.Ordinal);
 
         dialog.RemoveFromLibrary = false;
 
@@ -209,7 +209,7 @@ public sealed class ResolveGroupDialogTests
         Assert.Equal(["N:\\share\\copy.jpg", "D:\\copy.jpg"], report.Files.Select(file => file.Path));
         Assert.Equal([true, false], report.Files.Select(file => file.IsProblem));
         Assert.Equal("1 of 2 files stayed where they are. They are removed from the library; nothing was deleted.", report.Intro);
-        Assert.Equal("Group resolved: 1 files moved to the trash.", model.Status);
+        Assert.Equal("Group resolved: 1 file moved to the trash.", model.Status);
     }
 
     [Fact]

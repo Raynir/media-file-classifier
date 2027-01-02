@@ -35,9 +35,9 @@ internal static class SwitchLibraryPrompt
         var window = new LibraryMessageWindow(Message(status), Localizer.Current.Get("SwitchLibrary_Stay"), Localizer.Current.Get("SwitchLibrary_Switch"))
         {
             Title = Localizer.Current.Get("SwitchLibrary_Title"),
-        };
+        }.WithSafeAnswerLast();
 
-        // Stay is the first button. Closing the window another way stays too: only Switch answers false.
+        // Only Switch answers false: Escape and closing the window stay.
         return await window.ShowDialog<bool?>(owner) == false;
     }
 }

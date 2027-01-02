@@ -39,7 +39,7 @@
             <Button x:Name="DeleteItem" Classes="MenuRow" Content="{l:Loc SavedSearch_Delete}" Command="{Binding DeleteCommand}" />
           </StackPanel>
           <!-- The Save search form. -->
-          <ContentControl x:Name="FormHost" Content="{Binding Form}" IsVisible="{Binding HasForm}" />
+          <ContentControl x:Name="FormHost" Width="{DynamicResource Size.Flyout.Width}" Content="{Binding Form}" IsVisible="{Binding HasForm}" />
         </Panel>
       </Flyout>
     </Button.Flyout>

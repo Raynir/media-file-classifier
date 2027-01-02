@@ -6,16 +6,7 @@
              x:DataType="vm:ResolveGroupDialogViewModel"
              Width="560">
   <UserControl.Styles>
-    <!-- No shared danger style exists yet: the trash button uses the error colours (D593). -->
-    <Style Selector="Button.danger">
-      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
-      <Setter Property="Foreground" Value="White" />
-    </Style>
-    <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Fill}" />
-      <Setter Property="Foreground" Value="White" />
-      <Setter Property="Opacity" Value="0.9" />
-    </Style>
+    <!-- No shared danger style exists yet: the trash button uses the error colours (D593). -->
   </UserControl.Styles>
   <!-- Resolve dialog (E12-S04-T03, D592): keeper, merge with conflicts, remove from library, Not duplicates. -->
   <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="*,Auto" RowSpacing="{DynamicResource Space.L}">
@@ -102,14 +93,14 @@
 
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{DynamicResource Space.S}">
       <Button x:Name="NotDuplicatesButton" Content="{l:Loc Duplicates_NotDuplicates}" Command="{Binding NotDuplicatesCommand}" />
-      <Button x:Name="CancelButton" Grid.Column="2" Content="{l:Loc Duplicates_Resolve_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
       <Button x:Name="ResolveButton"
-              Grid.Column="3"
+              Grid.Column="2"
               Classes.accent="{Binding !MoveToTrash}"
-              Classes.danger="{Binding MoveToTrash}"
+              Classes.Danger="{Binding MoveToTrash}"
               Content="{Binding ResolveText}"
               Command="{Binding ResolveCommand}"
               IsDefault="{Binding !MoveToTrash}" />
+      <Button x:Name="CancelButton" Grid.Column="3" Content="{l:Loc Duplicates_Resolve_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" IsDefault="{Binding MoveToTrash}" />
     </Grid>
   </Grid>
 </UserControl>

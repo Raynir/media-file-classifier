@@ -12,6 +12,14 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - A collapsed panel's button sits in the page's first row, so a narrow window no longer has an empty strip.
 - Toasts stay above a page's bottom buttons.
 - The setup wizard shows without the side panels and the model banner, and the welcome screen without the details panel.
+- Dialog buttons are in one order, the action first and Cancel last, with one blue button per dialog and a red one for an answer that deletes (MFC-1266).
+- The processing queue names a folder, not its whole path, e.g. "Check files in media"; the path is in the tooltip (MFC-1266).
+
+### Fixed
+
+- The Save search popover was cut off (MFC-1266).
+- Texts about one file, item or group no longer say "1 files" or "1 items" (MFC-1266).
+- Escape in the questions about switching libraries or quitting during a backup now stays instead of switching or quitting (MFC-1266).
 
 ## 1.11.0 — 2027-01-01
 

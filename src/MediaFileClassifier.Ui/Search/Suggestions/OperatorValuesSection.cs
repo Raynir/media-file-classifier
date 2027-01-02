@@ -118,7 +118,7 @@ public sealed class OperatorValuesSection : ISearchPopupSection
         Trailing = candidate.Trailing,
         Icon = candidate.Icon is { } key ? Icon(key) : null,
         AutomationName = candidate.Trailing is { } count
-            ? localizer.Format("SearchPopup_Row_Value", candidate.Text, count)
+            ? localizer.Format(count == "1" ? "SearchPopup_Row_ValueOne" : "SearchPopup_Row_Value", candidate.Text, count)
             : candidate.Text,
         Payload = new Completion(operatorValue.ValueStart, operatorValue.ValueEnd, Quoted(candidate.Value)),
     };

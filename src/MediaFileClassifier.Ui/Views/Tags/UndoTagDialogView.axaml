@@ -11,8 +11,8 @@
     <TextBlock x:Name="SkippedText" Text="{Binding SkippedText}" IsVisible="{Binding SkippedText, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
     <TextBlock x:Name="RuleText" Text="{Binding RuleText}" IsVisible="{Binding RuleText, Converter={x:Static ObjectConverters.IsNotNull}}" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{DynamicResource Space.S}">
+      <Button x:Name="ConfirmButton" Classes="accent" Content="{l:Loc Tags_Undo}" Command="{Binding ConfirmCommand}" />
       <Button x:Name="CancelButton" Content="{l:Loc Tags_Cancel}" Command="{Binding CancelCommand}" IsCancel="True" />
-      <Button x:Name="ConfirmButton" Content="{l:Loc Tags_Undo}" Command="{Binding ConfirmCommand}" />
     </StackPanel>
   </StackPanel>
 </UserControl>

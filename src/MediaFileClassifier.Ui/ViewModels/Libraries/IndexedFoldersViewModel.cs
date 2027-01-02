@@ -178,6 +178,12 @@ public sealed partial class IndexedFoldersViewModel : ViewModelBase
     public partial string ConfirmLabel { get; private set; } = string.Empty;
 
     /// <summary>
+    /// Gets a value indicating whether confirming deletes data, so its button is red (D1474).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsDestructive { get; private set; }
+
+    /// <summary>
     /// Gets a value indicating whether a question is waiting.
     /// </summary>
     public bool IsConfirming => Confirmation is not null;
@@ -499,7 +505,7 @@ public sealed partial class IndexedFoldersViewModel : ViewModelBase
             }
 
             await RefreshAsync();
-        });
+        }, destructive: true);
     }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
@@ -573,7 +579,7 @@ public sealed partial class IndexedFoldersViewModel : ViewModelBase
         }
 
         var result = await sender.Send(new ChangeFolderRulesCommand(row.Folder.Id, row.EditedRules()));
-        Message = localizer.Format("Folders_RulesApplied", Format.Number(result.Excluded), Format.Number(result.Restored));
+        Message = localizer.Format("Folders_RulesApplied", localizer.Plural("Count_Items", result.Excluded), Format.Number(result.Restored));
         await RefreshAsync();
     }
 
@@ -702,10 +708,11 @@ public sealed partial class IndexedFoldersViewModel : ViewModelBase
     [RelayCommand]
     private void Close() => CloseRequested?.Invoke(this, EventArgs.Empty);
 
-    private void Ask(string question, string confirmLabel, Func<Task> action)
+    private void Ask(string question, string confirmLabel, Func<Task> action, bool destructive = false)
     {
         Message = null;
         ConfirmLabel = confirmLabel;
+        IsDestructive = destructive;
         confirmed = action;
         Confirmation = question;
     }

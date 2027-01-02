@@ -11,6 +11,7 @@ using MediaFileClassifier.Ui.Browser;
 using MediaFileClassifier.Ui.Browser.Previews;
 using MediaFileClassifier.Ui.Collections;
 using MediaFileClassifier.Ui.Commands;
+using MediaFileClassifier.Ui.Libraries;
 using MediaFileClassifier.Ui.Localization;
 using MediaFileClassifier.Ui.Search;
 using MediaFileClassifier.Ui.Search.Filters;
@@ -92,6 +93,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     private double viewportHeight;
     private int toggleAnchor;
     private readonly ISettingsStore? settings;
+    private readonly CommandRegistry? commands;
     private double renderScaling = 1;
     private bool isActive;
     private bool showFileNames = true;
@@ -127,6 +129,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     /// <param name="localizer">UI strings for that and for the announced count.</param>
     /// <param name="hoverPreviews">Plays a preview on the hovered tile (E14-S09), or <see langword="null"/> for none.</param>
     /// <param name="dashboardLink">The way back to the dashboard from results it opened, or <see langword="null"/>.</param>
+    /// <param name="commands">Holds the command that adds a folder, or <see langword="null"/>.</param>
     public ThumbnailGridViewModel(
         IMediaResultSource source,
         ThumbnailLoader loader,
@@ -146,8 +149,10 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
         INotificationService? notifications = null,
         Localizer? localizer = null,
         HoverPreviewController? hoverPreviews = null,
-        Ui.Dashboard.DashboardLink? dashboardLink = null)
+        Ui.Dashboard.DashboardLink? dashboardLink = null,
+        CommandRegistry? commands = null)
     {
+        this.commands = commands;
         DashboardLink = dashboardLink;
         HoverPreviews = hoverPreviews;
         Ordering = ordering;
@@ -167,6 +172,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
                     OnPropertyChanged(nameof(ShowsEmptyLibrary));
                     OnPropertyChanged(nameof(ShowsNoMatch));
                     OnPropertyChanged(nameof(ShowsEmptyScope));
+                    OnPropertyChanged(nameof(ShowsNoFavorites));
                     OnPropertyChanged(nameof(ShowsPlainEmpty));
                 }
             };
@@ -358,6 +364,14 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     public void ShowList() => IsListView = true;
 
     /// <summary>
+    /// Adds a folder to the library, from the empty library's message.
+    /// </summary>
+    /// <returns>A task that ends with the command.</returns>
+    [RelayCommand]
+    public Task AddFolderAsync() =>
+        commands?.TryGet(LibraryCommands.AddFolder, out var command) == true ? command.ExecuteAsync() : Task.CompletedTask;
+
+    /// <summary>
     /// Gets or sets a value indicating whether the focused tile shows its focus border: after keyboard navigation,
     /// until the next click (E14-S03-T02).
     /// </summary>
@@ -369,7 +383,7 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmpty), nameof(ShowsEmptyCollection))]
-    [NotifyPropertyChangedFor(nameof(ShowsEmptyLibrary), nameof(ShowsNoMatch), nameof(ShowsEmptyScope), nameof(ShowsPlainEmpty))]
+    [NotifyPropertyChangedFor(nameof(ShowsEmptyLibrary), nameof(ShowsNoMatch), nameof(ShowsEmptyScope), nameof(ShowsNoFavorites), nameof(ShowsPlainEmpty))]
     public partial int Count { get; private set; }
 
     /// <summary>
@@ -402,11 +416,17 @@ public sealed partial class ThumbnailGridViewModel : ViewModelBase, IDisposable
     /// </summary>
     public bool ShowsEmptyScope => ShowsPlainEmpty && EmptyReason == EmptyResultsReason.EmptyScope;
 
+    /// <summary>Gets a value indicating whether the Favorites view says how to add a favorite (D1471).</summary>
+    public bool ShowsNoFavorites => ShowsPlainEmpty && EmptyReason == EmptyResultsReason.NoFavorites;
+
+    /// <summary>Gets a value indicating whether an empty library offers to add a folder.</summary>
+    public bool CanAddFolder => commands?.TryGet(LibraryCommands.AddFolder, out var command) == true && command.IsVisible;
+
     /// <summary>
     /// Gets or sets why there's nothing to show, as of the last refresh that found nothing.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsEmptyLibrary), nameof(ShowsNoMatch), nameof(ShowsEmptyScope))]
+    [NotifyPropertyChangedFor(nameof(ShowsEmptyLibrary), nameof(ShowsNoMatch), nameof(ShowsEmptyScope), nameof(ShowsNoFavorites))]
     private partial EmptyResultsReason EmptyReason { get; set; }
 
     /// <summary>

@@ -19,13 +19,13 @@
 
   <StackPanel Orientation="Horizontal"
               Spacing="{DynamicResource Space.XS}"
-              Margin="{DynamicResource Padding.Compact}"
               VerticalAlignment="Top">
     <ComboBox x:Name="SortMode"
               ItemsSource="{Binding Modes}"
               SelectedItem="{Binding SelectedMode}"
               MinWidth="120"
               MaxWidth="240"
+              Height="{DynamicResource Size.Chip}"
               VerticalAlignment="Center"
               AutomationProperties.Name="{l:Loc Sort_Label}"
               ToolTip.Tip="{Binding SortTip}">

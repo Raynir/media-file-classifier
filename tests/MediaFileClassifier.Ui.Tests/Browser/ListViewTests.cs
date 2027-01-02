@@ -1,6 +1,7 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Domain.Media;
@@ -133,6 +134,38 @@ public sealed class ListViewTests
         var visible = cells.Children.Where(child => child.IsVisible).OrderBy(child => child.Bounds.X).Select(ListCellsPanel.GetColumn).ToList();
         Assert.Equal(grid.ListColumns.Columns.Where(column => column.IsVisible).Select(column => column.Kind), visible);
         Assert.Equal(grid.ListColumns.TotalWidth, cells.Bounds.Width);
+        window.Close();
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Heart_IsAnOutlineUntilTheItemIsAFavorite(bool list) => TestApp.RunAsync(() =>
+    {
+        var (grid, source) = Create(3);
+        source.Override = index => new MediaItemSummary(
+            source.Ids[index], "a.png", "png", MediaType.Image, 10, DateTimeOffset.UnixEpoch, MediaItemStatus.Pending, null,
+            null, false, IsFavorite: index == 1);
+        grid.IsListView = list;
+        var (window, view) = Show(grid);
+        var rows = view.GetVisualDescendants().OfType<Border>()
+            .Where(border => border.Classes.Contains("ListRow") || border.Classes.Contains("ThumbnailTile"))
+            .Select(border => border.DataContext)
+            .OfType<ThumbnailTileViewModel>()
+            .ToList();
+
+        Geometry? Heart(int index)
+        {
+            var tile = rows.First(candidate => candidate.Index == index);
+            return view.GetVisualDescendants().OfType<Border>()
+                .First(border => border.Classes.Contains("TileFavorite") && border.DataContext == tile)
+                .GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data;
+        }
+
+        Assert.True(view.TryFindResource("Icon.FavoriteOutline", out var outline));
+        Assert.True(view.TryFindResource("Icon.Favorite", out var filled));
+        Assert.Same(outline, Heart(0));
+        Assert.Same(filled, Heart(1));
         window.Close();
     });
 

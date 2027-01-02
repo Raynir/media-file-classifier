@@ -61,12 +61,12 @@ public sealed partial class UpdatesStatusSectionViewModel : ViewModelBase, IOpti
         };
     }
 
-    /// <summary>Gets a value indicating whether this build can check for updates.</summary>
     /// <summary>
     /// Gets a value indicating whether there is anything to show: a build that can't update often has nothing.
     /// </summary>
     public bool HasContent => CanCheck || ShowsChecksOff || ShowsBetaWarning || ShowsAhead;
 
+    /// <summary>Gets a value indicating whether this build can check for updates.</summary>
     public bool CanCheck => service.CanUpdate;
 
     /// <summary>Gets a value indicating whether "Automatic checks are off." shows.</summary>

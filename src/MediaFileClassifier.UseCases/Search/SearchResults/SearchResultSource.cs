@@ -572,9 +572,12 @@ public sealed class SearchResultSource : IMediaResultSource, IResultAnnotations,
             return EmptyResultsReason.NoMatch;
         }
 
-        return await sender.Send(new CountLibraryItemsQuery(), cancellationToken).ConfigureAwait(false) > 0
-            ? EmptyResultsReason.EmptyScope
-            : EmptyResultsReason.EmptyLibrary;
+        if (await sender.Send(new CountLibraryItemsQuery(), cancellationToken).ConfigureAwait(false) == 0)
+        {
+            return EmptyResultsReason.EmptyLibrary;
+        }
+
+        return browse.Scope == BrowseScope.Favorites ? EmptyResultsReason.NoFavorites : EmptyResultsReason.EmptyScope;
     }
 
     /// <inheritdoc />

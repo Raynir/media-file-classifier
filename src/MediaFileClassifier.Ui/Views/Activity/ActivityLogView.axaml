@@ -13,7 +13,7 @@
                   AutomationProperties.Name="{l:Loc Activity_FiltersLabel}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
-          <WrapPanel />
+          <WrapPanel ItemSpacing="{DynamicResource Space.XS}" LineSpacing="{DynamicResource Space.XS}" />
         </ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>

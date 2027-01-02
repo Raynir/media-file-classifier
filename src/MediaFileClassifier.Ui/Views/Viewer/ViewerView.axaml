@@ -160,8 +160,8 @@
                   ToolTip.Tip="{Binding FavoriteLabel}"
                   AutomationProperties.Name="{Binding FavoriteLabel}">
             <Panel>
-              <PathIcon Data="{StaticResource Icon.Star}" IsVisible="{Binding !IsFavorite}" />
-              <PathIcon Data="{StaticResource Icon.StarFilled}" IsVisible="{Binding IsFavorite}" />
+              <PathIcon Data="{StaticResource Icon.FavoriteOutline}" IsVisible="{Binding !IsFavorite}" />
+              <PathIcon Data="{StaticResource Icon.Favorite}" Foreground="{DynamicResource Brush.Overlay.Favorite}" IsVisible="{Binding IsFavorite}" />
             </Panel>
           </Button>
           <Button x:Name="MetadataButton"

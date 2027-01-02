@@ -67,13 +67,13 @@ public abstract class SettingsEntryViewModel : ViewModelBase
     public bool ShowsLabel => !(ShowsGroupHeading && GroupHeading == Label);
 
     /// <summary>
-    /// Gets the UI strings.
-    /// </summary>
-    /// <summary>
     /// Gets the string key of the label, which also identifies a hand-built section.
     /// </summary>
     public string LabelKey { get; }
 
+    /// <summary>
+    /// Gets the UI strings.
+    /// </summary>
     private protected Localizer Localizer { get; }
 
     /// <summary>

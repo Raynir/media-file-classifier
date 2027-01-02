@@ -130,7 +130,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     /// Gets the entries shown: the selected category's, or the search results.
     /// </summary>
     public IReadOnlyList<SettingsEntryViewModel> VisibleEntries => IsSearching
-        ? [.. Categories.SelectMany(category => category.Entries).Where(entry => entry.Matches(SearchText.Trim()))]
+        ? [.. Categories.SelectMany(category => category.Entries).Where(entry => entry.Matches(SearchText.Trim()) && entry is not CustomSettingsSectionViewModel { IsShown: false })]
         : SelectedCategory?.Entries ?? [];
 
     /// <summary>

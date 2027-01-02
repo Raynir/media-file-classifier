@@ -1,0 +1,87 @@
+# The 1.12.0 pages and settings (MFC-1260): each settings category, the empty New suggestions page, the Pending review
+# header and the wrapping button rows, in light and dark. Add --pseudo-loc to the command for the long texts:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/pages-settings.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-light
+library sample
+wait 8s
+
+command view.theme-light
+command library.show-new-suggestions
+wait 1s
+shot light-01-suggestions-empty
+seed-confidence jpeg-exif.jpg
+seed-confidence gif-animated.gif
+wait 1s
+nav pending-review
+wait 2s
+shot light-02-review
+
+start tools.settings
+wait-for dialog
+dialog-size 900x1300
+dialog-select General
+wait 1500ms
+dialog-shot light-03-settings-general
+dialog-select Appearance
+wait 1500ms
+dialog-shot light-04-settings-appearance
+dialog-select Library
+wait 1500ms
+dialog-shot light-05-settings-library
+dialog-select Processing
+wait 1500ms
+dialog-shot light-06-settings-processing
+dialog-select Search
+wait 1500ms
+dialog-shot light-07-settings-search
+dialog-select Updates
+wait 1500ms
+dialog-shot light-08-settings-updates
+dialog-select AiModels
+wait 1500ms
+dialog-shot light-09-settings-models
+dialog-size 640x1300
+dialog-select Library
+wait 1500ms
+dialog-shot light-10-settings-library-narrow
+dialog-key Escape
+
+command view.theme-dark
+command library.show-new-suggestions
+wait 1s
+shot dark-01-suggestions-empty
+nav pending-review
+wait 2s
+shot dark-02-review
+
+start tools.settings
+wait-for dialog
+dialog-size 900x1300
+dialog-select General
+wait 1500ms
+dialog-shot dark-03-settings-general
+dialog-select Appearance
+wait 1500ms
+dialog-shot dark-04-settings-appearance
+dialog-select Library
+wait 1500ms
+dialog-shot dark-05-settings-library
+dialog-select Processing
+wait 1500ms
+dialog-shot dark-06-settings-processing
+dialog-select Search
+wait 1500ms
+dialog-shot dark-07-settings-search
+dialog-select Updates
+wait 1500ms
+dialog-shot dark-08-settings-updates
+dialog-select AiModels
+wait 1500ms
+dialog-shot dark-09-settings-models
+dialog-size 640x1300
+dialog-select Library
+wait 1500ms
+dialog-shot dark-10-settings-library-narrow
+dialog-key Escape

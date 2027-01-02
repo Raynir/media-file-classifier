@@ -17,9 +17,12 @@ public sealed class LibraryFoldersSectionViewModel : LibraryEmbeddedSectionViewM
     /// <param name="folders">The folders view model.</param>
     /// <param name="post">Runs an action on the UI thread, or <see langword="null"/> for the Avalonia dispatcher.</param>
     public LibraryFoldersSectionViewModel(ILibrarySession session, IndexedFoldersViewModel folders, Action<Action>? post = null)
-        : base(session, folders, 560, post)
+        : base(session, folders, double.NaN, post)
     {
         this.folders = folders;
+
+        // The box grows with its content, so long rules never squeeze the folder list (G5, MFC-1260).
+        MinContentHeight = 560;
         folders.IsEmbedded = true;
     }
 

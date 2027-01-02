@@ -47,7 +47,7 @@ public sealed class SavedSearchNavigation : INavigationContributor, IDisposable
     /// Whether the navigation panel shows how many items each saved search finds (DNEW-6): app-wide, on by default.
     /// </summary>
     public static readonly BooleanSetting ShowCounts = new(
-        "search.savedSearchCounts", SettingScope.App, SettingCategories.General, "Setting_ShowSavedSearchCounts", defaultValue: true)
+        "search.savedSearchCounts", SettingScope.App, SettingCategories.Search, "Setting_ShowSavedSearchCounts", defaultValue: true)
     {
         HelpKey = "Setting_ShowSavedSearchCounts_Help",
         Order = 115,

@@ -226,7 +226,7 @@
     <Border x:Name="QueueBar"
             DockPanel.Dock="Top"
             Padding="{DynamicResource Padding.Field}"
-            IsVisible="{Binding IsQueue}">
+            IsVisible="{Binding ShowsQueueBar}">
       <StackPanel Spacing="{DynamicResource Space.S}">
         <DockPanel>
           <WrapPanel DockPanel.Dock="Right" ItemSpacing="{DynamicResource Space.XS}" LineSpacing="{DynamicResource Space.XS}">
@@ -326,6 +326,7 @@
             DockPanel.Dock="Left"
             Background="{DynamicResource Brush.Surface.Tile}"
             CornerRadius="{DynamicResource Radius.Control}"
+            IsVisible="{Binding !IsQueueEmpty}"
             AutomationProperties.Name="{l:Loc Compare_PreviewLabel}">
       <controls:MediaThumbnail Source="{Binding Preview}" />
     </Border>
@@ -335,7 +336,13 @@
       <TextBlock Classes="Secondary"
                  Text="{Binding Message}"
                  TextWrapping="Wrap"
-                 IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                 IsVisible="{Binding ShowsMessage}" />
+
+      <!-- Nothing in the queue (F1, MFC-1260): as Pending review shows it. -->
+      <StackPanel x:Name="QueueEmptyState" IsVisible="{Binding IsQueueEmpty}" VerticalAlignment="Center" Spacing="{DynamicResource Space.XS}">
+        <TextBlock Text="{l:Loc Compare_QueueEmpty_Title}" HorizontalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" />
+        <TextBlock Classes="Secondary" Text="{Binding Message}" HorizontalAlignment="Center" TextWrapping="Wrap" />
+      </StackPanel>
 
       <!-- The runs agree. -->
       <StackPanel x:Name="NoDifferencesPanel"

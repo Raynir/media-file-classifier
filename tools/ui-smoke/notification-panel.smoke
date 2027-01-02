@@ -21,7 +21,7 @@ command view.notifications
 # Entries, with the bell counting them.
 notify success Analysis finished: 1,204 items
 notify warning Import finished: 1,204 imported, 12 failed | view.toggle-status-bar View failed items
-notify error Analysis failed: no item could be analysed (32 failed)
+notify error Analysis failed: no item could be analyzed (32 failed)
 shot 02-bell-and-toasts
 
 # Opening it takes the kept toasts; a direct answer stands beside it.

@@ -16,7 +16,7 @@
     </Style>
   </UserControl.Styles>
 
-  <StackPanel Spacing="{DynamicResource Space.S}">
+  <StackPanel Margin="{DynamicResource Padding.Compact}" Spacing="{DynamicResource Space.S}">
     <TextBlock Classes="Secondary"
                Margin="{DynamicResource Padding.Compact}"
                Text="{l:Loc Hardware_Help}"

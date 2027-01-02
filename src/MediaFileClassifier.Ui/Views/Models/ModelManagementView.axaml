@@ -39,12 +39,17 @@
           </StackPanel>
           <StackPanel Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Padding.Compact}">
             <TextBlock Classes="Subtitle" Text="{Binding Name}" TextWrapping="Wrap" />
-            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}" IsVisible="{Binding IsSpeech}">
-              <TextBlock Classes="Secondary" Text="{Binding Hint}" TextWrapping="Wrap" />
-              <Border Classes="StatusBadge" IsVisible="{Binding IsRecommended}">
-                <TextBlock Classes="Secondary" Text="{l:Loc Models_Speech_Recommended}" />
+            <!-- The badge sits on the hint's line and looks like the wizard's tier badge (G6, MFC-1260). -->
+            <WrapPanel ItemSpacing="{DynamicResource Space.S}" IsVisible="{Binding IsSpeech}">
+              <TextBlock Classes="Secondary" Text="{Binding Hint}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Border IsVisible="{Binding IsRecommended}"
+                      VerticalAlignment="Center"
+                      Background="{DynamicResource Brush.Status.Pending.Background}"
+                      CornerRadius="{DynamicResource Radius.Control}"
+                      Padding="{DynamicResource Padding.Badge}">
+                <TextBlock Classes="Caption" Foreground="{DynamicResource Brush.Status.Pending.Foreground}" Text="{l:Loc Models_Speech_Recommended}" />
               </Border>
-            </StackPanel>
+            </WrapPanel>
             <TextBlock Classes="Secondary" Text="{Binding Details}" ToolTip.Tip="{Binding LicenseUrl}" TextWrapping="Wrap" />
             <TextBlock Classes="Secondary"
                        Text="{Binding Status}"

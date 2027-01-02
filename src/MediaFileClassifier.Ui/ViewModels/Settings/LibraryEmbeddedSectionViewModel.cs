@@ -30,4 +30,9 @@ public abstract class LibraryEmbeddedSectionViewModel : LibrarySectionViewModel
     /// Gets the height of the box the view is in.
     /// </summary>
     public double ContentHeight { get; }
+
+    /// <summary>
+    /// Gets the box's least height, used when <see cref="ContentHeight"/> is <see cref="double.NaN"/>.
+    /// </summary>
+    public double MinContentHeight { get; init; }
 }

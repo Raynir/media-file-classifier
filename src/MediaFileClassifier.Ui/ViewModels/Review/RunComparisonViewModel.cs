@@ -190,6 +190,7 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IBrowserPage
     /// Gets a message shown instead of the comparison, e.g. when the item has no AI result, or <see langword="null"/>.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsMessage))]
     public partial string? Message { get; private set; }
 
     /// <summary>
@@ -539,6 +540,7 @@ public sealed partial class RunComparisonViewModel : ViewModelBase, IBrowserPage
         loading = new CancellationTokenSource();
         var token = loading.Token;
         IsLoading = true;
+        IsQueueEmpty = false;
         Message = null;
         try
         {

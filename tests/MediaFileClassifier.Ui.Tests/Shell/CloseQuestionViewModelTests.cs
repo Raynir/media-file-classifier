@@ -16,11 +16,11 @@ public sealed class CloseQuestionViewModelTests
         { new CloseState(1), ["1 item is still processing."], ItemsContinue },
         { new CloseState(1488, IsPaused: true), ["1,488 items are paused."], ItemsContinue },
         { new CloseState(1, IsPaused: true), ["1 item is paused."], ItemsContinue },
-        { new CloseState(IsBackupRunning: true), ["A backup is running."], "Quit: the backup is cancelled." },
+        { new CloseState(IsBackupRunning: true), ["A backup is running."], "Quit: the backup is canceled." },
         {
             new CloseState(3, IsBackupRunning: true),
             ["A backup is running.", "3 items are still processing."],
-            "Quit: the backup is cancelled. The items continue the next time you open this library."
+            "Quit: the backup is canceled. The items continue the next time you open this library."
         },
         { new CloseState(IsRestoreRunning: true), ["A restore is running."], "Quit: the app closes when it's done." },
         { new CloseState(IsUndoRunning: true), ["An undo is running."], "Quit: the app closes when it's done." },

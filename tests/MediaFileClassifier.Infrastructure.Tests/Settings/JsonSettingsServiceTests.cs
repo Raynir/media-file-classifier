@@ -153,6 +153,21 @@ public sealed class JsonSettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Current_FileOfVersion1110_KeepsValuesOfSettingsThatMovedToAnotherCategory()
+    {
+        // 1.12.0 moved two settings from General to Search (MFC-1260): values are stored by key alone.
+        Directory.CreateDirectory(dataDirectory);
+        File.WriteAllText(
+            appPaths.SettingsFile,
+            """{ "schemaVersion": 2, "values": { "search.showFiltersAsOperators": true, "search.savedSearchCounts": false } }""");
+
+        var values = CreateService().Current.Values;
+
+        Assert.True(values["search.showFiltersAsOperators"].GetBoolean());
+        Assert.False(values["search.savedSearchCounts"].GetBoolean());
+    }
+
+    [Fact]
     public void Save_WritesTheCurrentSchemaVersionWithoutProviders()
     {
         Directory.CreateDirectory(dataDirectory);

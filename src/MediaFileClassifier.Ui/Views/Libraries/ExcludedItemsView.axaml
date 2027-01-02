@@ -5,7 +5,7 @@
              x:Class="MediaFileClassifier.Ui.Views.Libraries.ExcludedItemsView"
              x:DataType="vm:ExcludedItemsViewModel">
   <!-- Excluded items (E02-S10-T04): the items the user removed, with Restore and Forget. -->
-  <Grid RowDefinitions="Auto,*,Auto" Margin="{DynamicResource Padding.Panel}" RowSpacing="{DynamicResource Space.M}">
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource Space.M}">
     <StackPanel Spacing="{DynamicResource Space.S}">
       <TextBlock Classes="Title" Text="{l:Loc ExcludedItems_Title}" IsVisible="{Binding !IsEmbedded}" />
       <TextBlock Classes="Secondary" Text="{Binding Header}" IsVisible="{Binding !IsEmpty}" TextWrapping="Wrap" />

@@ -6,7 +6,7 @@
              x:DataType="vm:LibraryHistorySectionViewModel">
   <!-- The period, the space used and Clear history… (E07-S07, design section 5). Questions are asked in place; focus
        goes to Cancel, so Enter never deletes by accident (D1297). -->
-  <StackPanel Spacing="{DynamicResource Space.S}">
+  <StackPanel Margin="{DynamicResource Padding.Compact}" Spacing="{DynamicResource Space.S}">
     <TextBlock Classes="Secondary"
                IsVisible="{Binding !HasLibrary}"
                Text="{l:Loc History_Settings_NoLibrary}"

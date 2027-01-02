@@ -189,7 +189,7 @@ public sealed class SingleReviewViewModelTests : IAsyncDisposable
 
         Assert.Equal([items[0].Id], sender.Reanalyzed);
         Assert.Equal(items[1].Id, review.Item?.Id);
-        Assert.Contains("Re-analysing", review.UndoText, StringComparison.Ordinal);
+        Assert.Contains("Re-analyzing", review.UndoText, StringComparison.Ordinal);
         Assert.Equal(0, review.SessionReviewed);
     });
 

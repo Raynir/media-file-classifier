@@ -92,7 +92,7 @@
                   IsVisible="{Binding UndoText, Converter={x:Static ObjectConverters.IsNotNull}}"
                   AutomationProperties.Name="{l:Loc Single_Undo}" />
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+        <WrapPanel ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">
           <Button x:Name="AcceptButton" Classes="accent" Command="{Binding AcceptCommand}" AutomationProperties.Name="{l:Loc Single_Accept_Name}">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">
               <TextBlock Text="✓" />
@@ -128,7 +128,7 @@
               <TextBlock Classes="Hint" Text="{l:Loc Single_Key_Reject}" />
             </StackPanel>
           </Button>
-        </StackPanel>
+        </WrapPanel>
       </DockPanel>
     </Border>
 

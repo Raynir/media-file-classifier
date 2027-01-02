@@ -39,7 +39,7 @@
       <SolidColorBrush x:Key="Brush.Text.Primary" Color="#FFFFFF" />
       <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#CCFFFFFF" />
       <SolidColorBrush x:Key="Brush.Text.Tertiary" Color="#7A7A7A" />
-      <SolidColorBrush x:Key="Brush.Text.Placeholder" Color="#66FFFFFF" />
+      <SolidColorBrush x:Key="Brush.Text.Placeholder" Color="#8AFFFFFF" />
       <SolidColorBrush x:Key="Brush.Icon" Color="#E3E3E3" />
       <!-- States -->
       <SolidColorBrush x:Key="Brush.State.Hover" Color="#0FFFFFFF" />
@@ -102,7 +102,7 @@
       <SolidColorBrush x:Key="Brush.Text.Primary" Color="#1A1A1A" />
       <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#CC000000" />
       <SolidColorBrush x:Key="Brush.Text.Tertiary" Color="#6E6E6E" />
-      <SolidColorBrush x:Key="Brush.Text.Placeholder" Color="#73000000" />
+      <SolidColorBrush x:Key="Brush.Text.Placeholder" Color="#8F000000" />
       <SolidColorBrush x:Key="Brush.Icon" Color="#3A3A3A" />
       <SolidColorBrush x:Key="Brush.State.Hover" Color="#0A000000" />
       <SolidColorBrush x:Key="Brush.State.Pressed" Color="#05000000" />

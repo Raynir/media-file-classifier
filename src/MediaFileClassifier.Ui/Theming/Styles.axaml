@@ -12,6 +12,13 @@
   </Style>
 
   <!-- Typography -->
+  <!-- A placeholder such as "Search" is readable (MFC-1260): Fluent's template draws it at half opacity over
+       its own colour. A template value beats a plain style, hence the selector with a condition. -->
+  <Style Selector="TextBox /template/ TextBlock#PART_Placeholder:not(:disabled)">
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Placeholder}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
   <Style Selector="TextBlock">
     <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}" />
   </Style>

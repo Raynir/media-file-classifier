@@ -9,14 +9,14 @@
     <StackPanel Grid.Row="0" Spacing="{DynamicResource Space.S}">
       <TextBlock Classes="Title" Text="{l:Loc Folders_Title}" IsVisible="{Binding !IsEmbedded}" />
       <TextBlock Classes="Secondary" Text="{l:Loc Folders_Hint}" TextWrapping="Wrap" />
-      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+      <WrapPanel ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">
         <Button x:Name="AddButton" Content="{l:Loc Folders_Add}" Command="{Binding AddFolderCommand}" />
         <Button Content="{l:Loc Folders_Remove}" Command="{Binding RemoveCommand}" />
         <Button Content="{l:Loc Folders_Rescan}" Command="{Binding RescanCommand}" />
         <Button Content="{l:Loc Folders_Analyze}" Command="{Binding AnalyzeCommand}" />
         <Button x:Name="ExportButton" Content="{l:Loc Command_ExportFolder}" Command="{Binding ExportCommand}" IsVisible="{Binding CanExportFolder}" />
         <Button x:Name="MonitoringPauseButton" Content="{Binding MonitoringPauseLabel}" Command="{Binding ToggleMonitoringPauseCommand}" IsVisible="{Binding CanPauseMonitoring}" />
-      </StackPanel>
+      </WrapPanel>
 
       <!-- Merge and remove are confirmed here, not in another window. -->
       <Border Classes="Panel" Padding="{DynamicResource Padding.Control}" IsVisible="{Binding IsConfirming}">

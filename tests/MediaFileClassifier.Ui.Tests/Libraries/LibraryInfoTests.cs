@@ -187,6 +187,24 @@ public sealed class LibraryInfoTests : IAsyncDisposable
         Assert.Equal("4", viewModel.Groups[0].Rows[0].Value);
     }
 
+    [Fact]
+    public async Task GetCurrent_WhileThePreviousLibraryIsCounted_CountsTheNewOne()
+    {
+        await CreateLibraryAsync();
+        var sender = new HeldStatisticsSender(app.Services.GetRequiredService<ISender>());
+
+        // The change of the library isn't handled on the UI thread yet.
+        using var monitor = new LibraryStatisticsMonitor(sender, app.Services.GetRequiredService<ILibrarySession>(), clock, _ => { });
+        monitor.Start();
+        await sender.Counted.Task.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
+        await app.Services.GetRequiredService<ISender>().Send(new CreateLibraryCommand("Work", app.Root), Token);
+
+        var current = monitor.GetCurrentAsync();
+        sender.Release.SetResult();
+
+        Assert.Equal(0, (await current)?.Total);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -284,6 +302,30 @@ public sealed class LibraryInfoTests : IAsyncDisposable
             GetLibraryDiskUsageQuery => null,
             _ => throw new NotSupportedException(request.GetType().Name),
         };
+    }
+
+    /// <summary>
+    /// Passes requests on and holds the answer of the first statistics query.
+    /// </summary>
+    private sealed class HeldStatisticsSender(ISender inner) : FakeSender
+    {
+        private int queries;
+
+        public TaskCompletionSource Counted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
+        {
+            var answer = await inner.Send(request, cancellationToken);
+            if (request is GetLibraryStatisticsQuery && Interlocked.Increment(ref queries) == 1)
+            {
+                Counted.SetResult();
+                await Release.Task.WaitAsync(cancellationToken);
+            }
+
+            return answer;
+        }
     }
 
     /// <summary>

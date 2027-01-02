@@ -193,6 +193,10 @@ public sealed class LibraryStatisticsMonitor : IDisposable
         watched = items;
         watchedDuplicates = duplicates;
         libraryChanged = true;
+
+        // A count still running is the previous library's: nobody may wait for it or show it (MFC-1268).
+        version++;
+        refreshing = null;
         if (watched is not null)
         {
             watched.Changed += OnItemsChanged;

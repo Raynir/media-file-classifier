@@ -442,7 +442,7 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         Assert.False(Regions.IsDetailsVisible);
         foreach (var id in new[] { ShellCommands.ToggleDetails, ShellCommands.CollapseDetails, ShellCommands.DetailsExpanded })
         {
-            Assert.Equal("The dashboard has no details panel.", commands[id].DisabledReason);
+            Assert.Equal("This page has no details panel.", commands[id].DisabledReason);
         }
 
         // The browser's selection is still there, but its editor can't be seen.

@@ -6,6 +6,7 @@
              xmlns:controls="using:MediaFileClassifier.Ui.Controls"
              xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:shv="using:MediaFileClassifier.Ui.Views"
              x:Class="MediaFileClassifier.Ui.Views.Review.ReviewGridView"
              x:DataType="vm:ReviewGridViewModel"
              Focusable="True"
@@ -174,13 +175,13 @@
     </Border>
 
     <!-- Previous and next page below. -->
-    <Grid DockPanel.Dock="Bottom" x:Name="PageFooter" ColumnDefinitions="*,Auto,Auto,*" ColumnSpacing="{DynamicResource Space.S}" Margin="{DynamicResource Margin.ReviewGridAbove}">
+    <Grid shv:ToastFloor.IsButtonBar="True" DockPanel.Dock="Bottom" x:Name="PageFooter" ColumnDefinitions="*,Auto,Auto,*" ColumnSpacing="{DynamicResource Space.S}" Margin="{DynamicResource Margin.ReviewGridAbove}">
       <Button x:Name="PreviousPageButton" Grid.Column="1" Content="{l:Loc ReviewGrid_Previous}" Command="{Binding PreviousPageCommand}" AutomationProperties.Name="{l:Loc ReviewGrid_Previous}" />
       <Button x:Name="NextPageButton" Grid.Column="2" Content="{l:Loc ReviewGrid_Next}" Command="{Binding NextPageCommand}" AutomationProperties.Name="{l:Loc ReviewGrid_Next}" />
     </Grid>
 
     <!-- The selection bar floats at the bottom while anything is selected (E08-S04-T02). -->
-    <Border DockPanel.Dock="Bottom" x:Name="SelectionBar" IsVisible="{Binding HasSelection}"
+    <Border shv:ToastFloor.IsButtonBar="True" DockPanel.Dock="Bottom" x:Name="SelectionBar" IsVisible="{Binding HasSelection}"
             Background="{DynamicResource Brush.Surface.Tile}" CornerRadius="{DynamicResource Radius.Tile}"
             Padding="{DynamicResource Padding.Compact}" Margin="{DynamicResource Margin.ReviewGridAbove}">
       <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.S}" LineSpacing="{DynamicResource Space.S}">

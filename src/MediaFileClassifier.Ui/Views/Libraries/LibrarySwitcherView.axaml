@@ -14,6 +14,7 @@
     <!-- The row the keyboard is on: a quiet fill, with the app's focus ring, so it doesn't compete with the open one. -->
     <Style Selector="ListBox#Libraries ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Brush.State.Hover}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <!-- The open library: the selected fill and border, and a tick (never colour alone). -->
     <Style Selector="Border.LibraryRow">
@@ -45,9 +46,12 @@
             Command="{Binding ToggleListCommand}"
             HorizontalAlignment="Stretch"
             HorizontalContentAlignment="Stretch"
-            Margin="{DynamicResource Padding.Header}"
-            ToolTip.Tip="{Binding ButtonToolTip}"
+            ToolTip.ShowOnDisabled="True"
             AutomationProperties.Name="{Binding ButtonName}">
+      <!-- The full name: the button shares its row with the menu button and trims it (MFC-1265). -->
+      <ToolTip.Tip>
+        <TextBlock Text="{Binding ButtonToolTip}" TextWrapping="Wrap" />
+      </ToolTip.Tip>
       <DockPanel HorizontalSpacing="{DynamicResource Space.S}">
         <Panel DockPanel.Dock="Left" VerticalAlignment="Center">
           <PathIcon Classes="Small" Data="{StaticResource Icon.Library}" IsVisible="{Binding IsIdle}" />
@@ -70,7 +74,7 @@
             HorizontalAlignment="Center"
             ToolTip.Tip="{Binding RailToolTip}"
             AutomationProperties.Name="{Binding ButtonName}">
-      <PathIcon Classes="Small" Data="{StaticResource Icon.Library}" />
+      <PathIcon Data="{StaticResource Icon.Library}" />
     </Button>
 
     <TextBlock x:Name="Announcer"

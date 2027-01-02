@@ -6,11 +6,15 @@ The panel on the left of the main window (E13-S02) fills the shell's Navigation 
 
 | Section | Entries | Count |
 |---------|---------|-------|
-| Library | Dashboard (MFC-216, `docs/dashboard.md`), All media, Recently imported (the last 7 days, D053), Favorites (E11-S01), Pending review (E08-S01-T04), Duplicates (E12-S05-T03) | Items, Excluded ones not counted; Pending review counts analysed unreviewed items and Duplicates open groups, and both hide the count at 0 |
+| Library | Dashboard (MFC-216, `docs/dashboard.md`), All media, Recently imported (the last 7 days, D053), Favorites (E11-S01), Pending review (E08-S01-T04), Duplicates (E12-S05-T03) | Items, Excluded ones not counted; Pending review counts analysed unreviewed items and Duplicates open groups |
 | Folders | The indexed folders and, below each, its subfolders | Items in the folder and everything inside it |
 
 - **Adding a section:** another Epic implements `INavigationContributor` and registers it with `TryAddEnumerable` in its module. The contributor creates its `NavigationSection` once and updates its entries in `RefreshAsync`, using `NavigationEntry.Merge` so the existing entries keep their expanded and selected state. Pending review (E08-S01), Collections, Saved searches and the library switcher come this way. Sections are ordered by `Order`: Library is 0 and Folders is 100.
 - **Entries:** each has a label, an icon (a resource key), an optional count, an Offline flag, and the `BrowseScope` it selects. An entry with a child loader shows an expander, and its children load the first time it's expanded.
+- **Counts:** a zero shows nothing, in every section (D1468). A count ends where the icon of a section's button ends (`Padding.NavigationRow`).
+- **Hint rows** such as "No collections yet" are muted notes: they can't be clicked, focused or selected, and the rail leaves them out.
+- **Selection:** the selected row has `Brush.State.Selected` with `Brush.Border.Selected`, like tiles, pills and the rail (D1469).
+- **Header:** the menu button and the library switcher share one row, `Size.Toolbar` high with its line, so it meets the toolbar's line. The panel has no title. The switcher trims a long name and its tooltip gives all of it. In the rail the two icons are stacked.
 - **Section header:** a section can have an action (Folders: Manage folders…) and accept dropped folders (Folders: they're added through the folders dialog, `docs/indexed-folders.md`). Dropping anywhere on the panel goes to Folders.
 
 ## Scopes
@@ -37,5 +41,5 @@ The panel watches the open library's `IMediaItemRepository.Changed`. That event 
 
 ## Collapsed and saved state
 
-- **Collapsed panel:** the panel becomes a 66px icon rail (D108). It shows one icon per top-level entry, with an offline mark where needed and a divider between sections. The selected entry has the Figma selection fill and border, and tooltips show the label and count.
+- **Collapsed panel:** the panel becomes a 66px icon rail (D108). It shows one icon per top-level entry, with an offline mark where needed and a divider between sections. A section with nothing to show, such as Collections without one, has no place and no divider. All the rail's icons are `Size.Icon`. The selected entry has the Figma selection fill and border, and tooltips show the label and count.
 - **Collapsed sections:** their keys are saved with the window layout (`MainWindowLayout.CollapsedNavigationSections` in `settings.json`), so they're the same across libraries. View › Reset layout expands them again.

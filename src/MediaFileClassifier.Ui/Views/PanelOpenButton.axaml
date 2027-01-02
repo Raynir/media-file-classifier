@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MediaFileClassifier.Ui.ViewModels"
+             x:Class="MediaFileClassifier.Ui.Views.PanelOpenButton"
+             x:DataType="vm:MainWindowViewModel">
+  <!-- The buttons that reopen a collapsed panel (MFC-1027, D1470). PageHeaderRow keeps one of the two per side. -->
+  <Panel>
+    <Button x:Name="OpenNavigationButton"
+            Classes="Icon"
+            Margin="{DynamicResource Padding.Compact}"
+            Command="{Binding Commands[view.toggle-navigation]}"
+            ToolTip.Tip="{Binding Commands[view.toggle-navigation].ToolTip}"
+            AutomationProperties.Name="{Binding Commands[view.toggle-navigation].PlainLabel}">
+      <Button.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="Layout.Navigation.NeedsOpenButton" FallbackValue="{x:False}" />
+          <Binding Path="Regions.IsChromeVisible" FallbackValue="{x:False}" />
+        </MultiBinding>
+      </Button.IsVisible>
+      <PathIcon Data="{StaticResource Icon.PanelLeftOpen}" />
+    </Button>
+    <Button x:Name="OpenDetailsButton"
+            Classes="Icon"
+            Margin="{DynamicResource Padding.Compact}"
+            Command="{Binding Commands[view.toggle-details]}"
+            ToolTip.Tip="{Binding Commands[view.toggle-details].ToolTip}"
+            AutomationProperties.Name="{Binding Commands[view.toggle-details].PlainLabel}">
+      <Button.IsVisible>
+        <MultiBinding Converter="{x:Static BoolConverters.And}">
+          <Binding Path="Layout.Details.NeedsOpenButton" FallbackValue="{x:False}" />
+          <Binding Path="Regions.IsDetailsVisible" FallbackValue="{x:False}" />
+        </MultiBinding>
+      </Button.IsVisible>
+      <PathIcon Data="{StaticResource Icon.PanelRightOpen}" />
+    </Button>
+  </Panel>
+</UserControl>

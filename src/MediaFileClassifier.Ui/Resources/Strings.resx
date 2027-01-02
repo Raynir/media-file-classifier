@@ -26,9 +26,6 @@
   <data name="MainWindow_EmptyHint" xml:space="preserve">
     <value>Create a library or open an existing one to start indexing your media.</value>
   </data>
-  <data name="Navigation_Title" xml:space="preserve">
-    <value>Libraries</value>
-  </data>
   <data name="Navigation_Empty" xml:space="preserve">
     <value>No libraries yet.</value>
   </data>
@@ -10743,7 +10740,7 @@ Destination: {2}</value>
     <value>Dashboard</value>
   </data>
   <data name="Command_NoDetailsHere" xml:space="preserve">
-    <value>The dashboard has no details panel.</value>
+    <value>This page has no details panel.</value>
   </data>
   <data name="Setting_StartOnDashboard" xml:space="preserve">
     <value>Open the dashboard on startup</value>

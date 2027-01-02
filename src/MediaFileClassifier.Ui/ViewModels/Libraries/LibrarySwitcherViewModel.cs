@@ -431,7 +431,7 @@ public sealed partial class LibrarySwitcherViewModel : ViewModelBase, IDisposabl
 
         if (opener.IsOpening && opener.OpeningName is { } opening)
         {
-            ButtonText = localizer.Format("Switcher_Opening", opening);
+            ButtonText = ButtonToolTip = localizer.Format("Switcher_Opening", opening);
         }
     }
 

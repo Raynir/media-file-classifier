@@ -63,11 +63,6 @@ public sealed partial class NavigationEntry : NavigationNode
     public bool IsSelectable => Scope is not null || Open is not null;
 
     /// <summary>
-    /// Gets or sets a value indicating whether the count is hidden while it is 0.
-    /// </summary>
-    public bool HidesZeroCount { get; init; }
-
-    /// <summary>
     /// Gets or sets the actions of the entry's context menu, e.g. Rename and Delete for a collection. Empty for none.
     /// </summary>
     public IReadOnlyList<NavigationAction> Actions { get; set; } = [];
@@ -146,6 +141,9 @@ public sealed partial class NavigationEntry : NavigationNode
     /// Gets a value indicating whether the entry is a muted note, such as "No collections yet", not a place to go to.
     /// </summary>
     public bool IsMuted { get; init; }
+
+    /// <inheritdoc />
+    public override bool IsInteractive => !IsMuted;
 
     /// <summary>
     /// Gets how the label wraps: a muted note wraps, a name is trimmed.
@@ -291,10 +289,10 @@ public sealed partial class NavigationEntry : NavigationNode
     public partial string? CountPlaceholder { get; set; }
 
     /// <summary>
-    /// Gets the count as shown.
+    /// Gets the count as shown. A zero shows nothing (D1468).
     /// </summary>
     public string? CountText => Count is { } count
-        ? (count == 0 && HidesZeroCount ? null : Format.Number(count))
+        ? (count == 0 ? null : Format.Number(count))
         : CountPlaceholder;
 
     /// <summary>

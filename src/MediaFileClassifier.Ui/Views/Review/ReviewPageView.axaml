@@ -3,25 +3,28 @@
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Review"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:views="using:MediaFileClassifier.Ui.Views.Review"
+             xmlns:shv="using:MediaFileClassifier.Ui.Views"
              x:Class="MediaFileClassifier.Ui.Views.Review.ReviewPageView"
              x:DataType="vm:ReviewPageViewModel">
   <!-- Review page (E08-S01-T04, D622): progress, scope and order on top; the queue's content comes with E08-S02/S04. -->
   <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource Space.S}">
-    <StackPanel Grid.Row="0" Spacing="{DynamicResource Space.XS}">
-      <TextBlock Classes="Title" Text="{Binding Header}" />
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
-        <TextBlock x:Name="LeftLabel" Grid.Column="0" Text="{Binding LeftText}" VerticalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" />
-        <ProgressBar x:Name="ProgressBar"
-                     Grid.Column="1"
-                     Minimum="0"
-                     Maximum="100"
-                     Value="{Binding ProgressPercent}"
-                     IsIndeterminate="{Binding IsLoading}"
-                     VerticalAlignment="Center"
-                     AutomationProperties.Name="{Binding ProgressLabel}" />
-        <TextBlock x:Name="ProgressLabel" Grid.Column="2" Classes="Secondary" Text="{Binding ProgressText}" VerticalAlignment="Center" />
-      </Grid>
-    </StackPanel>
+    <shv:PageHeaderRow Grid.Row="0">
+      <StackPanel Spacing="{DynamicResource Space.XS}">
+        <TextBlock Classes="Title" Text="{Binding Header}" />
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+          <TextBlock x:Name="LeftLabel" Grid.Column="0" Text="{Binding LeftText}" VerticalAlignment="Center" FontWeight="{DynamicResource FontWeight.Title}" />
+          <ProgressBar x:Name="ProgressBar"
+                       Grid.Column="1"
+                       Minimum="0"
+                       Maximum="100"
+                       Value="{Binding ProgressPercent}"
+                       IsIndeterminate="{Binding IsLoading}"
+                       VerticalAlignment="Center"
+                       AutomationProperties.Name="{Binding ProgressLabel}" />
+          <TextBlock x:Name="ProgressLabel" Grid.Column="2" Classes="Secondary" Text="{Binding ProgressText}" VerticalAlignment="Center" />
+        </Grid>
+      </StackPanel>
+    </shv:PageHeaderRow>
 
     <WrapPanel Grid.Row="1" Orientation="Horizontal" ItemSpacing="{DynamicResource Space.L}" LineSpacing="{DynamicResource Space.S}">
       <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}">

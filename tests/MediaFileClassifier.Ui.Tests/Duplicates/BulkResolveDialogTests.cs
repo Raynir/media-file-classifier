@@ -39,7 +39,7 @@ public sealed class BulkResolveDialogTests
         var dialog = new BulkResolveDialogViewModel(Plan(skipped: 1), TestLocalizer.EnUs());
 
         Assert.Equal($"2 groups · 3 files to remove · {MediaFileClassifier.Ui.Localization.Format.FileSize(3072)} wasted", dialog.SummaryText);
-        Assert.Equal("1 groups have no file that can be kept and are left out.", dialog.SkippedText);
+        Assert.Equal("1 group has no file that can be kept and is left out.", dialog.SkippedText);
         Assert.Equal("Show all 3 file paths", dialog.PathsHeader);
         Assert.Equal(["D:\\b.jpg", "D:\\c.jpg", "D:\\e.jpg"], dialog.Paths);
         Assert.Equal(new DuplicateResolutionOptions(), dialog.Options);
@@ -81,7 +81,7 @@ public sealed class BulkResolveDialogTests
         var command = Assert.Single(sender.Resolved);
         Assert.Equal(2, command.Groups.Count);
         Assert.True(command.Options.MoveToTrash);
-        Assert.Equal("Resolved 2 groups: 1 files moved to the trash. 1 groups changed meanwhile and were left alone.", model.Status);
+        Assert.Equal("Resolved 2 groups: 1 file moved to the trash. 1 group changed meanwhile and was left alone.", model.Status);
         var report = Assert.Single(dialogs.Reports);
         Assert.True(report.HasProblems);
     }

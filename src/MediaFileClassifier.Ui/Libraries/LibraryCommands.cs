@@ -53,25 +53,25 @@ public sealed class LibraryCommands(
             IconKey = "Icon.FolderOpen",
             IsVisible = LibraryDialogs.IsSupported,
         });
-        var addFolder = registry.Add(new AppCommand(AddFolder, CommandGroups.Library, 115, "Command_AddFolder", AddFolderAsync)
+        var addFolder = registry.Add(new AppCommand(AddFolder, CommandGroups.Library, 200, "Command_AddFolder", AddFolderAsync)
         {
             IconKey = "Icon.FolderAdd",
             IsVisible = LibraryDialogs.IsSupported && platform is not null,
             WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
         });
-        var importFiles = registry.Add(new AppCommand(ImportFiles, CommandGroups.Library, 116, "Command_ImportFiles", () => importer?.PickAndImportAsync() ?? Task.CompletedTask)
+        var importFiles = registry.Add(new AppCommand(ImportFiles, CommandGroups.Library, 210, "Command_ImportFiles", () => importer?.PickAndImportAsync() ?? Task.CompletedTask)
         {
             IconKey = "Icon.Image",
             IsVisible = LibraryDialogs.IsSupported && importer?.CanPick == true,
             WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
         });
-        var folders = registry.Add(new AppCommand(ManageFolders, CommandGroups.Library, 120, "Command_ManageFolders", () => dialogs.ShowIndexedFoldersAsync())
+        var folders = registry.Add(new AppCommand(ManageFolders, CommandGroups.Library, 220, "Command_ManageFolders", () => dialogs.ShowIndexedFoldersAsync())
         {
             IconKey = "Icon.FolderOpen",
             IsVisible = LibraryDialogs.IsSupported,
             WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
         });
-        var delete = registry.Add(new AppCommand(DeleteLibrary, CommandGroups.Library, 190, "Command_DeleteLibrary", DeleteOpenLibraryAsync)
+        var delete = registry.Add(new AppCommand(DeleteLibrary, CommandGroups.Library, 600, "Command_DeleteLibrary", DeleteOpenLibraryAsync)
         {
             IconKey = "Icon.Delete",
             IsVisible = LibraryDialogs.IsSupported,

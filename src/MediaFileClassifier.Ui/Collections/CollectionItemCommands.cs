@@ -63,13 +63,13 @@ public sealed partial class CollectionItemCommands(
         ArgumentNullException.ThrowIfNull(registry);
 
         // Clicking the entry itself, e.g. from a keyboard shortcut, opens the picker.
-        var add = registry.Add(new AppCommand(AddTo, CommandGroups.Item, 400, "Command_AddToCollection", PickAsync)
+        var add = registry.Add(new AppCommand(AddTo, CommandGroups.Item, 500, "Command_AddToCollection", PickAsync)
         {
             IconKey = "Icon.Collection",
             AppliesTo = () => selection.Count > 0 && session.Current is not null,
             SubmenuLoader = LoadSubmenuAsync,
         });
-        var remove = registry.Add(new AppCommand(RemoveFrom, CommandGroups.Item, 410, "Command_RemoveFromCollection", membership.RemoveSelectedFromOpenAsync)
+        var remove = registry.Add(new AppCommand(RemoveFrom, CommandGroups.Item, 510, "Command_RemoveFromCollection", membership.RemoveSelectedFromOpenAsync)
         {
             AppliesTo = () => selection.Count > 0 && membership.OpenCollection() is not null,
             DynamicLabel = membership.RemoveLabel,
@@ -107,11 +107,11 @@ public sealed partial class CollectionItemCommands(
         if (ordering is not null)
         {
             // The manual order (D703): shown in the menus only while the collection is in that order with nothing narrowing it.
-            registry.Add(new AppCommand(MoveToStart, CommandGroups.Item, 420, "Command_MoveToStart", ordering.MoveToStartAsync)
+            registry.Add(new AppCommand(MoveToStart, CommandGroups.Item, 520, "Command_MoveToStart", ordering.MoveToStartAsync)
             {
                 AppliesTo = () => selection.Count > 0 && ordering.CanReorder,
             });
-            registry.Add(new AppCommand(MoveToEnd, CommandGroups.Item, 421, "Command_MoveToEnd", ordering.MoveToEndAsync)
+            registry.Add(new AppCommand(MoveToEnd, CommandGroups.Item, 530, "Command_MoveToEnd", ordering.MoveToEndAsync)
             {
                 AppliesTo = () => selection.Count > 0 && ordering.CanReorder,
             });
@@ -130,7 +130,7 @@ public sealed partial class CollectionItemCommands(
         if (covers is not null)
         {
             // One item, inside an open collection (E11-S03, D704): the cover is pinned and stays when the order changes.
-            var cover = registry.Add(new AppCommand(SetAsCover, CommandGroups.Item, 430, "Command_SetAsCover", covers.SetSelectionAsCoverAsync)
+            var cover = registry.Add(new AppCommand(SetAsCover, CommandGroups.Item, 540, "Command_SetAsCover", covers.SetSelectionAsCoverAsync)
             {
                 AppliesTo = () => covers.CanSetSelectionAsCover,
             });

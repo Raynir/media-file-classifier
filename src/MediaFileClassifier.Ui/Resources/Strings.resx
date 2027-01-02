@@ -478,13 +478,13 @@
     <value>E_xit</value>
   </data>
   <data name="Command_ThemeSystem" xml:space="preserve">
-    <value>_System theme</value>
+    <value>_System</value>
   </data>
   <data name="Command_ThemeLight" xml:space="preserve">
-    <value>_Light theme</value>
+    <value>_Light</value>
   </data>
   <data name="Command_ThemeDark" xml:space="preserve">
-    <value>Dar_k theme</value>
+    <value>Dar_k</value>
   </data>
   <data name="Command_PseudoLocalization" xml:space="preserve">
     <value>_Pseudo-localisation</value>
@@ -844,7 +844,7 @@
     <value>Cancel</value>
   </data>
   <data name="Command_NewLibrary" xml:space="preserve">
-    <value>_New library…</value>
+    <value>Create _library…</value>
   </data>
   <data name="Welcome_Title" xml:space="preserve">
     <value>Welcome to Media File Classifier</value>
@@ -3400,6 +3400,15 @@
   <data name="Command_Analyze" xml:space="preserve">
     <value>_Analyze</value>
     <comment>Item menu: analyze the selected items.</comment>
+  </data>
+  <data name="Menu_GoTo" xml:space="preserve">
+    <value>_Go to</value>
+  </data>
+  <data name="Menu_Theme" xml:space="preserve">
+    <value>_Theme</value>
+  </data>
+  <data name="Menu_Maintenance" xml:space="preserve">
+    <value>Mai_ntenance</value>
   </data>
   <data name="Menu_AnalyzeOnly" xml:space="preserve">
     <value>Analyze only _with</value>

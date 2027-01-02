@@ -30,14 +30,15 @@ public sealed class RescanCommands(ISender sender, RescanRunner runner, Localize
     /// <inheritdoc />
     public void Register(CommandRegistry registry)
     {
-        var rescan = registry.Add(new AppCommand(Rescan, CommandGroups.Library, 125, "Command_Rescan", RescanAsync)
+        var rescan = registry.Add(new AppCommand(Rescan, CommandGroups.Library, 230, "Command_Rescan", RescanAsync)
         {
             IconKey = "Icon.Rescan",
             IsVisible = IsSupported,
             WhyDisabled = NoLibrary,
         });
-        var removeMissing = registry.Add(new AppCommand(RemoveMissing, CommandGroups.Library, 130, "Command_RemoveMissing", RemoveMissingAsync)
+        var removeMissing = registry.Add(new AppCommand(RemoveMissing, CommandGroups.Library, 330, "Command_RemoveMissing", RemoveMissingAsync)
         {
+            Submenu = "Menu_Maintenance",
             IconKey = "Icon.Delete",
             IsVisible = IsSupported,
             WhyDisabled = NoLibrary,

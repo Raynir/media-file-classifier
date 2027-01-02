@@ -65,7 +65,7 @@ public sealed partial class ImportMetadataCommands(
         }
 
         runner.Start();
-        var import = registry.Add(new AppCommand(ImportMetadata, CommandGroups.Library, 245, "Command_ImportMetadata", OpenAsync)
+        var import = registry.Add(new AppCommand(ImportMetadata, CommandGroups.Library, 530, "Command_ImportMetadata", OpenAsync)
         {
             IconKey = "Icon.FolderOpen",
             WhyDisabled = WhyDisabled,
@@ -78,7 +78,7 @@ public sealed partial class ImportMetadataCommands(
         registry.Add(new AppCommand(ShowDetails, CommandGroups.ShortcutOnly, 0, "Import_Failed_Details",
             // The toast stays when the library changes or the failure was seen: then there's nothing left to show.
             () => runner.State == ImportRunState.Idle ? Task.CompletedTask : dialog.ShowAsync(null)));
-        var last = pages is null ? null : registry.Add(new AppCommand(LastReport, CommandGroups.Library, 246, "Command_LastImportReport", () => pages.Value.ShowImportReport())
+        var last = pages is null ? null : registry.Add(new AppCommand(LastReport, CommandGroups.Library, 540, "Command_LastImportReport", () => pages.Value.ShowImportReport())
         {
             AppliesTo = () => hasReport,
             WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,

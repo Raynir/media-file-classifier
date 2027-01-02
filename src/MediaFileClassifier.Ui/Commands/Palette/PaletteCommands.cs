@@ -23,7 +23,7 @@ public sealed class PaletteCommands : ICommandContributor
 
     /// <inheritdoc />
     public void Register(CommandRegistry registry)
-        => registry.Add(new AppCommand(Open, CommandGroups.View, 900, "Command_CommandPalette", () => state.IsOpen = !state.IsOpen)
+        => registry.Add(new AppCommand(Open, CommandGroups.Tools, 300, "Command_CommandPalette", () => state.IsOpen = !state.IsOpen)
         {
             IconKey = "Icon.Search",
         });

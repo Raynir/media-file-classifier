@@ -25,23 +25,29 @@ public sealed class NavigationCommands(IServiceProvider services, Localizer loca
     /// <summary>Command ID: open the dashboard (E15-S05-T01).</summary>
     public const string ShowDashboard = "view.dashboard";
 
+    /// <summary>Resource key of the View menu's submenu with the pages.</summary>
+    public const string GoToSubmenu = "Menu_GoTo";
+
     /// <inheritdoc />
     public void Register(CommandRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        var command = registry.Add(new AppCommand(ShowRecentlyImported, CommandGroups.Library, 105, "Command_ShowRecentlyImported", ShowRecentlyImportedEntry)
+        var command = registry.Add(new AppCommand(ShowRecentlyImported, CommandGroups.View, 110, "Command_ShowRecentlyImported", ShowRecentlyImportedEntry)
         {
+            Submenu = GoToSubmenu,
             IconKey = "Icon.Status.Pending",
             WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
         });
-        var suggestions = registry.Add(new AppCommand(ShowNewSuggestions, CommandGroups.Library, 135, "Command_ShowNewSuggestions", () => SelectEntry(LibraryNavigation.NewSuggestionsKey))
+        var suggestions = registry.Add(new AppCommand(ShowNewSuggestions, CommandGroups.View, 130, "Command_ShowNewSuggestions", () => SelectEntry(LibraryNavigation.NewSuggestionsKey))
         {
+            Submenu = GoToSubmenu,
             IconKey = "Icon.Provenance.NewSuggestion",
             WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
         });
-        var dashboard = registry.Add(new AppCommand(ShowDashboard, CommandGroups.View, 155, "Command_ShowDashboard", () => SelectEntry(LibraryNavigation.DashboardKey))
+        var dashboard = registry.Add(new AppCommand(ShowDashboard, CommandGroups.View, 100, "Command_ShowDashboard", () => SelectEntry(LibraryNavigation.DashboardKey))
         {
+            Submenu = GoToSubmenu,
             IconKey = "Icon.Dashboard",
             WhyDisabled = () => session?.Current is null ? localizer.Get("Command_NoLibraryOpen") : null,
         });

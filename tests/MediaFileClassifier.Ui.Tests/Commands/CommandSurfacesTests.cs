@@ -97,7 +97,8 @@ public sealed class CommandSurfacesTests
             .Single(item => item.DataContext is MenuGroupViewModel { Group: "view" });
         viewMenu.Open();
         Dispatcher.UIThread.RunJobs();
-        var submenu = (MenuItem)viewMenu.ContainerFromItem(viewModel.Menu.Groups.Single(group => group.Group == "view").Items[0])!;
+        var submenu = (MenuItem)viewMenu.ContainerFromItem(viewModel.Menu.Groups.Single(group => group.Group == "view").Items
+            .Single(entry => entry is MenuSubmenu { HeaderKey: "Menu_NavigationPanel" }))!;
         submenu.Open();
         Dispatcher.UIThread.RunJobs();
         var menuItem = (MenuItem)submenu.ContainerFromItem(command)!;

@@ -17,7 +17,7 @@ public sealed class ProcessingCommands(ProcessingPanelPresenter presenter) : ICo
     {
         ArgumentNullException.ThrowIfNull(registry);
 
-        registry.Add(new AppCommand(OpenQueue, CommandGroups.View, 160, "Command_ProcessingQueue", presenter.Show)
+        registry.Add(new AppCommand(OpenQueue, CommandGroups.Tools, 200, "Command_ProcessingQueue", presenter.Show)
         {
             IconKey = "Icon.Status.Pending",
             IsVisible = ProcessingPanelPresenter.IsSupported,

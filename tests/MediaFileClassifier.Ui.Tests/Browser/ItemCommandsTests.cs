@@ -41,7 +41,7 @@ public sealed class ItemCommandsTests
 
         var entries = bed.Menu.Build();
         Assert.Equal(
-            [ItemCommands.OpenInDefaultApp, ItemCommands.Reveal, "-", ItemCommands.CopyPath],
+            [ItemCommands.OpenInDefaultApp, ItemCommands.Reveal, ItemCommands.CopyPath],
             entries.Select(entry => (entry as AppCommand)?.Id ?? "-"));
         Assert.All(entries.OfType<AppCommand>(), command => Assert.True(command.IsEnabled));
     }

@@ -51,12 +51,12 @@ public sealed partial class ExportMetadataCommands(
         runner.Start();
         AppCommand[] commands =
         [
-            registry.Add(new AppCommand(ExportMetadata, CommandGroups.Library, 240, "Command_ExportMetadata", () => OpenAsync(PackageScope.Library))
+            registry.Add(new AppCommand(ExportMetadata, CommandGroups.Library, 520, "Command_ExportMetadata", () => OpenAsync(PackageScope.Library))
             {
                 IconKey = "Icon.Download",
                 WhyDisabled = WhyDisabled,
             }),
-            registry.Add(new AppCommand(ExportSelection, CommandGroups.Item, 940, "Command_ExportSelection", () => OpenAsync(PackageScope.Selection))
+            registry.Add(new AppCommand(ExportSelection, CommandGroups.Item, 670, "Command_ExportSelection", () => OpenAsync(PackageScope.Selection))
             {
                 IconKey = "Icon.Download",
                 AppliesTo = () => selection.Count > 0,

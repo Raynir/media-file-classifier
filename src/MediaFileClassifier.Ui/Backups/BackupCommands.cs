@@ -35,12 +35,12 @@ public sealed class BackupCommands(
 
         AppCommand[] commands =
         [
-            registry.Add(new AppCommand(BackUp, CommandGroups.Library, 130, "Command_BackUpLibrary", dialogs.ShowBackUpAsync)
+            registry.Add(new AppCommand(BackUp, CommandGroups.Library, 500, "Command_BackUpLibrary", dialogs.ShowBackUpAsync)
             {
                 IconKey = "Icon.Download",
                 WhyDisabled = WhyBackUpDisabled,
             }),
-            registry.Add(new AppCommand(Restore, CommandGroups.Library, 131, "Command_RestoreLibrary", RestoreAsync)
+            registry.Add(new AppCommand(Restore, CommandGroups.Library, 510, "Command_RestoreLibrary", RestoreAsync)
             {
                 IconKey = "Icon.History",
                 WhyDisabled = WhyRestoreDisabled,

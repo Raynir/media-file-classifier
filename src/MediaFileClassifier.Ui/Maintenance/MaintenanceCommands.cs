@@ -50,32 +50,37 @@ public sealed class MaintenanceCommands(
 
         AppCommand[] commands =
         [
-            registry.Add(new AppCommand(RefreshIndex, CommandGroups.Library, 200, "Command_RefreshIndex", RefreshIndexAsync)
+            registry.Add(new AppCommand(RefreshIndex, CommandGroups.Library, 340, "Command_RefreshIndex", RefreshIndexAsync)
             {
+                Submenu = "Menu_Maintenance",
                 IconKey = "Icon.Search",
                 IsVisible = MaintenanceDialogs.IsSupported,
                 WhyDisabled = NoLibrary,
             }),
-            registry.Add(new AppCommand(RegenerateThumbnails, CommandGroups.Library, 210, "Command_RegenerateThumbnails", RegenerateThumbnailsAsync)
+            registry.Add(new AppCommand(RegenerateThumbnails, CommandGroups.Library, 350, "Command_RegenerateThumbnails", RegenerateThumbnailsAsync)
             {
+                Submenu = "Menu_Maintenance",
                 IconKey = "Icon.Image",
                 IsVisible = MaintenanceDialogs.IsSupported,
                 WhyDisabled = NoLibrary,
             }),
-            registry.Add(new AppCommand(RedoVideos, CommandGroups.Library, 215, "Command_RedoVideos", RedoVideosAsync)
+            registry.Add(new AppCommand(RedoVideos, CommandGroups.Library, 360, "Command_RedoVideos", RedoVideosAsync)
             {
+                Submenu = "Menu_Maintenance",
                 IconKey = "Icon.Image",
                 IsVisible = MaintenanceDialogs.IsSupported,
                 WhyDisabled = NoLibrary,
             }),
-            registry.Add(new AppCommand(CheckIntegrity, CommandGroups.Library, 220, "Command_CheckIntegrity", CheckIntegrityAsync)
+            registry.Add(new AppCommand(CheckIntegrity, CommandGroups.Library, 400, "Command_CheckIntegrity", CheckIntegrityAsync)
             {
+                Submenu = "Menu_Maintenance",
                 IconKey = "Icon.Info",
                 IsVisible = MaintenanceDialogs.IsSupported,
                 WhyDisabled = NoLibrary,
             }),
-            registry.Add(new AppCommand(CompactDatabase, CommandGroups.Library, 230, "Command_CompactDatabase", CompactDatabaseAsync)
+            registry.Add(new AppCommand(CompactDatabase, CommandGroups.Library, 410, "Command_CompactDatabase", CompactDatabaseAsync)
             {
+                Submenu = "Menu_Maintenance",
                 IsVisible = MaintenanceDialogs.IsSupported,
                 WhyDisabled = NoLibrary,
             }),

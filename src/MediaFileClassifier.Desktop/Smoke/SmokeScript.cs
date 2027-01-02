@@ -43,7 +43,7 @@ internal static class SmokeScript
     {
         "library", "window", "select", "command", "focus", "scroll-to", "key", "type", "wait", "wait-for", "shot", "seed-keyframes", "seed-analyzed", "seed-transcript", "details-tab", "seed-match", "seed-review", "seed-confidence", "choose-keyframe", "click-match-row", "capability", "setting", "start", "dialog-click", "dialog-type", "dialog-key", "popup-key", "popup-type", "popup-shot", "dialog-focus", "dialog-shot", "dialog-size",
         "damage-library", "unplug-folder", "plug-folder", "allow-error", "import-files", "dialog-select", "drag-over", "drop", "seed-activity", "seed-crash", "seed-duplicates", "seed-visual-duplicates", "seed-custom-fields",
-        "folder-mode", "overdue-backup", "expect-backups", "backup-folder", "swap-drive", "nav", "dialog-scroll", "seed-runs", "seed-history", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy", "pointer", "notify", "hide-window", "show-window",
+        "folder-mode", "overdue-backup", "expect-backups", "backup-folder", "swap-drive", "nav", "dialog-scroll", "seed-runs", "seed-history", "drop-on", "drop-collection", "drop-collection-refused", "expand", "entry-action", "main-menu", "context-menu", "drop-reorder", "force-busy", "gallery", "save-as", "open-file", "block-backups", "activate-search-model", "describe", "exclude", "add-copy", "pointer", "notify", "hide-window", "show-window",
     };
 
     /// <summary>
@@ -196,6 +196,9 @@ internal static class SmokeScript
                 break;
             case "backup-folder":
                 error = step.Argument.Length > 0 ? null : "expected a folder, or 'default'";
+                break;
+            case "main-menu" or "context-menu":
+                error = step.Argument.Length > 0 ? null : "expected a menu group such as library, a control or a navigation entry, or 'close'";
                 break;
             case "nav":
                 error = step.Argument.Length > 0 ? null : "expected a navigation entry key, e.g. duplicates";

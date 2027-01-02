@@ -11,6 +11,19 @@ namespace MediaFileClassifier.Ui.Commands;
 /// </summary>
 public sealed class MenuSeparator : ObservableObject, IMenuEntry
 {
+    private readonly Func<bool>? isVisible;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MenuSeparator"/> class.
+    /// </summary>
+    /// <param name="isVisible">Whether the line is shown, or <see langword="null"/> for always.</param>
+    public MenuSeparator(Func<bool>? isVisible = null) => this.isVisible = isVisible;
+
+    /// <summary>
+    /// Reads the visibility again.
+    /// </summary>
+    public void Refresh() => OnPropertyChanged(nameof(IsVisible));
+
     /// <inheritdoc />
     public string Label => "-";
 
@@ -18,7 +31,7 @@ public sealed class MenuSeparator : ObservableObject, IMenuEntry
     public string PlainLabel => string.Empty;
 
     /// <inheritdoc />
-    public bool IsVisible => true;
+    public bool IsVisible => isVisible?.Invoke() ?? true;
 
     /// <inheritdoc />
     ICommand? IMenuEntry.Command => null;

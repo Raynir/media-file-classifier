@@ -14,6 +14,6 @@ public sealed class NotificationCommands(NotificationPanelState state) : IComman
     public void Register(CommandRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(registry);
-        registry.Add(new AppCommand(Toggle, CommandGroups.View, 145, "Command_Notifications", state.Toggle) { IconKey = "Icon.Bell" });
+        registry.Add(new AppCommand(Toggle, CommandGroups.View, 330, "Command_Notifications", state.Toggle) { IconKey = "Icon.Bell" });
     }
 }

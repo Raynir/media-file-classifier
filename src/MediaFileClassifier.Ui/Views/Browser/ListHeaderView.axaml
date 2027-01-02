@@ -54,7 +54,7 @@
           <DockPanel Margin="{DynamicResource Padding.Badge}">
             <TextBlock DockPanel.Dock="Right" Text="{Binding SortGlyph}" Classes="Secondary" />
             <TextBlock Text="{Binding Header}" Classes="Secondary" TextTrimming="CharacterEllipsis" />
-            <!-- The favorite column has no title: its star says what it is, and the tooltip names it. -->
+            <!-- The favorite column has no title: its heart says what it is, and the tooltip names it. -->
             <Path Classes="HeaderIcon"
                   Data="{StaticResource Icon.Favorite}"
                   IsVisible="{Binding HasHeaderIcon}"

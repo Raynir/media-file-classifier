@@ -111,6 +111,16 @@
       <Setter Property="Opacity" Value="1" />
       <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
+    <!-- A heart: outline when off, filled red when on (D1472). -->
+    <Style Selector="Border.TileFavorite Path">
+      <Setter Property="Data" Value="{StaticResource Icon.FavoriteOutline}" />
+    </Style>
+    <Style Selector="Border.TileFavorite.IsFavorite Path">
+      <Setter Property="Data" Value="{StaticResource Icon.Favorite}" />
+    </Style>
+    <Style Selector="Border.TileMarker.TileFavorite.IsFavorite Path">
+      <Setter Property="Fill" Value="{DynamicResource Brush.Overlay.Favorite}" />
+    </Style>
     <!-- The list view (E14-S02): one item per row, cells laid out by the list's columns. -->
     <Style Selector="Border.ListRow">
       <Setter Property="Height" Value="{x:Static vm:ThumbnailGridViewModel.ListRowHeight}" />
@@ -157,6 +167,9 @@
       <Setter Property="Height" Value="{DynamicResource Size.Icon.Small}" />
       <Setter Property="Stretch" Value="Uniform" />
       <Setter Property="Fill" Value="{DynamicResource Brush.Text.Primary}" />
+    </Style>
+    <Style Selector="Border.ListFavorite.IsFavorite Path">
+      <Setter Property="Fill" Value="{DynamicResource Brush.Status.Error.Foreground}" />
     </Style>
     <Style Selector="Border.ListRow:pointerover Border.TileFavorite">
       <Setter Property="Opacity" Value="0.75" />
@@ -243,7 +256,7 @@
                       Classes.IsFavorite="{Binding IsFavorite}"
                       ToolTip.Tip="{l:Loc Tile_Favorite}"
                       AutomationProperties.Name="{l:Loc Tile_Favorite}">
-                <Path Data="{StaticResource Icon.Favorite}" />
+                <Path />
               </Border>
               <Border Classes="TileMarker" IsVisible="{Binding DurationText, Converter={x:Static ObjectConverters.IsNotNull}}">
                 <TextBlock Text="{Binding DurationText}" FontSize="{DynamicResource FontSize.Caption}" />
@@ -366,7 +379,7 @@
                     Classes.IsFavorite="{Binding IsFavorite}"
                     ToolTip.Tip="{l:Loc Tile_Favorite}"
                     AutomationProperties.Name="{l:Loc Tile_Favorite}">
-              <Path Data="{StaticResource Icon.Favorite}" />
+              <Path />
             </Border>
           </views:ListCellsPanel>
           <Border Classes="ListFocus" />

@@ -21,14 +21,14 @@ The UI takes every colour, size and font setting from design tokens (E13-S06). T
 
 | Group | Keys | Notes |
 |-------|------|-------|
-| Surfaces | `Brush.Surface.Window`, `.Panel`, `.Content`, `.Tile`, `.Control`, `.Input`, `.Tooltip`; `Brush.Scrim`; `Brush.Overlay.Background`, `.Foreground` | `Brush.Scrim` dims the window behind an overlay; it isn't in Figma. `Brush.Overlay.*` draw markers over a thumbnail, such as a video's duration (E14-S01). |
+| Surfaces | `Brush.Surface.Window`, `.Panel`, `.Content`, `.Tile`, `.Control`, `.Input`, `.Tooltip`; `Brush.Scrim`; `Brush.Overlay.Background`, `.Foreground`, `.Favorite` | `Brush.Scrim` dims the window behind an overlay; it isn't in Figma. `Brush.Overlay.*` draw markers over a thumbnail, such as a video's duration (E14-S01). |
 | Borders | `Brush.Border.Divider`, `.Control`, `.Selected`; `Border.Thin`, `Border.FocusRing` (the keyboard focus ring, drawn in `Brush.State.Focus`) | |
 | Text and icons | `Brush.Text.Primary`, `.Secondary`, `.Tertiary`, `.Placeholder`; `Brush.Icon` | |
 | States | `Brush.State.Hover`, `.Pressed`, `.Selected`, `.Focus`; `Opacity.Disabled`, `Opacity.Inactive` | |
 | Item status | `Brush.Status.<Status>.Foreground` and `.Background`; `Icon.Status.<Status>` | `<Status>` is `Pending`, `Error`, `Missing`, `Offline` or `Excluded`. |
 | Provenance | `Brush.Provenance.<Slot>.Foreground` and `.Background`; `Icon.Provenance.<Slot>` | `<Slot>` is `Ai`, `Edited`, `Accepted` or `NewSuggestion`. The look is designed in E07-S11-T01 (M3). |
 | Charts | `Brush.Chart.Images`, `.Animated`, `.Videos` | One colour per media type on the dashboard, always with a text label beside it. |
-| Spacing | `Space.XS` 4, `.S` 8, `.M` 12, `.L` 16, `.XL` 20, `.XXL` 24; `Padding.Panel`, `.Header`, `.NavigationHeader`, `.NavigationRow`, `.Control`, `.Compact`, `.PageRow`, `.ScrollBarInset`, `.Strip`, `.Badge`, `.StatusSegment`, `.Toolbar`, `.Group`, `.Row`, `.Grid`, `.TileRow`, `.TileInfo` | |
+| Spacing | `Space.XS` 4, `.S` 8, `.M` 12, `.L` 16, `.XL` 20, `.XXL` 24; `Padding.Panel`, `.Header`, `.NavigationHeader`, `.NavigationRow`, `.Control`, `.Compact`, `.PageRow`, `.Details.Tab`, `.Details.TabStrip`, `.Details.Block`, `.ScrollBarInset`, `.Strip`, `.Badge`, `.StatusSegment`, `.Toolbar`, `.Group`, `.Row`, `.Grid`, `.TileRow`, `.TileInfo` | |
 | Radii | `Radius.None`, `.Control`, `.Tile`, `.Tooltip`, `.Pill` | |
 | Typography | `Font.Family`; `FontSize.Title`, `.Subtitle`, `.Body`, `.Caption`, `.Badge`; `FontWeight.Title`, `.Label`, `.Body` | Figma uses Roboto. The app bundles Inter until the font is decided. |
 | Layout | `Size.Navigation.Expanded`, `.Collapsed`, `Size.DetailsPanel`, `.Collapsed`, `Size.Splitter`, `Size.StatusBar`, `Size.Dialog.Width`, `.MaxHeight`, `Size.Toolbar`, `.SearchMin`, `Size.NavigationHeader`, `Size.ContentHeader`, `Size.Control`, `Size.Control.Small`, `Size.Chip`, `Size.Icon`, `.Small`, `.Medium`, `.Large`, `Size.Tile.Width`, `.Height`, `Size.ListRow`, `Size.SettingControl` | The expanded panel widths are defaults: the user resizes the panels, and `ShellLayout` keeps their limits. `Size.DetailsPanel.Collapsed`, `Size.StatusBar` and `Size.Dialog.*` and `Size.Toolbar.SearchMin` aren't in Figma. |

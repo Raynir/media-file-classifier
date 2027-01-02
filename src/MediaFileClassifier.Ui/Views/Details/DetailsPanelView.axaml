@@ -21,8 +21,28 @@
     </Style>
     <Style Selector="TabItem">
       <Setter Property="MinHeight" Value="{DynamicResource Size.Details.Tab}" />
-      <Setter Property="FontSize" Value="{DynamicResource FontSize.Subtitle}" />
-      <Setter Property="Padding" Value="{DynamicResource Padding.Tab}" />
+      <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}" />
+      <Setter Property="Padding" Value="{DynamicResource Padding.Details.Tab}" />
+    </Style>
+    <!-- Fluent's template with a strip that scrolls sideways, for a narrow panel or longer words; the content has no inset of its own. -->
+    <Style Selector="TabControl#DetailsTabs">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <DockPanel>
+            <ScrollViewer x:Name="TabStripScroller"
+                          DockPanel.Dock="Top"
+                          HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled">
+              <ItemsPresenter Name="PART_ItemsPresenter"
+                              Margin="{DynamicResource Padding.Details.TabStrip}"
+                              ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </ScrollViewer>
+            <ContentPresenter Name="PART_SelectedContentHost"
+                              Content="{TemplateBinding SelectedContent}"
+                              ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+          </DockPanel>
+        </ControlTemplate>
+      </Setter>
     </Style>
     <!-- Tag chips, as in Figma 29:2900. -->
     <Style Selector="Border.Chip">
@@ -51,8 +71,8 @@
                 ToolTip.Tip="{l:Loc Details_Preview_Toggle}"
                 AutomationProperties.Name="{l:Loc Details_Preview_Toggle}">
           <Panel>
-            <PathIcon Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding IsPreviewExpanded}" />
-            <PathIcon Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding !IsPreviewExpanded}" />
+            <PathIcon Classes="Medium" Data="{StaticResource Icon.ChevronUp}" IsVisible="{Binding IsPreviewExpanded}" />
+            <PathIcon Classes="Medium" Data="{StaticResource Icon.ChevronDown}" IsVisible="{Binding !IsPreviewExpanded}" />
           </Panel>
         </Button>
         <TextBlock Classes="FieldLabel" Text="{l:Loc Details_Preview}" VerticalAlignment="Center" Margin="{DynamicResource Padding.Compact}" />
@@ -104,7 +124,7 @@
                     Command="{Binding Commands[viewer.open]}"
                     ToolTip.Tip="{Binding Commands[viewer.open].ToolTip}"
                     AutomationProperties.Name="{Binding Commands[viewer.open].PlainLabel}">
-              <PathIcon Data="{StaticResource Icon.FullScreen}" />
+              <PathIcon Classes="Medium" Data="{StaticResource Icon.FullScreen}" />
             </Button>
           </Border>
           <!-- Zoom: the level, then Fit and 100%. Hidden while a video plays here. -->
@@ -331,7 +351,7 @@
                 ToolTip.Tip="{Binding Commands[item.open-default-app].ToolTip}"
                 ToolTip.ShowOnDisabled="True"
                 AutomationProperties.Name="{Binding Commands[item.open-default-app].PlainLabel}">
-          <PathIcon Data="{StaticResource Icon.OpenExternal}" />
+          <PathIcon Classes="Medium" Data="{StaticResource Icon.OpenExternal}" />
         </Button>
         <Button Classes="Icon"
                 Command="{Binding Commands[item.reveal]}"
@@ -339,7 +359,7 @@
                 ToolTip.Tip="{Binding Commands[item.reveal].ToolTip}"
                 ToolTip.ShowOnDisabled="True"
                 AutomationProperties.Name="{Binding Commands[item.reveal].PlainLabel}">
-          <PathIcon Data="{StaticResource Icon.FolderOpen}" />
+          <PathIcon Classes="Medium" Data="{StaticResource Icon.FolderOpen}" />
         </Button>
         <Button Classes="Icon"
                 Classes.Favorited="{Binding Commands[item.favorite].IsChecked}"
@@ -348,7 +368,10 @@
                 ToolTip.Tip="{Binding Commands[item.favorite].ToolTip}"
                 ToolTip.ShowOnDisabled="True"
                 AutomationProperties.Name="{Binding Commands[item.favorite].PlainLabel}">
-          <PathIcon Data="{StaticResource Icon.Favorite}" />
+          <Panel>
+            <PathIcon Classes="Medium" Data="{StaticResource Icon.FavoriteOutline}" IsVisible="{Binding !Commands[item.favorite].IsChecked}" />
+            <PathIcon Classes="Medium" Data="{StaticResource Icon.Favorite}" IsVisible="{Binding Commands[item.favorite].IsChecked}" />
+          </Panel>
         </Button>
         <Button Classes="Icon"
                 Command="{Binding Commands[item.find-similar]}"
@@ -356,7 +379,7 @@
                 ToolTip.Tip="{Binding Commands[item.find-similar].ToolTip}"
                 ToolTip.ShowOnDisabled="True"
                 AutomationProperties.Name="{Binding Commands[item.find-similar].PlainLabel}">
-          <PathIcon Data="{StaticResource Icon.Search}" />
+          <PathIcon Classes="Medium" Data="{StaticResource Icon.Search}" />
         </Button>
         <Button Classes="Icon"
                 Command="{Binding Commands[item.remove]}"
@@ -364,7 +387,7 @@
                 ToolTip.Tip="{Binding Commands[item.remove].ToolTip}"
                 ToolTip.ShowOnDisabled="True"
                 AutomationProperties.Name="{Binding Commands[item.remove].PlainLabel}">
-          <PathIcon Data="{StaticResource Icon.Delete}" />
+          <PathIcon Classes="Medium" Data="{StaticResource Icon.Delete}" />
         </Button>
       </StackPanel>
       <!-- Paired RAW files (MFC-675): they are hidden from the lists, so they are named here. -->
@@ -396,13 +419,18 @@
 
     <!-- Overview and Technical. -->
     <TabControl x:Name="DetailsTabs" SelectedIndex="{Binding SelectedTab}">
+      <TabControl.ItemsPanel>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </TabControl.ItemsPanel>
       <TabItem Header="{l:Loc Details_Tab_Overview}">
         <Panel>
           <DockPanel IsVisible="{Binding IsSingleEdit}">
             <!-- Why it matched (E09-S06-T02, D885): only while a search is active and matched this item. -->
             <Expander x:Name="WhyCard"
                       DockPanel.Dock="Top"
-                      Margin="{DynamicResource Padding.Compact}"
+                      Margin="{DynamicResource Padding.Details.Block}"
                       IsVisible="{Binding WhyCard.IsVisible}"
                       IsExpanded="{Binding WhyCard.IsExpanded, Mode=TwoWay}"
                       Header="{Binding WhyCard.Title}"
@@ -515,7 +543,7 @@
         </ScrollViewer>
       </TabItem>
       <TabItem Header="{l:Loc Details_Tab_Transcript}" IsVisible="{Binding HasTranscriptTab}">
-        <v:TranscriptTabView DataContext="{Binding Transcript}" />
+        <v:TranscriptTabView DataContext="{Binding Transcript}" Margin="{DynamicResource Padding.Details.Block}" />
       </TabItem>
       <TabItem Header="{l:Loc Details_Tab_History}" IsVisible="{Binding History, Converter={x:Static ObjectConverters.IsNotNull}}">
         <v:HistoryTabView DataContext="{Binding History}" />

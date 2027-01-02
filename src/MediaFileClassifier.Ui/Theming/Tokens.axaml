@@ -23,6 +23,8 @@
       <!-- Markers drawn over a thumbnail, e.g. a video's duration (E14-S01): light on dark in both themes. -->
       <SolidColorBrush x:Key="Brush.Overlay.Background" Color="#B3000000" />
       <SolidColorBrush x:Key="Brush.Overlay.Foreground" Color="#FFFFFF" />
+      <!-- A favorite's filled heart on a dark overlay: tiles and the viewer (D1472). -->
+      <SolidColorBrush x:Key="Brush.Overlay.Favorite" Color="#FF8A80" />
       <!-- The full-screen viewer (E14-S08): pictures need a near-black ground, the same in both themes. -->
       <SolidColorBrush x:Key="Brush.Viewer.Background" Color="#0B0B0B" />
       <SolidColorBrush x:Key="Brush.Viewer.Bar" Color="#B3000000" />
@@ -88,6 +90,8 @@
       <!-- Markers drawn over a thumbnail, e.g. a video's duration (E14-S01): light on dark in both themes. -->
       <SolidColorBrush x:Key="Brush.Overlay.Background" Color="#B3000000" />
       <SolidColorBrush x:Key="Brush.Overlay.Foreground" Color="#FFFFFF" />
+      <!-- A favorite's filled heart on a dark overlay: tiles and the viewer (D1472). -->
+      <SolidColorBrush x:Key="Brush.Overlay.Favorite" Color="#FF8A80" />
       <!-- The full-screen viewer (E14-S08): pictures need a near-black ground, the same in both themes. -->
       <SolidColorBrush x:Key="Brush.Viewer.Background" Color="#0B0B0B" />
       <SolidColorBrush x:Key="Brush.Viewer.Bar" Color="#B3000000" />
@@ -197,6 +201,11 @@
   <Thickness x:Key="Margin.TabContent">0,8,0,0</Thickness>
   <!-- Details panel tabs (Figma 29:2884). -->
   <Thickness x:Key="Padding.Tab">20,0</Thickness>
+  <!-- The details panel's four tabs, on one line (MFC-1267): the strip's inset puts the first tab's text under the item's name. -->
+  <Thickness x:Key="Padding.Details.Tab">6,0</Thickness>
+  <Thickness x:Key="Padding.Details.TabStrip">14,0</Thickness>
+  <!-- Blocks of a tab that have no padding of their own start where the item's name does (Padding.Panel's sides). -->
+  <Thickness x:Key="Padding.Details.Block">20,4</Thickness>
   <!-- A collapsed panel's strip: Padding.Compact across, level with Padding.Header vertically. -->
   <Thickness x:Key="Padding.Strip">4,16</Thickness>
 

@@ -13,6 +13,14 @@ public partial class ReviewTabView : UserControl
     {
         InitializeComponent();
         List.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
+        // The view model outlives the view, so it mustn't keep it.
+        List.DetachedFromVisualTree += (_, _) =>
+        {
+            if (DataContext is ReviewTabViewModel tab)
+            {
+                tab.FocusedRow = null;
+            }
+        };
         List.GotFocus += (_, _) =>
         {
             if (DataContext is ReviewTabViewModel tab)

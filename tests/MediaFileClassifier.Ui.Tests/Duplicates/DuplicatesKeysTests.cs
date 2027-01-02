@@ -13,6 +13,7 @@ using MediaFileClassifier.Ui.Shortcuts;
 using MediaFileClassifier.Ui.ViewModels.Duplicates;
 using MediaFileClassifier.Ui.Views.Duplicates;
 using MediaFileClassifier.UseCases.Duplicates.Resolution.IgnoreDuplicateGroup;
+using MediaFileClassifier.UseCases.Duplicates.Resolution.ResolutionHistory;
 using MediaFileClassifier.UseCases.Duplicates.Review;
 
 namespace MediaFileClassifier.Ui.Tests.Duplicates;
@@ -22,8 +23,7 @@ public sealed class DuplicatesKeysTests
     [Fact]
     public Task ZAndI_RunTheirCommandsFromThePage() => RunAsync((window, view, model, sender) =>
     {
-        view.Focusable = true;
-        view.Focus();
+        Assert.True(view.FindControl<ListBox>("GroupList")!.Focus());
 
         // Zoom compare is on, so Z leaves it.
         model.Comparison.IsZoomMode = true;
@@ -54,11 +54,26 @@ public sealed class DuplicatesKeysTests
     });
 
     [Fact]
+    public Task ZAndI_DoNothingOnTheHistoryTab() => RunAsync((window, view, model, sender) =>
+    {
+        model.ShowHistoryCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        view.Focusable = true;
+        Assert.True(view.Focus());
+
+        window.KeyPressQwerty(PhysicalKey.I, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(model.IsHistoryShown);
+        Assert.Null(sender.Ignored);
+    });
+
+    [Fact]
     public Task ALetterTypedInATextFieldOfThePage_RunsNothing() => RunAsync((window, view, model, sender) =>
     {
-        // The page has no text field of its own today; one inside it keeps its letters (D116).
+        // The page has no text field of its own today; one among the open groups keeps its letters (D116).
         var box = new TextBox();
-        view.Content = box;
+        ((Grid)view.FindControl<ListBox>("GroupList")!.Parent!).Children.Add(box);
         Assert.True(box.Focus());
 
         window.KeyPressQwerty(PhysicalKey.I, RawInputModifiers.None);
@@ -106,6 +121,8 @@ public sealed class DuplicatesKeysTests
             {
                 case GetDuplicateGroupsQuery query:
                     return DuplicateGroupList.Create([group], query.Sort, query.Filter);
+                case GetDuplicateResolutionHistoryQuery:
+                    return DuplicateResolutionHistory.Empty;
                 case IgnoreDuplicateGroupCommand ignore:
                     Ignored = ignore;
                     return Id<DuplicateResolution>.New();

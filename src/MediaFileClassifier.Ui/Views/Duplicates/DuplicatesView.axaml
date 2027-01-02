@@ -5,8 +5,6 @@
              xmlns:controls="using:MediaFileClassifier.Ui.Controls"
              xmlns:shv="using:MediaFileClassifier.Ui.Views"
              xmlns:sc="using:MediaFileClassifier.Ui.Shortcuts"
-             sc:Shortcuts.Scope="duplicates"
-             sc:Shortcuts.ScopeYieldsToControls="True"
              x:Class="MediaFileClassifier.Ui.Views.Duplicates.DuplicatesView"
              x:DataType="vm:DuplicatesViewModel">
   <UserControl.Styles>
@@ -94,7 +92,9 @@
         <TextBlock Classes="Secondary" Text="{l:Loc Duplicates_EmptyHint}" HorizontalAlignment="Center" TextWrapping="Wrap" />
       </StackPanel>
 
-      <Grid ColumnDefinitions="300,*" ColumnSpacing="{DynamicResource Space.M}" IsVisible="{Binding HasGroups}">
+      <!-- The letter keys (D1501) work from the open groups, not from the History tab. -->
+      <Grid ColumnDefinitions="300,*" ColumnSpacing="{DynamicResource Space.M}" IsVisible="{Binding HasGroups}"
+            sc:Shortcuts.Scope="duplicates" sc:Shortcuts.ScopeYieldsToControls="True">
         <ListBox x:Name="GroupList"
                  Grid.Column="0"
                  Focusable="True"

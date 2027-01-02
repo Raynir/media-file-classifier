@@ -15,6 +15,7 @@ public sealed class DashboardSearchWatcher(IServiceProvider services)
 {
     private SearchResultSource? source;
     private SearchBarViewModel? searchBar;
+    private EventHandler? searchChanged;
     private (string Text, object? Image, object? Similar, FilterState Filters) known;
 
     /// <summary>
@@ -32,7 +33,12 @@ public sealed class DashboardSearchWatcher(IServiceProvider services)
         searchBar?.SubmitPending();
         source = results;
         known = Read(results);
-        results.Changed += OnSearchChanged;
+
+        // One handler per start: an event raised before the page was left can still arrive once it shows again.
+        EventHandler handler = null!;
+        handler = (_, _) => OnSearchChanged(results, handler);
+        searchChanged = handler;
+        results.Changed += handler;
         if (searchBar is not null)
         {
             searchBar.Submitted += OnSubmitted;
@@ -46,7 +52,8 @@ public sealed class DashboardSearchWatcher(IServiceProvider services)
     {
         if (source is not null)
         {
-            source.Changed -= OnSearchChanged;
+            source.Changed -= searchChanged;
+            searchChanged = null;
             source = null;
         }
 
@@ -61,24 +68,25 @@ public sealed class DashboardSearchWatcher(IServiceProvider services)
         (results.Text, results.ReferenceImage, results.SimilarTo, results.Filters);
 
     // It is raised on any thread, and also when only the items or the sort order changed.
-    private void OnSearchChanged(object? sender, EventArgs e)
+    // What changed is read at once and compared on the UI thread, which starts and stops the watching (MFC-1268).
+    private void OnSearchChanged(SearchResultSource results, EventHandler handler)
     {
-        if (sender is not SearchResultSource results)
-        {
-            return;
-        }
-
         var now = Read(results);
-        if (now.Equals(known))
+        var isRestoring = results.IsRestoringFilters;
+        UiDispatch.Post(() =>
         {
-            return;
-        }
+            // The page was left meanwhile, or a newer change that was handled already overtook this one.
+            if (!ReferenceEquals(searchChanged, handler) || now.Equals(known) || known.Equals(Read(results)))
+            {
+                return;
+            }
 
-        known = now;
-        if (!results.IsRestoringFilters)
-        {
-            UiDispatch.Post(Open);
-        }
+            known = now;
+            if (!isRestoring)
+            {
+                Open();
+            }
+        });
     }
 
     // Enter on the text that was searched before changes nothing in the results, but the user wants to see them.

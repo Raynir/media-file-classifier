@@ -31,6 +31,7 @@ using MediaFileClassifier.Ui.ViewModels.Browser;
 using MediaFileClassifier.Ui.ViewModels.Dashboard;
 using MediaFileClassifier.Ui.ViewModels.Navigation;
 using MediaFileClassifier.UseCases.Import;
+using MediaFileClassifier.UseCases.Libraries.CheckFolderAvailability;
 using MediaFileClassifier.UseCases.Libraries.OpenLibrary;
 using MediaFileClassifier.UseCases.Search.Filters;
 using MediaFileClassifier.UseCases.Search.SearchResults;
@@ -80,7 +81,7 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         var items = Dashboard.Tiles.Single(tile => tile.Id == LibraryDashboard.ItemsId);
         Assert.Equal("6", items.Value);
         Assert.Equal(["3 images", "1 animated", "2 videos"], items.Lines.Select(line => line.Text));
-        var missing = Assert.Single(Dashboard.AttentionRows, row => row.Id == LibraryDashboard.MissingId);
+        var missing = await RowAsync(LibraryDashboard.MissingId);
         Assert.Equal("1 missing file", missing.Text);
 
         var indexed = Dashboard.Tiles.Single(tile => tile.Id == ProcessingDashboard.IndexedId);
@@ -138,7 +139,7 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
 
             Assert.IsType<ThumbnailGridViewModel>(Regions.Browser);
             Assert.Equal(LibraryNavigation.AllMediaKey, Panel.SelectedEntry?.Key);
-            Assert.Equal(count, await Results.CountAsync(Token));
+            await UntilCountedAsync(count);
         }
 
         await ShowDashboardAsync();
@@ -190,7 +191,7 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
             chart.Bars[index].OpenCommand.Execute(null);
 
             Assert.IsType<ThumbnailGridViewModel>(Regions.Browser);
-            Assert.Equal(count, await Results.CountAsync(Token));
+            await UntilCountedAsync(count);
         }
     });
 
@@ -425,6 +426,47 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
         Assert.IsType<DashboardViewModel>(Regions.Browser);
     });
 
+    // A folder that went offline is reported on a timer's thread, and the listeners hear of it one after another: the
+    // dashboard's turn can come after it was left, with the browser's new search already there (MFC-1268).
+    [Fact]
+    public Task AChangeReportedLate_AfterTheDashboardWasLeft_DoesNotCloseItWhenItShowsAgain() => TestApp.RunAsync(async () =>
+    {
+        await OpenAsync(await CreateAsync("Family", withItems: true));
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        using var reported = new ManualResetEventSlim();
+        Results.Changed += (_, _) =>
+        {
+            // The app reports the offline folder itself too, maybe after the test.
+            if (!release.IsSet && !Dispatcher.UIThread.CheckAccess())
+            {
+                entered.TrySetResult();
+                release.Wait(Token);
+            }
+        };
+        await ShowDashboardAsync();
+        var report = Task.Run(
+            () =>
+            {
+                Get<FolderStatusChanges>().Raise();
+                reported.Set();
+            },
+            Token);
+        await entered.Task.WaitAsync(TestWait.Scale(TestWait.DefaultTimeout), Token);
+
+        Get<BrowserNavigator>().ShowResults();
+        Results.SetText("beach");
+        release.Set();
+
+        // Without running the UI thread's work, so what the report posted comes after the dashboard shows again.
+        Assert.True(reported.Wait(TestWait.Scale(TestWait.DefaultTimeout), Token));
+        Panel.SelectEntry(LibraryNavigation.SectionKey, LibraryNavigation.DashboardKey);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.IsType<DashboardViewModel>(Regions.Browser);
+        await report;
+    });
+
     [Fact]
     public Task TheDetailsPanel_IsAwayOnTheDashboard_AndComesBackAsItWas() => TestApp.RunAsync(async () =>
     {
@@ -532,6 +574,11 @@ public sealed class LibraryDashboardTests : IAsyncDisposable
             },
             () => $"a job '{description}' is queued");
     }
+
+    // Counts until it fits: the offline folder is reported on a timer a moment after the library opened, and a count it
+    // interrupts gives 0, as the browser then counts again (MFC-1268).
+    private Task UntilCountedAsync(int count) =>
+        TestWait.UntilAsync(Results.CountAsync, found => found == count, found => $"{count} results, saw {found}");
 
     private async Task<AttentionRow> RowAsync(string id)
     {

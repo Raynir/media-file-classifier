@@ -104,6 +104,13 @@ public sealed partial class DashboardLink : ViewModelBase
 
     private void OnResultsChanged(object? sender, EventArgs e)
     {
+        // Changed items are reported on any thread, in the middle of a click too.
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            UiDispatch.Post(() => OnResultsChanged(sender, e));
+            return;
+        }
+
         // Also raised when only the items changed, which leaves the link.
         if (opened is not null && Read() != opened)
         {

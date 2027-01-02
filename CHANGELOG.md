@@ -26,6 +26,7 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 
 - The Save search popover was cut off (MFC-1266).
 - Texts about one file, item or group no longer say "1 files" or "1 items" (MFC-1266).
+- The dashboard could, rarely, close by itself right after it was opened again, or show the previous library's figures for a moment after a switch (MFC-1268).
 - Escape in the questions about switching libraries or quitting during a backup now stays instead of switching or quitting (MFC-1266).
 
 ### Added

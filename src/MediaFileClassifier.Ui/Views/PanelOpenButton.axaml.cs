@@ -11,6 +11,15 @@ namespace MediaFileClassifier.Ui.Views;
 public partial class PanelOpenButton : UserControl
 {
     /// <summary>
+    /// Initializes a new instance of the <see cref="PanelOpenButton"/> class for the navigation panel's side, for the
+    /// XAML loader.
+    /// </summary>
+    public PanelOpenButton()
+        : this(Dock.Left)
+    {
+    }
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="PanelOpenButton"/> class.
     /// </summary>
     /// <param name="side">The side of the panel the button opens.</param>
@@ -19,6 +28,9 @@ public partial class PanelOpenButton : UserControl
         InitializeComponent();
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
         IsVisible = false;
+
+        // Not the page's view model, which the bindings would read until the shell's is set.
+        DataContext = null;
 
         var other = side == Dock.Left ? OpenDetailsButton : OpenNavigationButton;
         ((Panel)other.Parent!).Children.Remove(other);

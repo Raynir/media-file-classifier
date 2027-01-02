@@ -24,6 +24,7 @@ using MediaFileClassifier.Domain.Libraries;
 using MediaFileClassifier.Domain.Media;
 using MediaFileClassifier.Domain.Metadata;
 using MediaFileClassifier.Domain.Metadata.CustomFields;
+using MediaFileClassifier.Ui.Setup;
 using MediaFileClassifier.UseCases.Common.Notifications;
 using MediaFileClassifier.UseCases.Exclusions.ExcludeItems;
 using MediaFileClassifier.UseCases.Metadata.EditMetadata;
@@ -214,7 +215,11 @@ internal sealed class SmokeRunner(IServiceProvider services, Window window, Smok
         switch (step.Verb)
         {
             case "library":
-                return await LibraryAsync(step);
+                var opened = await LibraryAsync(step);
+
+                // The first-run wizard stays over a library opened under it, and it has no panels (D1476).
+                services.GetRequiredService<SetupWizardHost>().Current?.SkipSetupCommand.Execute(null);
+                return opened;
             case "window":
                 SmokeScript.TryParseSize(step.Argument, out var width, out var height);
                 window.WindowState = WindowState.Normal;

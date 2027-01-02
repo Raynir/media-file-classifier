@@ -75,7 +75,7 @@ public sealed class CollectionManagementTests : IAsyncDisposable
 
         Assert.Equal(["Archive", "wedding", "Zoo"], Section.Entries.Select(entry => entry.Label));
         Assert.All(Section.Entries, entry => Assert.Equal(0, entry.Count));
-        Assert.Equal("0", Section.Entries[0].CountText);
+        Assert.Null(Section.Entries[0].CountText);
         var created = Section.Entries.Single(entry => entry.Label == "Zoo");
         Assert.Same(created, panel.SelectedEntry);
         Assert.IsType<CollectionScope>(created.Scope);

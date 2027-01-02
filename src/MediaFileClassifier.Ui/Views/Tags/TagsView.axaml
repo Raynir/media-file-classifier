@@ -5,6 +5,7 @@
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:shortcuts="using:MediaFileClassifier.Ui.Shortcuts"
              shortcuts:Shortcuts.OwnKeys="F2 Ctrl+F"
+             xmlns:shv="using:MediaFileClassifier.Ui.Views"
              x:Class="MediaFileClassifier.Ui.Views.Tags.TagsView"
              x:DataType="vm:TagsViewModel"
              Background="{DynamicResource Brush.Surface.Content}">
@@ -47,7 +48,9 @@
   </UserControl.Styles>
 
   <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,Auto,*" RowSpacing="{DynamicResource Space.S}">
-    <TextBlock Grid.Row="0" Classes="Title" Text="{l:Loc Tags_Title}" />
+    <shv:PageHeaderRow Grid.Row="0">
+      <TextBlock Classes="Title" Text="{l:Loc Tags_Title}" />
+    </shv:PageHeaderRow>
 
     <StackPanel Grid.Row="1" Spacing="{DynamicResource Space.S}">
       <TextBlock x:Name="ImportNotice" Classes="Secondary" Text="{l:Loc Tags_ImportRunning}" IsVisible="{Binding IsImportRunning}" TextWrapping="Wrap" />

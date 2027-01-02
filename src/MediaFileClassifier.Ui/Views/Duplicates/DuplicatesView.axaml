@@ -3,6 +3,7 @@
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Duplicates"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
              xmlns:controls="using:MediaFileClassifier.Ui.Controls"
+             xmlns:shv="using:MediaFileClassifier.Ui.Views"
              x:Class="MediaFileClassifier.Ui.Views.Duplicates.DuplicatesView"
              x:DataType="vm:DuplicatesViewModel">
   <UserControl.Styles>
@@ -18,24 +19,26 @@
   </UserControl.Styles>
   <!-- Duplicates (E12-S03): the open groups on the left, sortable and filtered by type; the comparison of the selected group on the right. -->
   <Grid Margin="{DynamicResource Padding.Panel}" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="{DynamicResource Space.S}">
-    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">
-      <StackPanel Grid.Column="0">
-        <TextBlock Classes="Title" Text="{Binding Header}" TextTrimming="CharacterEllipsis" />
-        <TextBlock Classes="Secondary" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-      </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" VerticalAlignment="Center">
-        <Button x:Name="ResolveAllButton"
-                Content="{l:Loc Duplicates_Bulk_Open}"
-                Command="{Binding ResolveAllExactCommand}"
-                IsVisible="{Binding ShowsGroupTools}"
-                ToolTip.Tip="{l:Loc Duplicates_Bulk_OpenTip}"
-                AutomationProperties.Name="{l:Loc Duplicates_Bulk_Open}" />
-        <Button x:Name="FindDuplicatesButton"
-                Content="{l:Loc Duplicates_Find}"
-                Command="{Binding FindDuplicatesCommand}"
-                AutomationProperties.Name="{l:Loc Duplicates_Find}" />
-      </StackPanel>
-    </Grid>
+    <shv:PageHeaderRow Grid.Row="0">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Space.S}">
+        <StackPanel Grid.Column="0">
+          <TextBlock Classes="Title" Text="{Binding Header}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="Secondary" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Space.S}" VerticalAlignment="Center">
+          <Button x:Name="ResolveAllButton"
+                  Content="{l:Loc Duplicates_Bulk_Open}"
+                  Command="{Binding ResolveAllExactCommand}"
+                  IsVisible="{Binding ShowsGroupTools}"
+                  ToolTip.Tip="{l:Loc Duplicates_Bulk_OpenTip}"
+                  AutomationProperties.Name="{l:Loc Duplicates_Bulk_Open}" />
+          <Button x:Name="FindDuplicatesButton"
+                  Content="{l:Loc Duplicates_Find}"
+                  Command="{Binding FindDuplicatesCommand}"
+                  AutomationProperties.Name="{l:Loc Duplicates_Find}" />
+        </StackPanel>
+      </Grid>
+    </shv:PageHeaderRow>
 
     <!-- Open groups / History switch (E12-S04-T06). -->
     <StackPanel Grid.Row="1" Orientation="Horizontal" AutomationProperties.Name="{l:Loc Duplicates_View_Label}">

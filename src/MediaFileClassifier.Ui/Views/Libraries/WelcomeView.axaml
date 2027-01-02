@@ -2,93 +2,100 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MediaFileClassifier.Ui.ViewModels.Libraries"
              xmlns:l="using:MediaFileClassifier.Ui.Localization"
+             xmlns:shv="using:MediaFileClassifier.Ui.Views"
              x:Class="MediaFileClassifier.Ui.Views.Libraries.WelcomeView"
              x:DataType="vm:WelcomeViewModel">
   <!-- Provisional welcome screen (D095). E02-S01-T00 and E02-S02-T00 design the real one. -->
-  <ScrollViewer>
-    <StackPanel HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                MaxWidth="560"
-                Margin="{DynamicResource Padding.Panel}"
-                Spacing="{DynamicResource Space.M}">
-      <PathIcon Classes="Large" Data="{StaticResource Icon.Library}" Foreground="{DynamicResource Brush.Text.Tertiary}" />
-      <TextBlock Classes="Title" Text="{l:Loc Welcome_Title}" HorizontalAlignment="Center" TextWrapping="Wrap" />
-      <TextBlock Classes="Secondary" Text="{l:Loc Welcome_Hint}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+  <Panel>
+    <!-- No title row: the buttons that reopen a collapsed panel lie over the top corners (D1470). -->
+    <shv:PageHeaderRow VerticalAlignment="Top">
+      <Panel />
+    </shv:PageHeaderRow>
+    <ScrollViewer>
+      <StackPanel HorizontalAlignment="Center"
+                  VerticalAlignment="Center"
+                  MaxWidth="560"
+                  Margin="{DynamicResource Padding.Panel}"
+                  Spacing="{DynamicResource Space.M}">
+        <PathIcon Classes="Large" Data="{StaticResource Icon.Library}" Foreground="{DynamicResource Brush.Text.Tertiary}" />
+        <TextBlock Classes="Title" Text="{l:Loc Welcome_Title}" HorizontalAlignment="Center" TextWrapping="Wrap" />
+        <TextBlock Classes="Secondary" Text="{l:Loc Welcome_Hint}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
 
-      <!-- The first-run setup wizard was left midway (E19-S07, D844). -->
-      <Border x:Name="FinishSetup"
-              Classes="StatusBadge"
-              CornerRadius="{DynamicResource Radius.Control}"
-              IsVisible="{Binding ShowFinishSetup}">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
-            <Button Classes="accent" Content="{l:Loc Wizard_Resume_Continue}" Command="{Binding ContinueSetupCommand}" />
-            <Button Content="{l:Loc Wizard_Resume_Dismiss}" Command="{Binding DismissSetupCommand}" />
-          </StackPanel>
-          <TextBlock Text="{l:Loc Wizard_Resume_Banner}" TextWrapping="Wrap" VerticalAlignment="Center" />
-        </DockPanel>
-      </Border>
+        <!-- The first-run setup wizard was left midway (E19-S07, D844). -->
+        <Border x:Name="FinishSetup"
+                Classes="StatusBadge"
+                CornerRadius="{DynamicResource Radius.Control}"
+                IsVisible="{Binding ShowFinishSetup}">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
+              <Button Classes="accent" Content="{l:Loc Wizard_Resume_Continue}" Command="{Binding ContinueSetupCommand}" />
+              <Button Content="{l:Loc Wizard_Resume_Dismiss}" Command="{Binding DismissSetupCommand}" />
+            </StackPanel>
+            <TextBlock Text="{l:Loc Wizard_Resume_Banner}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          </DockPanel>
+        </Border>
 
-      <!-- Why the last library didn't reopen, or why opening one failed. -->
-      <Border Classes="StatusBadge Error"
-              CornerRadius="{DynamicResource Radius.Control}"
-              IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
-        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
-      </Border>
+        <!-- Why the last library didn't reopen, or why opening one failed. -->
+        <Border Classes="StatusBadge Error"
+                CornerRadius="{DynamicResource Radius.Control}"
+                IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}">
+          <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+        </Border>
 
-      <!-- While a library opens (MFC-1162). -->
-      <StackPanel IsVisible="{Binding IsOpening}" Spacing="{DynamicResource Space.S}" HorizontalAlignment="Center" MinWidth="280">
-        <TextBlock Classes="Subtitle" Text="{l:Loc Welcome_Opening}" HorizontalAlignment="Center" />
-        <ProgressBar IsIndeterminate="True" />
+        <!-- While a library opens (MFC-1162). -->
+        <StackPanel IsVisible="{Binding IsOpening}" Spacing="{DynamicResource Space.S}" HorizontalAlignment="Center" MinWidth="280">
+          <TextBlock Classes="Subtitle" Text="{l:Loc Welcome_Opening}" HorizontalAlignment="Center" />
+          <ProgressBar IsIndeterminate="True" />
+        </StackPanel>
+
+        <StackPanel x:Name="Actions" IsVisible="{Binding IsIdle}" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="{DynamicResource Space.S}">
+          <Button Classes="accent" Content="{l:Loc Welcome_CreateLibrary}" Command="{Binding CreateLibraryCommand}" />
+          <Button Content="{l:Loc Welcome_OpenLibrary}" Command="{Binding OpenLibraryCommand}" />
+          <Button x:Name="RestoreBackupButton" Content="{l:Loc Welcome_RestoreBackup}" Command="{Binding RestoreBackupCommand}" />
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding IsIdle}" Spacing="{DynamicResource Space.S}">
+        <TextBlock Classes="Subtitle"
+                   Text="{l:Loc Welcome_Recent}"
+                   Margin="{DynamicResource Padding.Compact}"
+                   IsVisible="{Binding Recent.Count}" />
+        <ItemsControl ItemsSource="{Binding Recent}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:RecentLibraryViewModel">
+              <DockPanel Margin="{DynamicResource Padding.Compact}">
+                <Button DockPanel.Dock="Right"
+                        Classes="Icon"
+                        Command="{Binding RemoveCommand}"
+                        ToolTip.Tip="{Binding RemoveLabel}"
+                        AutomationProperties.Name="{Binding RemoveLabel}">
+                  <PathIcon Classes="Small" Data="{StaticResource Icon.Close}" />
+                </Button>
+                <Button DockPanel.Dock="Right"
+                        Classes="Icon"
+                        Command="{Binding DeleteCommand}"
+                        IsVisible="{Binding CanDelete}"
+                        ToolTip.Tip="{Binding DeleteLabel}"
+                        AutomationProperties.Name="{Binding DeleteLabel}">
+                  <PathIcon Classes="Small" Data="{StaticResource Icon.Delete}" />
+                </Button>
+                <Button HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Left"
+                        Background="Transparent"
+                        Command="{Binding OpenCommand}"
+                        ToolTip.Tip="{Binding Path}"
+                        AutomationProperties.Name="{Binding Name}">
+                  <StackPanel>
+                    <TextBlock Classes="Subtitle" Text="{Binding Name}" />
+                    <TextBlock Classes="Tertiary Caption" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Classes="Secondary Caption" Text="{Binding Details}" />
+                  </StackPanel>
+                </Button>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        </StackPanel>
       </StackPanel>
-
-      <StackPanel x:Name="Actions" IsVisible="{Binding IsIdle}" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="{DynamicResource Space.S}">
-        <Button Classes="accent" Content="{l:Loc Welcome_CreateLibrary}" Command="{Binding CreateLibraryCommand}" />
-        <Button Content="{l:Loc Welcome_OpenLibrary}" Command="{Binding OpenLibraryCommand}" />
-        <Button x:Name="RestoreBackupButton" Content="{l:Loc Welcome_RestoreBackup}" Command="{Binding RestoreBackupCommand}" />
-      </StackPanel>
-
-      <StackPanel IsVisible="{Binding IsIdle}" Spacing="{DynamicResource Space.S}">
-      <TextBlock Classes="Subtitle"
-                 Text="{l:Loc Welcome_Recent}"
-                 Margin="{DynamicResource Padding.Compact}"
-                 IsVisible="{Binding Recent.Count}" />
-      <ItemsControl ItemsSource="{Binding Recent}">
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:RecentLibraryViewModel">
-            <DockPanel Margin="{DynamicResource Padding.Compact}">
-              <Button DockPanel.Dock="Right"
-                      Classes="Icon"
-                      Command="{Binding RemoveCommand}"
-                      ToolTip.Tip="{Binding RemoveLabel}"
-                      AutomationProperties.Name="{Binding RemoveLabel}">
-                <PathIcon Classes="Small" Data="{StaticResource Icon.Close}" />
-              </Button>
-              <Button DockPanel.Dock="Right"
-                      Classes="Icon"
-                      Command="{Binding DeleteCommand}"
-                      IsVisible="{Binding CanDelete}"
-                      ToolTip.Tip="{Binding DeleteLabel}"
-                      AutomationProperties.Name="{Binding DeleteLabel}">
-                <PathIcon Classes="Small" Data="{StaticResource Icon.Delete}" />
-              </Button>
-              <Button HorizontalAlignment="Stretch"
-                      HorizontalContentAlignment="Left"
-                      Background="Transparent"
-                      Command="{Binding OpenCommand}"
-                      ToolTip.Tip="{Binding Path}"
-                      AutomationProperties.Name="{Binding Name}">
-                <StackPanel>
-                  <TextBlock Classes="Subtitle" Text="{Binding Name}" />
-                  <TextBlock Classes="Tertiary Caption" Text="{Binding Path}" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Classes="Secondary Caption" Text="{Binding Details}" />
-                </StackPanel>
-              </Button>
-            </DockPanel>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      </StackPanel>
-    </StackPanel>
-  </ScrollViewer>
+    </ScrollViewer>
+  </Panel>
 </UserControl>

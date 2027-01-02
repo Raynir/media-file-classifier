@@ -323,6 +323,9 @@ public sealed class ShellViewTests
     public Task Drawer_TakesTheFocusWhenItOpens_KeepsTabInside_AndGivesTheFocusBackOnEscape() => RunInWindowAsync((window, viewModel) =>
     {
         FillRegions(viewModel);
+
+        // A page has the open buttons in its first row (D1470).
+        viewModel.Regions.Browser = new PlaceholderPageViewModel();
         window.Width = 760;
         Dispatcher.UIThread.RunJobs();
         var opener = Find<Border>(window, "BrowserArea").GetVisualDescendants().OfType<Button>().First(button => button.IsEffectivelyVisible);
@@ -410,7 +413,9 @@ public sealed class ShellViewTests
             .AddSingleton<MediaFileClassifier.Infrastructure.Abstractions.Settings.ISettingsService>(new MediaFileClassifier.Ui.Tests.Shell.FakeSettingsService())
             .AddUi()
             .BuildServiceProvider();
-        var locator = services.GetRequiredService<ViewLocator>().Register<PlaceholderViewModel, PlaceholderView>();
+        var locator = services.GetRequiredService<ViewLocator>()
+            .Register<PlaceholderViewModel, PlaceholderView>()
+            .Register<PlaceholderPageViewModel, PlaceholderPage>();
         var viewModel = services.GetRequiredService<MainWindowViewModel>();
         var window = new MainWindow { DataContext = viewModel, Width = 1280, Height = 800 };
         window.DataTemplates.Add(locator);
@@ -447,5 +452,14 @@ public sealed class ShellViewTests
     private sealed class PlaceholderView : Border
     {
         public PlaceholderView() => Focusable = true;
+    }
+
+    private sealed class PlaceholderPageViewModel : ViewModelBase
+    {
+    }
+
+    private sealed class PlaceholderPage : Border
+    {
+        public PlaceholderPage() => Child = new PageHeaderRow { Children = { new Panel() } };
     }
 }

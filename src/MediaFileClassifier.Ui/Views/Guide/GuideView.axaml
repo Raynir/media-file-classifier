@@ -52,12 +52,12 @@
       <Border x:Name="ListPane" IsVisible="{Binding IsListShown}"
               Background="{DynamicResource Brush.Surface.Panel}"
               BorderBrush="{DynamicResource Brush.Border.Divider}" BorderThickness="0,0,1,0">
-        <DockPanel Margin="12">
-          <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Margin="0,0,0,8"
+        <DockPanel Margin="{DynamicResource Margin.GuidePane}">
+          <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Margin="{DynamicResource Margin.GuideSearch}"
                    Text="{Binding SearchText}" PlaceholderText="{l:Loc Guide_Search}"
                    AutomationProperties.Name="{l:Loc Guide_Search}">
             <TextBox.InnerLeftContent>
-              <PathIcon Data="{DynamicResource Icon.Search}" Width="12" Height="12" Margin="8,0,0,0" />
+              <PathIcon Data="{DynamicResource Icon.Search}" Width="12" Height="12" Margin="{DynamicResource Margin.GuideSearchIcon}" />
             </TextBox.InnerLeftContent>
             <TextBox.InnerRightContent>
               <Button x:Name="ClearSearchButton" Classes="GuideNav" Command="{Binding ClearSearchCommand}"
@@ -79,13 +79,13 @@
               </TreeView.ItemTemplate>
             </TreeView>
             <DockPanel x:Name="ResultsPane" IsVisible="{Binding HasResults}">
-              <TextBlock x:Name="ResultCount" DockPanel.Dock="Top" Classes="Secondary" Margin="4,0,0,8"
+              <TextBlock x:Name="ResultCount" DockPanel.Dock="Top" Classes="Secondary" Margin="{DynamicResource Margin.GuideResultCount}"
                          Text="{Binding ResultCountText}" AutomationProperties.LiveSetting="Polite" />
               <ListBox x:Name="ResultList" Background="Transparent" ItemsSource="{Binding Results}"
                        ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="g:GuideSearchResult">
-                    <StackPanel Spacing="2" Margin="0,4">
+                    <StackPanel Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Margin.GuideResult}">
                       <c:HighlightedText Source="{Binding Title}" Terms="{Binding $parent[v:GuideView].Terms}"
                                          TextWrapping="Wrap" Classes="Label" />
                       <c:HighlightedText Source="{Binding Line}" Terms="{Binding $parent[v:GuideView].Terms}"
@@ -97,7 +97,7 @@
                 </ListBox.ItemTemplate>
               </ListBox>
             </DockPanel>
-            <StackPanel x:Name="NothingFound" IsVisible="{Binding HasNoResults}" Spacing="4" Margin="8,32">
+            <StackPanel x:Name="NothingFound" IsVisible="{Binding HasNoResults}" Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Margin.GuideNothing}">
               <TextBlock Classes="Label" Text="{Binding NothingFoundText}" TextWrapping="Wrap" TextAlignment="Center"
                          AutomationProperties.LiveSetting="Polite" />
               <TextBlock Text="{l:Loc Guide_NothingFoundHint}" TextWrapping="Wrap" TextAlignment="Center" />
@@ -106,9 +106,9 @@
         </DockPanel>
       </Border>
       <DockPanel x:Name="TopicPane" Grid.Column="1" IsVisible="{Binding IsTopicShown}">
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="24,8,24,0">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" Margin="{DynamicResource Margin.GuideNav}">
           <Button x:Name="TopicsButton" Command="{Binding ToggleTopicsCommand}" IsVisible="{Binding IsNarrow}">
-            <StackPanel Orientation="Horizontal" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.S}">
               <PathIcon Data="{DynamicResource Icon.Menu}" Width="12" Height="12" />
               <TextBlock Text="{l:Loc Guide_Topics}" />
             </StackPanel>
@@ -123,12 +123,12 @@
           </Button>
         </StackPanel>
         <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
-          <v:GuideTopicView x:Name="Topic" MaxWidth="640" Margin="24,8,24,32" HorizontalAlignment="Left" />
+          <v:GuideTopicView x:Name="Topic" MaxWidth="640" Margin="{DynamicResource Margin.GuideTopic}" HorizontalAlignment="Left" />
         </ScrollViewer>
       </DockPanel>
     </Grid>
     <Border x:Name="PictureOverlay" IsVisible="False" Background="{DynamicResource Brush.Surface.Window}">
-      <DockPanel Margin="12">
+      <DockPanel Margin="{DynamicResource Margin.GuidePane}">
         <Button x:Name="ClosePictureButton" DockPanel.Dock="Top" HorizontalAlignment="Right" Classes="GuideNav"
                 ToolTip.Tip="{l:Loc Guide_ClosePicture}" AutomationProperties.Name="{l:Loc Guide_ClosePicture}">
           <PathIcon Data="{DynamicResource Icon.Close}" Width="12" Height="12" />

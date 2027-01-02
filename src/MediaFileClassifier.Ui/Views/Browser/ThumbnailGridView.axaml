@@ -111,6 +111,10 @@
       <Setter Property="Opacity" Value="1" />
       <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
+    <!-- With nothing to show, the grid's own message is the only one (D1471). -->
+    <Style Selector="Border.Empty TextBlock#ResultCount">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
     <!-- A heart: outline when off, filled red when on (D1472). -->
     <Style Selector="Border.TileFavorite Path">
       <Setter Property="Data" Value="{StaticResource Icon.FavoriteOutline}" />
@@ -513,16 +517,15 @@
     <!-- Search notice (E09-S01-T05): result count, hints and the less relevant option. -->
     <Border DockPanel.Dock="Top"
             IsVisible="{Binding Notice.IsVisible}"
+            Classes.Empty="{Binding IsEmpty}"
             Padding="{DynamicResource Padding.PageRow}">
       <StackPanel DataContext="{Binding Notice}"
                   x:DataType="search:SearchNoticeViewModel">
       <StackPanel Orientation="Horizontal"
                   Spacing="{DynamicResource Space.M}">
-        <!-- With nothing to show, the grid's own message is the only one (D1471). -->
         <TextBlock x:Name="ResultCount"
                    Classes="Secondary"
                    Text="{Binding Message}"
-                   IsVisible="{Binding !$parent[UserControl].((vm:ThumbnailGridViewModel)DataContext).IsEmpty}"
                    VerticalAlignment="Center" />
         <TextBlock Classes="Secondary"
                    Text="{Binding Hint}"

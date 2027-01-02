@@ -5,12 +5,6 @@
 window 1200x800
 command view.theme-dark
 library sample
-# A first launch also opens the setup wizard over the library; leave it.
-wait 2s
-focus SkipSetup
-key Enter
-wait 1s
-
 select jpeg-exif.jpg
 command view.details-expanded
 wait 2s

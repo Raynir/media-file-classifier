@@ -1,0 +1,163 @@
+# Media browser and details panel polish (MFC-1267). Steps are described in docs/testing.md.
+# Run from the repository root:
+#   dotnet run --project src/MediaFileClassifier.Desktop -- --smoke tools/ui-smoke/browser-details.smoke --out artifacts/ui-smoke
+
+window 1400x900
+command view.theme-dark
+library sample
+command view.details-expanded
+
+command view.theme-dark
+
+# Favorites before there is one.
+nav favorites
+wait 800ms
+shot dark-01-no-favorites
+nav all
+wait 500ms
+
+# The details panel for an image, not a favorite and then a favorite, and the heart on its tile.
+select jpeg-exif.jpg
+wait-for visible Preview
+wait 500ms
+shot dark-02-details-image
+command item.favorite
+wait 800ms
+shot dark-03-favorite
+window 1900x900
+command view.list
+wait 800ms
+shot dark-04-list
+command view.grid
+window 1400x900
+wait 500ms
+
+# A video: four tabs on one line.
+select video-short.mp4
+wait-for visible VideoPlayerView
+wait 800ms
+shot dark-05-details-video
+
+# The viewer's heart, off and on.
+select jpeg-exif.jpg
+command viewer.open
+wait 1s
+shot dark-06-viewer-favorite
+command viewer.favorite
+wait 500ms
+shot dark-07-viewer-not-favorite
+command viewer.close
+wait 500ms
+
+# The search suggestion for the favorite operator.
+focus SearchBox
+type favorite:
+wait-for popup
+popup-shot dark-08-suggestion
+key Escape
+key Escape
+wait 500ms
+
+# The filters flyout's counts and scrollbar.
+focus FiltersButton
+key Space
+wait-for popup
+wait 500ms
+popup-shot dark-09-filters
+key Escape
+wait 500ms
+
+# The pill row in a narrow window, with both panels collapsed.
+window 700x650
+wait 800ms
+shot dark-10-narrow
+window 1400x900
+command view.details-expanded
+wait 500ms
+
+command view.theme-light
+
+# Favorites before there is one.
+nav favorites
+wait 800ms
+shot light-01-no-favorites
+nav all
+wait 500ms
+
+# The details panel for an image, not a favorite and then a favorite, and the heart on its tile.
+select jpeg-exif.jpg
+wait-for visible Preview
+wait 500ms
+shot light-02-details-image
+command item.favorite
+wait 800ms
+shot light-03-favorite
+window 1900x900
+command view.list
+wait 800ms
+shot light-04-list
+command view.grid
+window 1400x900
+wait 500ms
+
+# A video: four tabs on one line.
+select video-short.mp4
+wait-for visible VideoPlayerView
+wait 800ms
+shot light-05-details-video
+
+# The viewer's heart, off and on.
+select jpeg-exif.jpg
+command viewer.open
+wait 1s
+shot light-06-viewer-favorite
+command viewer.favorite
+wait 500ms
+shot light-07-viewer-not-favorite
+command viewer.close
+wait 500ms
+
+# The search suggestion for the favorite operator.
+focus SearchBox
+type favorite:
+wait-for popup
+popup-shot light-08-suggestion
+key Escape
+key Escape
+wait 500ms
+
+# The filters flyout's counts and scrollbar.
+focus FiltersButton
+key Space
+wait-for popup
+wait 500ms
+popup-shot light-09-filters
+key Escape
+wait 500ms
+
+# The pill row in a narrow window, with both panels collapsed.
+window 700x650
+wait 800ms
+shot light-10-narrow
+window 1400x900
+command view.details-expanded
+wait 500ms
+
+# An empty collection under a filter shows one message.
+start collection.new
+wait-for dialog
+dialog-type Empty
+dialog-click Create
+wait-for no-dialog
+nav Empty
+wait-for visible CollectionHeader
+wait 500ms
+shot 11-empty-collection
+
+# An empty library offers to add a folder.
+library switch Empty
+wait 1s
+shot 12-empty-library
+command view.theme-light
+wait 500ms
+shot 13-empty-library-light

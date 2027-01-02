@@ -31,10 +31,10 @@
           <DockPanel>
             <ScrollViewer x:Name="TabStripScroller"
                           DockPanel.Dock="Top"
+                          Margin="{DynamicResource Padding.Details.TabStrip}"
                           HorizontalScrollBarVisibility="Auto"
                           VerticalScrollBarVisibility="Disabled">
               <ItemsPresenter Name="PART_ItemsPresenter"
-                              Margin="{DynamicResource Padding.Details.TabStrip}"
                               ItemsPanel="{TemplateBinding ItemsPanel}" />
             </ScrollViewer>
             <ContentPresenter Name="PART_SelectedContentHost"
@@ -227,8 +227,8 @@
                     Classes="Small"
                     IsVisible="{Binding ShowsOpenInPlayer}"
                     Command="{Binding OpenInPlayerCommand}"
-                    Content="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonText}"
-                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonName}" />
+                    Content="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext)?.PlayerButtonText}"
+                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext)?.PlayerButtonName}" />
           </WrapPanel>
         </Border>
         <!--
@@ -305,8 +305,8 @@
                     IsVisible="{Binding ShowsOpenInPlayer}"
                     HorizontalAlignment="Left"
                     Command="{Binding OpenInPlayerCommand}"
-                    Content="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonText}"
-                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext).PlayerButtonName}" />
+                    Content="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext)?.PlayerButtonText}"
+                    AutomationProperties.Name="{Binding $parent[UserControl].((vm:DetailsPanelViewModel)DataContext)?.PlayerButtonName}" />
             <TextBlock x:Name="MomentText"
                        Text="{Binding MomentText}"
                        IsVisible="{Binding MomentText, Converter={x:Static ObjectConverters.IsNotNull}}"

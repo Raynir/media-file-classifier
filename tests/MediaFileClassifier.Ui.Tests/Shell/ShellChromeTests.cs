@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using MediaFileClassifier.Ui.ViewModels.Setup;
@@ -59,6 +61,41 @@ public sealed class ShellChromeTests : IAsyncDisposable
         browser.Child = page;
         Settle();
         Assert.Empty(view.ButtonBars);
+    });
+
+    [Fact]
+    public Task Welcome_ButtonThatReopensTheNavigation_TakesTheClick() => RunAsync((window, shell) =>
+    {
+        shell.Regions.Browser = app.Services.GetRequiredService<WelcomeViewModel>();
+        window.Width = 720;
+        Settle();
+        var button = window.GetVisualDescendants().OfType<Button>()
+            .Single(candidate => candidate.Name == "OpenNavigationButton" && candidate.IsEffectivelyVisible);
+        var centre = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+
+        window.MouseDown(centre, MouseButton.Left);
+        window.MouseUp(centre, MouseButton.Left);
+        Settle();
+
+        Assert.True(shell.Layout.Navigation.IsDrawerOpen);
+    });
+
+    [Fact]
+    public Task Drawers_CloseRatherThanLeaveOnlyTheirScrim_OnAPageWithoutThePanel() => RunAsync((window, shell) =>
+    {
+        window.Width = 720;
+        Settle();
+        shell.Layout.Details.IsDrawerOpen = true;
+
+        shell.Regions.Browser = app.Services.GetRequiredService<WelcomeViewModel>();
+        Settle();
+        Assert.False(shell.Layout.IsAnyDrawerOpen);
+
+        app.Services.GetRequiredService<SetupWizardHost>().Open(SetupWizardMode.Rerun);
+        Settle();
+        shell.Layout.Navigation.IsDrawerOpen = true;
+        Settle();
+        Assert.False(shell.Layout.IsAnyDrawerOpen);
     });
 
     private static double Bottom(Control host, Visual view) => host.TranslatePoint(new Point(0, host.Bounds.Height), view)!.Value.Y;

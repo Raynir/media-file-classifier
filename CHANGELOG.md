@@ -12,6 +12,10 @@ Notable changes per release. Each release branch moves the Unreleased entries un
 - A collapsed panel's button sits in the page's first row, so a narrow window no longer has an empty strip.
 - Toasts stay above a page's bottom buttons.
 - The setup wizard shows without the side panels and the model banner, and the welcome screen without the details panel.
+- The media browser's filters, sort and view buttons share one height and start where the tiles do, and the filters list's scrollbar no longer covers the counts.
+- An empty view shows one message. An empty library has an Add folder… button, and Favorites says how to add one.
+- A favorite is a heart everywhere: an outline when off and filled when on.
+- The details panel has smaller icons, its four tabs on one line and wider fields.
 
 ## 1.11.0 — 2027-01-01
 

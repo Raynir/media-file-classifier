@@ -41,7 +41,7 @@
     </shv:PageHeaderRow>
 
     <!-- Open groups / History switch (E12-S04-T06). -->
-    <StackPanel Grid.Row="1" Orientation="Horizontal" AutomationProperties.Name="{l:Loc Duplicates_View_Label}">
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" AutomationProperties.Name="{l:Loc Duplicates_View_Label}">
       <ToggleButton x:Name="OpenGroupsTab"
                     Classes="FilterChip"
                     Content="{l:Loc Duplicates_View_OpenGroups}"
@@ -60,7 +60,7 @@
       <ItemsControl ItemsSource="{Binding TypeFilters}" AutomationProperties.Name="{l:Loc Duplicates_FiltersLabel}">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal" />
+            <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>

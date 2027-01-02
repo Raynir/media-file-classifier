@@ -10,12 +10,12 @@
     panel, so the other filters sit in a flyout under the "Filters" button (provisional until the T00 design is signed
     off). The row wraps in a narrow window.
   -->
-  <StackPanel>
-  <WrapPanel Orientation="Horizontal" Margin="{DynamicResource Padding.Compact}">
+  <StackPanel Spacing="{DynamicResource Space.XS}">
+  <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Space.XS}" LineSpacing="{DynamicResource Space.XS}">
     <ItemsControl x:Name="QuickFilters" ItemsSource="{Binding QuickFilters}">
       <ItemsControl.ItemsPanel>
         <ItemsPanelTemplate>
-          <StackPanel Orientation="Horizontal" />
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Space.XS}" />
         </ItemsPanelTemplate>
       </ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
@@ -46,7 +46,6 @@
   <!-- The filters in force (E10-S02-T02): one chip each, a remove button on every chip and Clear all. -->
   <WrapPanel x:Name="ActiveFilters"
              Orientation="Horizontal"
-             Margin="{DynamicResource Padding.Compact}"
              IsVisible="{Binding Chips.Count, Converter={x:Static v:FilterBarView.IsPositive}}">
     <ItemsControl ItemsSource="{Binding Chips}">
       <ItemsControl.ItemsPanel>

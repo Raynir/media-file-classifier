@@ -13,6 +13,9 @@ public enum EmptyResultsReason
 
     /// <summary>The library has media, but the scope has none.</summary>
     EmptyScope,
+
+    /// <summary>The library has media, but none is a favorite, in the Favorites view.</summary>
+    NoFavorites,
 }
 
 /// <summary>

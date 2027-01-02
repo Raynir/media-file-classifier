@@ -295,7 +295,7 @@
         <ItemsControl ItemsSource="{Binding Include}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <WrapPanel />
+              <WrapPanel ItemSpacing="{DynamicResource Space.XS}" LineSpacing="{DynamicResource Space.XS}" />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
@@ -312,7 +312,7 @@
         <ItemsControl ItemsSource="{Binding Exclude}">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <WrapPanel />
+              <WrapPanel ItemSpacing="{DynamicResource Space.XS}" LineSpacing="{DynamicResource Space.XS}" />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
@@ -340,7 +340,7 @@
       <TextBlock Text="{l:Loc Filter_Button}" FontWeight="{DynamicResource FontWeight.Title}" VerticalAlignment="Center" />
     </DockPanel>
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-      <ItemsControl ItemsSource="{Binding Groups}">
+      <ItemsControl ItemsSource="{Binding Groups}" Margin="{DynamicResource Padding.ScrollBarInset}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:FilterGroupViewModel">
             <StackPanel>
